@@ -837,7 +837,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
         onThemeChange={handleThemeChange}
         onNewTask={openNewTask}
         newTaskButtonRef={newTaskButton}
-        onOpenScratchpad={() => setIsQuickNotesOpen(true)}
+        onOpenScratchpad={() => setIsQuickNotesOpen(open => !open)}
       />
 
       {completionNotice && (
@@ -1100,6 +1100,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
           )}
         </AnimatePresence>
 
+      </div>
+
         {/* Slide-out Quick Scratchpad Drawer */}
         <AnimatePresence>
           {isQuickNotesOpen && (
@@ -1119,19 +1121,14 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
                 className="fixed top-0 bottom-0 right-0 z-50 w-full sm:w-96 shadow-2xl overflow-hidden flex flex-col"
               >
                 <QuickNotesWidget
-                  notes={appData.quickNotes}
                   scratchpadText={appData.scratchpadText}
-                  onUpdateNotes={handleUpdateNotes}
                   onUpdateScratchpad={handleUpdateScratchpad}
                   onClose={() => setIsQuickNotesOpen(false)}
-                  onToggleTask={id => handleTaskAction(id, { kind: 'toggleTask' })}
                 />
               </motion.aside>
             </>
           )}
         </AnimatePresence>
-      </div>
-
       <nav aria-label="Main navigation" className="mobile-navigation relative z-20 grid shrink-0 grid-cols-4 border-t border-serene-border-light bg-white px-2 pb-[env(safe-area-inset-bottom)] dark:border-serene-border-dark dark:bg-serene-surface-dark md:hidden">
         {([
           ['dashboard', 'Home', House],
