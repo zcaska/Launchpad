@@ -8,7 +8,6 @@ import {
   PencilSimple as Edit3,
   CalendarBlank as Calendar,
   Clock,
-  MagnifyingGlass as Search,
   CheckCircle as CheckCircle2,
   Link as LinkIcon,
   ListChecks as ListTodo,
@@ -43,8 +42,6 @@ export interface TaskManagementScreenProps {
   createTaskRequested: boolean;
   requestedFormTrigger?: TaskDialogTrigger | null;
   onCreateTaskOpened: () => void;
-  searchQuery: string;
-  onSearchChange: (query: string) => void;
   onUpdateNotes: (update: (notes: QuickNote[]) => QuickNote[]) => void;
   onViewTask: (taskId: string, trigger: TaskDialogTrigger | null) => void;
   onBackToDashboard?: () => void;
@@ -61,8 +58,6 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   createTaskRequested,
   requestedFormTrigger = null,
   onCreateTaskOpened,
-  searchQuery,
-  onSearchChange: setSearchQuery,
   onUpdateNotes,
   onViewTask,
   onBackToDashboard,
@@ -146,6 +141,19 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // DD-MMM-YY (e.g. 01-Nov-26), not locale-dependent so the format is stable across browsers.
   const formatDDMMMYY = (d: Date) => `${String(d.getDate()).padStart(2, '0')}-${MONTH_NAMES[d.getMonth()]}-${String(d.getFullYear() % 100).padStart(2, '0')}`;
+
+  const triggerPicker = (input: HTMLInputElement | null) => {
+    if (!input) return;
+    try {
+      if (typeof input.showPicker === 'function') {
+        input.showPicker();
+      } else {
+        input.focus();
+      }
+    } catch {
+      input.focus();
+    }
+  };
 
   const handleTodayDateChange = (value: string) => {
     const selected = parseLocalDateValue(value);
@@ -315,8 +323,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
 
   const projection = useMemo(() => projectTaskList(periodNotes, now), [periodNotes, now]);
   const { pending: remainingTasks, completed: completedTasks } = useMemo(
-    () => selectTaskRows(projection, activeTab, searchQuery),
-    [projection, activeTab, searchQuery],
+    () => selectTaskRows(projection, activeTab, ''),
+    [projection, activeTab],
   );
   const tabTasks = activeTab === 'Completed' ? completedTasks : remainingTasks;
 
@@ -639,7 +647,6 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
             <div className="hidden lg:flex flex-col items-center lg:ml-2 shrink-0">
               <div className="flex items-center gap-3 text-sm lg:text-base">
               <span className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-                <span className="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-400" />
                 <strong className="font-bold">
                   {loadSummary.pendingCount}
                 </strong>{' '}
@@ -665,7 +672,13 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               <div className="tasks-dates flex items-center gap-1.5 sm:gap-2">
                 {period === 'Today' ? (
                   <>
-                    <label className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs font-semibold dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark focus-within:ring-2 focus-within:ring-serene-primary">
+                    <label
+                      onClick={(e) => {
+                        const input = (e.currentTarget as HTMLElement).querySelector('input[type="date"]') as HTMLInputElement | null;
+                        triggerPicker(input);
+                      }}
+                      className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs font-semibold dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark focus-within:ring-2 focus-within:ring-serene-primary cursor-pointer"
+                    >
                       <Calendar className="mr-1.5 hidden max-md:block" size={15} aria-hidden="true" />
                       {formatDDMMMYY(customRange?.start ?? range.start)}
                       <input
@@ -679,7 +692,13 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                   </>
                 ) : (
                   <>
-                    <label className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs font-semibold dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark focus-within:ring-2 focus-within:ring-serene-primary">
+                    <label
+                      onClick={(e) => {
+                        const input = (e.currentTarget as HTMLElement).querySelector('input[type="date"]') as HTMLInputElement | null;
+                        triggerPicker(input);
+                      }}
+                      className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs font-semibold dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark focus-within:ring-2 focus-within:ring-serene-primary cursor-pointer"
+                    >
                       {formatDDMMMYY(customRange?.start ?? range.start)}
                       <input
                         aria-label="Pick start date"
@@ -690,7 +709,13 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                       />
                     </label>
                     <span className="text-xs text-serene-text-muted shrink-0">–</span>
-                    <label className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs font-semibold dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark focus-within:ring-2 focus-within:ring-serene-primary">
+                    <label
+                      onClick={(e) => {
+                        const input = (e.currentTarget as HTMLElement).querySelector('input[type="date"]') as HTMLInputElement | null;
+                        triggerPicker(input);
+                      }}
+                      className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs font-semibold dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark focus-within:ring-2 focus-within:ring-serene-primary cursor-pointer"
+                    >
                       {formatDDMMMYY(customRange?.end ?? defaultEndInclusive)}
                       <input
                         aria-label="Pick end date"
@@ -761,8 +786,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           </p>
         ) : null}
 
-        {/* 2. SUB-BAR: Filter Tabs & Search Bar Toolbar */}
-        <div className="tasks-filter w-full min-w-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3.5 pt-3 border-t border-serene-border-light/60 dark:border-serene-border-dark/60">
+        {/* 2. SUB-BAR: Filter Tabs & Budget Summary */}
+        <div className="tasks-filter w-full min-w-0 flex flex-col sm:flex-row sm:items-center justify-between lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3 mt-3.5 pt-3 border-t border-serene-border-light/60 dark:border-serene-border-dark/60">
           <label className="tasks-filter-picker flex w-full items-center gap-2 text-sm font-semibold md:hidden">
             <span className="flex items-center gap-2"><FunnelSimple size={16} aria-hidden="true" /> Filters</span>
             <select
@@ -805,7 +830,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           </div>
 
           {/* Desktop filter menu */}
-          <div ref={filterMenuRef} className="relative hidden lg:block shrink-0">
+          <div ref={filterMenuRef} className="relative hidden lg:block lg:justify-self-start shrink-0">
             <button
               ref={filterTriggerRef}
               type="button"
@@ -843,38 +868,16 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           </div>
 
           {hasPeriodBudget && (
-            <div className="hidden lg:flex min-w-0 flex-1 items-center justify-center gap-3 xl:gap-5 px-2 py-2 text-base xl:text-xl leading-tight" aria-live="polite">
-              <Clock className="h-5 w-5 shrink-0 text-serene-primary dark:text-serene-primary-dark" />
-              <span className="whitespace-nowrap"><strong>{formatPeriodMinutes(range.availableMinutes)}</strong> available</span>
+            <div className="hidden lg:flex lg:justify-self-center min-w-0 items-center justify-center gap-3 xl:gap-5 px-2 py-2 text-base xl:text-xl leading-tight" aria-live="polite">
+              <span className="whitespace-nowrap"><strong>{formatPeriodMinutes(range.availableMinutes)}</strong> Available</span>
               <span className="text-serene-text-muted">·</span>
-              <span className="whitespace-nowrap"><strong>{formatPeriodMinutes(periodLoad.pendingMinutes)}</strong> pending</span>
+              <span className="whitespace-nowrap"><strong>{formatPeriodMinutes(periodLoad.pendingMinutes)}</strong> Pending</span>
               <span className="text-serene-text-muted">·</span>
               <strong className={`whitespace-nowrap ${bufferTextColor[periodBuffer.status]}`}>
-                {formatPeriodMinutes(Math.abs(periodBuffer.bufferMinutes))} {periodBuffer.bufferMinutes < 0 ? 'over' : periodBuffer.status === 'tight' ? 'left · tight' : 'spare'}
+                {formatPeriodMinutes(Math.abs(periodBuffer.bufferMinutes))} {periodBuffer.bufferMinutes < 0 ? 'Over' : periodBuffer.status === 'tight' ? 'Left · Tight' : 'Spare'}
               </strong>
             </div>
           )}
-
-          {/* Search Input relocated to filter bar toolbar */}
-          <div className="relative hidden w-full md:block md:w-56 lg:w-64 shrink-0">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-serene-text-muted pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search tasks, subtasks, urls..."
-              className="w-full pl-8 pr-7 py-1.5 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary border border-serene-border-light dark:border-serene-border-dark placeholder:text-serene-text-muted focus:outline-none focus:ring-2 focus:ring-serene-primary/30 focus:border-serene-primary transition-all"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-serene-text-muted hover:text-serene-text-primary p-0.5"
-                title="Clear search"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
         </div>
       </header>
 
@@ -891,9 +894,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                 No tasks found
               </h3>
               <p className="text-xs text-serene-text-muted mt-1 max-w-sm">
-                {searchQuery
-                  ? `No tasks match your search "${searchQuery}".`
-                  : activeTab !== 'All'
+                {activeTab !== 'All'
                   ? `No tasks currently inside filter "${activeTab}".`
                   : hasPeriodBudget ? 'No tasks are due in the selected dates.' : 'No tasks in this view.'}
               </p>
@@ -1115,23 +1116,35 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="relative flex items-center">
+                  <div
+                    onClick={(e) => {
+                      const input = (e.currentTarget as HTMLElement).querySelector('input[type="date"]') as HTMLInputElement | null;
+                      triggerPicker(input);
+                    }}
+                    className="relative flex items-center cursor-pointer"
+                  >
                     <Calendar className="w-3.5 h-3.5 absolute left-3 text-serene-text-muted pointer-events-none" />
                     <input
                       type="date"
                       value={deadlineFields.date}
                       onChange={(e) => handleDeadlineDateChange(e.target.value)}
-                      className="w-full pl-8 pr-3 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-serene-primary/40 focus:border-serene-primary [color-scheme:light] dark:[color-scheme:dark]"
+                      className="w-full pl-8 pr-3 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-serene-primary/40 focus:border-serene-primary [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
                     />
                   </div>
-                  <div className="relative flex items-center">
+                  <div
+                    onClick={(e) => {
+                      const input = (e.currentTarget as HTMLElement).querySelector('input[type="time"]') as HTMLInputElement | null;
+                      triggerPicker(input);
+                    }}
+                    className="relative flex items-center cursor-pointer"
+                  >
                     <Clock className="w-3.5 h-3.5 absolute left-3 text-serene-text-muted pointer-events-none" />
                     <input
                       type="time"
                       value={deadlineFields.time}
                       onChange={(e) => handleDeadlineTimeChange(e.target.value)}
                       placeholder="Optional time"
-                      className="w-full pl-8 pr-3 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-serene-primary/40 focus:border-serene-primary [color-scheme:light] dark:[color-scheme:dark]"
+                      className="w-full pl-8 pr-3 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-serene-primary/40 focus:border-serene-primary [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
                     />
                   </div>
                 </div>

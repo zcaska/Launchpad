@@ -187,9 +187,22 @@ export interface ReflectionEntry {
 
 }
 
+export interface StarredSuggestion {
+  id: string;
+  title: string;
+  url?: string;
+  kind?: 'web' | 'habit';
+  description?: string;
+  category?: string;
+  tags: string[];
+  durationEstimateMinutes: number;
+  starredAt: number;
+}
+
 export interface AppData {
   castleEconomy?: CastleEconomy;
   reflections?: ReflectionEntry[];
+  starredSuggestions?: StarredSuggestion[];
   version: number;
   folders?: Folder[];
   links?: LinkItem[];

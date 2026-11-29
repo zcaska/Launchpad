@@ -59,6 +59,8 @@ export interface GrowthMasteryScreenProps {
   onDailyReview: () => void;
   reflections: ReflectionEntry[];
   onCastleSceneChange?: (active: boolean) => void;
+  treasuryRequest?: number;
+  onTreasuryOpened?: () => void;
 }
 
 type HorizonTab = 'weekly' | 'monthly' | 'yearly';
@@ -79,6 +81,8 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
   onDailyReview,
   reflections,
   onCastleSceneChange,
+  treasuryRequest = 0,
+  onTreasuryOpened,
 }) => {
   const [showEarlierDailyReviews, setShowEarlierDailyReviews] = useState(false);
   const completedReviewTasks = useMemo(
@@ -91,6 +95,9 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
   );
   const [showMilestoneDetails, setShowMilestoneDetails] = useState(false);
   const [showEarlierGrowth, setShowEarlierGrowth] = useState(false);
+  useEffect(() => {
+    if (treasuryRequest > 0) setShowEarlierGrowth(false);
+  }, [treasuryRequest]);
   const castleSceneActive = !!castleEconomy && !showEarlierGrowth;
   useEffect(() => {
     onCastleSceneChange?.(castleSceneActive);
@@ -259,6 +266,8 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
         onPartialProgress={onPartialProgress}
         onReflectCompleted={onReflectCompleted}
         onDailyReview={onDailyReview}
+        treasuryRequest={treasuryRequest}
+        onTreasuryOpened={onTreasuryOpened}
       />
     </div>
   );

@@ -1,0 +1,107 @@
+.dashboard-castle-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.dashboard-castle-backdrop__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+  transform: scale(1.02);
+  opacity: 0.16;
+  filter: saturate(0.8) brightness(1.05);
+}
+
+.dashboard-castle-backdrop__veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(250 249 251 / 72%) 0%,
+    rgb(250 249 251 / 55%) 45%,
+    rgb(250 249 251 / 78%) 100%
+  );
+}
+
+.dark .dashboard-castle-backdrop__image {
+  opacity: 0.14;
+  filter: saturate(0.85);
+}
+
+.dark .dashboard-castle-backdrop__veil {
+  background: linear-gradient(
+    180deg,
+    rgb(7 10 12 / 82%) 0%,
+    rgb(7 10 12 / 68%) 45%,
+    rgb(7 10 12 / 85%) 100%
+  );
+}
+
+.dark.pitch-black .dashboard-castle-backdrop__image {
+  opacity: 0.14;
+  filter: saturate(0.88) contrast(1.05);
+}
+
+.dark.pitch-black .dashboard-castle-backdrop__veil {
+  background: linear-gradient(
+    180deg,
+    rgb(0 0 0 / 84%) 0%,
+    rgb(0 0 0 / 72%) 45%,
+    rgb(0 0 0 / 88%) 100%
+  );
+}
+
+@media (max-width: 767px) {
+  .dashboard-castle-backdrop__image {
+    object-position: center 28%;
+  }
+}
+
+/* Remove backgrounds from Primary Focus and Time Budget so the castle backdrop
+   integrates cleanly without boxy cutoffs; Commitment Radar keeps its own background. */
+.dashboard-with-castle .home-widgets > div > .mobile-budget,
+.dashboard-with-castle .home-widgets > div > .mobile-focus,
+.dashboard-with-castle .home-widgets > div > .mobile-focus > div,
+.dashboard-with-castle .home-widgets > div > .hidden.md\:flex,
+.dashboard-with-castle .home-widgets > div > .hidden.md\:flex > div:not(.absolute),
+.dashboard-with-castle .home-widgets > div > .focus-empty-state {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+.dashboard-with-castle .home-widgets > div > .mobile-budget {
+  border-color: rgb(15 23 42 / 10%);
+}
+
+.dark .dashboard-with-castle .home-widgets > div > .mobile-budget,
+.dark .dashboard-with-castle .home-widgets > div > .mobile-focus,
+.dark .dashboard-with-castle .home-widgets > div > .mobile-focus > div,
+.dark .dashboard-with-castle .home-widgets > div > .hidden.md\:flex > div:not(.absolute) {
+  border-color: rgb(255 255 255 / 12%);
+}
+
+/* Keep Commitment Radar legible with a semi-transparent shaded surface so it integrates
+   with the castle backdrop instead of sitting as a solid opaque block. */
+.dashboard-with-castle .home-widgets > div > .commitment-radar {
+  background-color: rgb(255 255 255 / 68%);
+  backdrop-filter: blur(8px);
+}
+
+.dark .dashboard-with-castle .home-widgets > div > .commitment-radar {
+  background-color: rgb(10 12 14 / 58%);
+  border-color: rgb(255 255 255 / 10%);
+  backdrop-filter: blur(8px);
+}
+
+.dark.pitch-black .dashboard-with-castle .home-widgets > div > .commitment-radar {
+  background-color: rgb(0 0 0 / 56%);
+  border-color: rgb(255 255 255 / 10%);
+}

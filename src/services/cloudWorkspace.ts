@@ -148,6 +148,7 @@ function deviceFields(data: AppData) {
   return {
     settings: data.settings, scratchpadText: data.scratchpadText, folders: data.folders,
     links: data.links, learnedPreferences: data.learnedPreferences,
+    starredSuggestions: data.starredSuggestions ?? [],
     lastBackupTimestamp: data.gamification.lastBackupTimestamp,
   };
 }

@@ -331,9 +331,19 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
   return (
     <>
       <div
-        className={`commitment-radar @container w-full h-full bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl p-4 sm:p-5 shadow-subtle hover:shadow-card transition-all flex flex-col justify-between select-none ${className}`}
+        className={`commitment-radar ${viewMode === 'radar' ? 'commitment-radar--scenic' : ''} @container w-full h-full bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl p-4 sm:p-5 shadow-subtle hover:shadow-card transition-all flex flex-col justify-between select-none ${className}`}
         data-testid="commitment-radar-widget"
       >
+      {viewMode === 'radar' && (
+        <div className="radar-landscape" aria-hidden="true">
+          <svg viewBox="0 0 1000 300" preserveAspectRatio="none">
+            <circle cx="820" cy="175" r="65" fill="#fed7aa" opacity=".12" />
+            <path d="M0 190 Q120 120 240 160 T460 165 Q570 110 680 145 T890 90 Q950 120 1000 135 V300 H0Z" fill="#87b09d" opacity=".25" />
+            <path d="M0 220 Q100 155 220 180 T430 150 Q550 180 650 200 T830 145 Q920 150 1000 180 V300 H0Z" fill="#4f7b6b" opacity=".45" />
+            <path d="M0 190 Q80 110 170 160 T350 225 Q470 245 570 205 T750 215 Q850 145 930 180 T1000 200 V300 H0Z" fill="#264d44" opacity=".75" />
+          </svg>
+        </div>
+      )}
       {/* ===================================================================== */}
       {/* 1. TOP HEADER ROW                                                     */}
       {/* ===================================================================== */}
@@ -427,12 +437,13 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       </div>
 
       {/* ===================================================================== */}
-      {/* 2. MAIN BODY: RADAR GRAPHIC OR ACCESSIBLE LIST VIEW                   */}
+      {/* 2. MAIN BODY + FOOTER (side-by-side on desktop radar view)            */}
       {/* ===================================================================== */}
+      <div className={viewMode === 'radar' ? 'radar-scene-body flex-1 flex flex-col md:grid md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] md:items-center md:gap-6 min-w-0' : 'flex-1 flex flex-col min-w-0'}>
       {viewMode === 'radar' ? (
-        <div className="radar-chart relative w-full flex-1 flex flex-col justify-center items-center my-0 min-h-[290px] overflow-visible">
-          {/* Collapsed legend toggle — panel opens on demand instead of covering the radar */}
-          <div className="absolute top-1 right-1 z-20 flex flex-col items-end gap-1.5">
+          <div className="radar-chart relative w-full flex-1 flex flex-col justify-center items-center md:items-start my-0 min-h-[290px] overflow-visible">
+          {/* Collapsed legend toggle — mobile only (hidden on desktop) */}
+          <div className="absolute top-1 right-1 z-20 flex flex-col items-end gap-1.5 md:hidden">
             <button
               type="button"
               onClick={() => setIsLegendOpen((prev) => !prev)}
@@ -580,7 +591,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           </div>
 
           {/* Radar graphic container with aspect ratio locked to SVG viewBox (5:4) */}
-          <div className="radar-plot relative w-full aspect-[5/4] max-h-[360px] max-w-[450px] mx-auto flex items-center justify-center">
+          <div className="radar-plot relative w-full aspect-[5/4] max-h-[360px] max-w-[450px] mx-auto md:mx-0 flex items-center justify-center">
             {/* SVG Concentric Radar graphic with mountain silhouettes */}
             <svg
               viewBox="0 0 500 400"
@@ -1034,7 +1045,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
             );
           })()}
         </div>
-      </div>
+        </div>
       ) : (
         /* =================================================================== */
         /* 2D. ACCESSIBLE LIST VIEW ALTERNATIVE                                 */
@@ -1130,9 +1141,13 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       )}
 
       {/* ===================================================================== */}
-      {/* 3. BOTTOM CAPTION: "Closer to the center = more urgent (i)"           */}
+      {/* 3 & 4. CAPTION & OVERALL STATUS (right column on desktop radar view) */}
       {/* ===================================================================== */}
-      <div className="radar-caption flex items-center justify-center gap-1.5 text-[11px] text-serene-text-muted dark:text-serene-text-darkMuted select-none mt-1 mb-2">
+      <div className={viewMode === 'radar' ? 'radar-scene-summary flex flex-col gap-2 min-w-0 md:justify-center md:max-w-[300px] md:w-full' : 'flex flex-col min-w-0'}>
+      {/* ===================================================================== */}
+      {/* 3. BOTTOM CAPTION: "Closer to the center = more urgent (i)" (mobile)  */}
+      {/* ===================================================================== */}
+      <div className="radar-caption flex md:hidden items-center justify-center gap-1.5 text-[11px] text-serene-text-muted dark:text-serene-text-darkMuted select-none mt-1 mb-2">
         <span className="text-slate-400 dark:text-slate-500 font-mono text-[10px]" aria-hidden="true">←</span>
         <span>Closer to the center = more urgent</span>
         <div className="relative inline-block">
@@ -1163,7 +1178,11 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       {/* 4. BOTTOM OVERALL STATUS CARD / STRIP MATCHING IMAGE 1                */}
       {/* ===================================================================== */}
       <div
-        className="radar-status p-3 sm:p-3.5 rounded-2xl bg-serene-surfaceAlt-light/60 dark:bg-serene-surfaceAlt-dark/40 border border-serene-border-light/80 dark:border-serene-border-dark/80 flex flex-col @md:flex-row @md:items-center justify-between gap-3 min-w-0"
+        className={`radar-status p-3 sm:p-3.5 rounded-2xl bg-serene-surfaceAlt-light/60 dark:bg-serene-surfaceAlt-dark/40 border border-serene-border-light/80 dark:border-serene-border-dark/80 flex flex-col justify-between gap-3 min-w-0 ${
+          viewMode === 'radar'
+            ? 'md:order-1 md:p-3 md:gap-2.5'
+            : '@md:flex-row @md:items-center'
+        }`}
         role="region"
         aria-label="Overall commitment status and timeline"
       >
@@ -1186,63 +1205,69 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           </div>
         </div>
 
-        {/* Right: Horizontal Segmented Bar with Dots and Reconciled Task Counts */}
-        <div className="radar-status-counts flex items-center justify-between gap-1 @xs:gap-2 sm:gap-4 self-stretch @md:self-auto shrink-0 min-w-0 pt-1 @md:pt-0 overflow-hidden">
+        {/* Right / Bottom: Segmented Bar on mobile, Vertical Breakdown on desktop radar view */}
+        <div
+          className={`radar-status-counts flex items-center justify-between gap-1 @xs:gap-2 sm:gap-4 self-stretch @md:self-auto shrink-0 min-w-0 pt-1 @md:pt-0 overflow-hidden ${
+            viewMode === 'radar' ? 'md:flex-col md:items-stretch md:gap-1 md:pt-1.5 md:border-t md:border-serene-border-light/60 dark:md:border-serene-border-dark/60' : ''
+          }`}
+        >
           {/* Milestone 1: Critical */}
-          <div className="flex flex-col items-center flex-1 min-w-0">
-            <div className="flex items-center w-full justify-center">
+          <div className={`flex flex-col items-center flex-1 min-w-0 ${viewMode === 'radar' ? 'md:flex-row md:items-center md:gap-2 md:flex-none md:py-0.5' : ''}`}>
+            <div className={`flex items-center w-full justify-center ${viewMode === 'radar' ? 'md:w-auto md:justify-start' : ''}`}>
               <span className="w-2.5 h-2.5 rounded-full bg-[#f43f5e] ring-4 ring-rose-100 dark:ring-rose-950/60 shrink-0" />
-              <span className="radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1" />
+              <span className={`radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1 ${viewMode === 'radar' ? 'md:hidden' : ''}`} />
             </div>
-            <div className="text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap">
+            <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
               Critical
             </div>
-            <div className="text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap">
+            <div className={`text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
               {tierCounts.critical}<span className="hidden md:inline"> {tierCounts.critical === 1 ? 'task' : 'tasks'}</span>
             </div>
           </div>
 
           {/* Milestone 2: Upcoming */}
-          <div className="flex flex-col items-center flex-1 min-w-0">
-            <div className="flex items-center w-full justify-center">
+          <div className={`flex flex-col items-center flex-1 min-w-0 ${viewMode === 'radar' ? 'md:flex-row md:items-center md:gap-2 md:flex-none md:py-0.5' : ''}`}>
+            <div className={`flex items-center w-full justify-center ${viewMode === 'radar' ? 'md:w-auto md:justify-start' : ''}`}>
               <span className="w-2.5 h-2.5 rounded-full bg-[#f97316] ring-4 ring-amber-100 dark:ring-amber-950/60 shrink-0" />
-              <span className="radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1" />
+              <span className={`radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1 ${viewMode === 'radar' ? 'md:hidden' : ''}`} />
             </div>
-            <div className="text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap">
+            <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
               Upcoming
             </div>
-            <div className="text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap">
+            <div className={`text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
               {tierCounts.upcoming}<span className="hidden md:inline"> {tierCounts.upcoming === 1 ? 'task' : 'tasks'}</span>
             </div>
           </div>
 
           {/* Milestone 3: Later */}
-          <div className="flex flex-col items-center flex-1 min-w-0">
-            <div className="flex items-center w-full justify-center">
+          <div className={`flex flex-col items-center flex-1 min-w-0 ${viewMode === 'radar' ? 'md:flex-row md:items-center md:gap-2 md:flex-none md:py-0.5' : ''}`}>
+            <div className={`flex items-center w-full justify-center ${viewMode === 'radar' ? 'md:w-auto md:justify-start' : ''}`}>
               <span className="w-2.5 h-2.5 rounded-full bg-[#eab308] ring-4 ring-yellow-100 dark:ring-yellow-950/60 shrink-0" />
-              <span className="radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1" />
+              <span className={`radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1 ${viewMode === 'radar' ? 'md:hidden' : ''}`} />
             </div>
-            <div className="text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap">
+            <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
               Later
             </div>
-            <div className="text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap">
+            <div className={`text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
               {tierCounts.later}<span className="hidden md:inline"> {tierCounts.later === 1 ? 'task' : 'tasks'}</span>
             </div>
           </div>
 
           {/* Milestone 4: Long term */}
-          <div className="flex flex-col items-center flex-1 min-w-0">
-            <div className="flex items-center w-full justify-center">
+          <div className={`flex flex-col items-center flex-1 min-w-0 ${viewMode === 'radar' ? 'md:flex-row md:items-center md:gap-2 md:flex-none md:py-0.5' : ''}`}>
+            <div className={`flex items-center w-full justify-center ${viewMode === 'radar' ? 'md:w-auto md:justify-start' : ''}`}>
               <span className="w-2.5 h-2.5 rounded-full bg-[#10b981] ring-4 ring-emerald-100 dark:ring-emerald-950/60 shrink-0" />
             </div>
-            <div className="text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap">
+            <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
               Long term
             </div>
-            <div className="text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap">
+            <div className={`text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
               {tierCounts.longTerm}<span className="hidden md:inline"> {tierCounts.longTerm === 1 ? 'task' : 'tasks'}</span>
             </div>
           </div>
         </div>
+      </div>
+      </div>
       </div>
     </div>
 

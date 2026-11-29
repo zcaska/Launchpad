@@ -21,17 +21,86 @@ import {
   BookOpenText,
   Brain,
   Headphones,
-  Code
+  Code,
+  Star
 } from '@phosphor-icons/react';
 import { RecommendationCandidate } from '../../types';
-import { extractDomain, getFaviconUrl } from '../../utils/favicon';
+import { getFaviconUrl } from '../../utils/favicon';
 import { fadeScaleVariants } from '../../utils/motion';
+
+export function getSuggestionHabitIcon(cand: Pick<RecommendationCandidate, 'title' | 'category' | 'tags'>) {
+  const text = (cand.title + ' ' + (cand.category || '') + ' ' + (cand.tags || []).join(' ')).toLowerCase();
+  if (cand.category === 'Finance' || text.includes('finance') || text.includes('investing') || text.includes('markets')) {
+    return <Bank className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />;
+  }
+  if (cand.category === 'Economics' || text.includes('economics') || text.includes('trade')) {
+    return <ChartLineUp className="w-5 h-5 text-teal-600 dark:text-teal-400" />;
+  }
+  if (cand.category === 'Journalism' || text.includes('journalism') || text.includes('investigative') || text.includes('news')) {
+    return <Article className="w-5 h-5 text-blue-600 dark:text-blue-400" />;
+  }
+  if (cand.category === 'Academia' || text.includes('courseware') || text.includes('lecture') || text.includes('university')) {
+    return <GraduationCap className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />;
+  }
+  if (cand.category === 'Philosophy' || text.includes('philosophy') || text.includes('ethics') || text.includes('rationality')) {
+    return <Scales className="w-5 h-5 text-purple-600 dark:text-purple-400" />;
+  }
+  if (cand.category === 'Literature' || text.includes('book') || text.includes('reading') || text.includes('literature') || text.includes('poetry')) {
+    return <BookOpenText className="w-5 h-5 text-amber-600 dark:text-amber-400" />;
+  }
+  if (cand.category === 'Psychology' || text.includes('psychology') || text.includes('neuroscience') || text.includes('brain') || text.includes('behavior')) {
+    return <Brain className="w-5 h-5 text-rose-600 dark:text-rose-400" />;
+  }
+  if (cand.category === 'Focus' && (text.includes('audio') || text.includes('sound') || text.includes('lofi') || text.includes('noise'))) {
+    return <Headphones className="w-5 h-5 text-amber-500" />;
+  }
+  if (cand.category === 'Technology' || cand.category === 'Engineering' || text.includes('code') || text.includes('tech')) {
+    return <Code className="w-5 h-5 text-slate-600 dark:text-slate-400" />;
+  }
+  if (text.includes('mail') || text.includes('inbox')) return <Mail className="w-5 h-5 text-sky-600 dark:text-sky-400" />;
+  if (text.includes('posture') || text.includes('hydrate') || text.includes('breath') || text.includes('coffee') || text.includes('water')) {
+    return <Coffee className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />;
+  }
+  if (text.includes('walk') || text.includes('outside') || text.includes('optic flow')) {
+    return <Compass className="w-5 h-5 text-teal-600 dark:text-teal-400" />;
+  }
+  return <Sparkles className="w-5 h-5 text-amber-500" />;
+}
+
+export const SuggestionIcon: React.FC<{
+  candidate: Pick<RecommendationCandidate, 'title' | 'category' | 'tags' | 'url' | 'kind'>;
+  className?: string;
+}> = ({ candidate, className = 'w-8 h-8 md:w-10 md:h-10' }) => {
+  const isHabit = candidate.kind === 'habit' || !candidate.url;
+  const faviconUrl = candidate.url ? getFaviconUrl(candidate.url, 32) : null;
+  return (
+    <div className={`flex rounded-xl bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light/60 dark:border-serene-border-dark items-center justify-center shrink-0 overflow-hidden shadow-2xs ${className}`}>
+      {isHabit ? (
+        getSuggestionHabitIcon(candidate)
+      ) : faviconUrl ? (
+        <img
+          src={faviconUrl}
+          alt=""
+          className="w-5 h-5 object-contain"
+          onError={(e) => {
+            (e.currentTarget as HTMLElement).style.display = 'none';
+          }}
+        />
+      ) : (
+        <Globe className="w-5 h-5 text-serene-text-muted" />
+      )}
+    </div>
+  );
+};
 
 interface SmartSuggestionCardProps {
   candidate: RecommendationCandidate | null;
+  compact?: boolean;
   onApprove: (candidate: RecommendationCandidate) => void;
   onReject: (candidate: RecommendationCandidate) => void;
   onNext?: () => void;
+  isStarred?: boolean;
+  onToggleStar?: (candidate: RecommendationCandidate) => void;
   onFetchAiIdea?: () => void;
   isOpenRouterEnabled?: boolean;
   isAiLoading?: boolean;
@@ -41,14 +110,15 @@ interface SmartSuggestionCardProps {
 
 export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
   candidate,
+  compact = false,
   onApprove,
   onReject,
   onNext,
+  isStarred = false,
+  onToggleStar,
   onFetchAiIdea,
   isOpenRouterEnabled = false,
   isAiLoading = false,
-  approvalsCount,
-  rejectionsCount,
 }) => {
   const [isApproving, setIsApproving] = useState(false);
 
@@ -67,47 +137,6 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
   }
 
   const isHabit = candidate.kind === 'habit' || !candidate.url;
-  const domain = candidate.url ? extractDomain(candidate.url) : null;
-  const faviconUrl = candidate.url ? getFaviconUrl(candidate.url, 32) : null;
-
-  const getHabitIcon = (cand: RecommendationCandidate) => {
-    const text = (cand.title + ' ' + (cand.category || '') + ' ' + (cand.tags || []).join(' ')).toLowerCase();
-    if (cand.category === 'Finance' || text.includes('finance') || text.includes('investing') || text.includes('markets')) {
-      return <Bank className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />;
-    }
-    if (cand.category === 'Economics' || text.includes('economics') || text.includes('trade')) {
-      return <ChartLineUp className="w-5 h-5 text-teal-600 dark:text-teal-400" />;
-    }
-    if (cand.category === 'Journalism' || text.includes('journalism') || text.includes('investigative') || text.includes('news')) {
-      return <Article className="w-5 h-5 text-blue-600 dark:text-blue-400" />;
-    }
-    if (cand.category === 'Academia' || text.includes('courseware') || text.includes('lecture') || text.includes('university')) {
-      return <GraduationCap className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />;
-    }
-    if (cand.category === 'Philosophy' || text.includes('philosophy') || text.includes('ethics') || text.includes('rationality')) {
-      return <Scales className="w-5 h-5 text-purple-600 dark:text-purple-400" />;
-    }
-    if (cand.category === 'Literature' || text.includes('book') || text.includes('reading') || text.includes('literature') || text.includes('poetry')) {
-      return <BookOpenText className="w-5 h-5 text-amber-600 dark:text-amber-400" />;
-    }
-    if (cand.category === 'Psychology' || text.includes('psychology') || text.includes('neuroscience') || text.includes('brain') || text.includes('behavior')) {
-      return <Brain className="w-5 h-5 text-rose-600 dark:text-rose-400" />;
-    }
-    if (cand.category === 'Focus' && (text.includes('audio') || text.includes('sound') || text.includes('lofi') || text.includes('noise'))) {
-      return <Headphones className="w-5 h-5 text-amber-500" />;
-    }
-    if (cand.category === 'Technology' || cand.category === 'Engineering' || text.includes('code') || text.includes('tech')) {
-      return <Code className="w-5 h-5 text-slate-600 dark:text-slate-400" />;
-    }
-    if (text.includes('mail') || text.includes('inbox')) return <Mail className="w-5 h-5 text-sky-600 dark:text-sky-400" />;
-    if (text.includes('posture') || text.includes('hydrate') || text.includes('breath') || text.includes('coffee') || text.includes('water')) {
-      return <Coffee className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />;
-    }
-    if (text.includes('walk') || text.includes('outside') || text.includes('optic flow')) {
-      return <Compass className="w-5 h-5 text-teal-600 dark:text-teal-400" />;
-    }
-    return <Sparkles className="w-5 h-5 text-amber-500" />;
-  };
 
   const handleApproveClick = () => {
     setIsApproving(true);
@@ -124,25 +153,23 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
   };
 
   return (
-    <div className="@container relative animate-fadeIn">
-      {/* Top Banner Tag: AI / Algorithmic recommendation indicator */}
-      <div className="flex flex-col @sm:flex-row @sm:items-center justify-between gap-2.5 mb-3.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="p-1 rounded-lg bg-serene-primary-soft dark:bg-serene-primary/20 text-serene-primary dark:text-serene-primary-dark shrink-0">
-            <Lightbulb className="w-4 h-4" />
-          </span>
-          <span className="text-sm font-semibold md:text-xs md:uppercase md:tracking-wider text-serene-primary dark:text-serene-primary-dark">
-            {isHabit ? 'Mindful focus habit' : 'Suggested focus'}
-          </span>
+      <div className="@container relative animate-fadeIn">
+      {!compact && (
+        <div className="flex flex-col @sm:flex-row @sm:items-center justify-between gap-2.5 mb-3.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="p-1 rounded-lg bg-serene-primary-soft dark:bg-serene-primary/20 text-serene-primary dark:text-serene-primary-dark shrink-0">
+              <Lightbulb className="w-4 h-4" />
+            </span>
+            <span className="text-sm font-semibold md:text-xs md:uppercase md:tracking-wider text-serene-primary dark:text-serene-primary-dark">
+              {isHabit ? 'Mindful focus habit' : 'Suggested focus'}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary shrink-0">
+            <Clock className="w-3.5 h-3.5 text-serene-text-muted" />
+            <span>~{candidate.durationEstimateMinutes} min focus</span>
+          </div>
         </div>
-
-        {/* Time estimate badge */}
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary shrink-0">
-          <Clock className="w-3.5 h-3.5 text-serene-text-muted" />
-          <span>~{candidate.durationEstimateMinutes} min focus</span>
-        </div>
-      </div>
-
+      )}
       <AnimatePresence mode="wait">
         <motion.div
           key={candidate.id}
@@ -152,113 +179,101 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
           exit="exit"
         >
           {/* Main Candidate Card Item */}
-          <div className="flex flex-col @lg:flex-row @lg:items-center justify-between gap-3.5 sm:gap-4 md:p-4 md:rounded-xl md:bg-white md:dark:bg-serene-surface-dark md:border md:border-serene-border-light md:dark:border-serene-border-dark md:shadow-subtle">
-            <div className="flex items-start gap-3 min-w-0 flex-1">
+          <div
+            className={`relative flex flex-col @lg:flex-row @lg:items-center justify-between gap-3.5 sm:gap-4 ${
+              compact
+                ? 'md:pr-10 md:min-h-[84px]'
+                : 'md:p-4 md:pr-12 md:min-h-[100px] md:rounded-xl md:bg-white md:dark:bg-serene-surface-dark md:border md:border-serene-border-light md:dark:border-serene-border-dark md:shadow-subtle'
+            }`}
+          >
+            <div className="flex items-start gap-3 min-w-0 flex-1 pr-9 md:pr-0">
               {/* Icon / Favicon */}
-              <div className="hidden md:flex w-10 h-10 rounded-xl bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light/60 dark:border-serene-border-dark items-center justify-center shrink-0 overflow-hidden shadow-2xs">
-                {isHabit ? (
-                  getHabitIcon(candidate)
-                ) : faviconUrl ? (
-                  <img
-                    src={faviconUrl}
-                    alt=""
-                    className="w-5 h-5 object-contain"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLElement).style.display = 'none';
-                    }}
-                  />
-                ) : (
-                  <Globe className="w-5 h-5 text-serene-text-muted" />
-                )}
-              </div>
+              <SuggestionIcon candidate={candidate} />
 
               <div className="min-w-0 flex-1">
-                <h4 className="text-sm font-bold text-serene-text-primary dark:text-serene-text-darkPrimary leading-snug break-words">
+                <h4 className={`${compact ? 'text-lg md:text-xl' : 'text-sm md:text-sm'} font-bold text-serene-text-primary dark:text-serene-text-darkPrimary leading-snug break-words`}>
                   {candidate.title}
                 </h4>
                 {candidate.description && (
-                  <p className="text-base md:text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 leading-relaxed md:line-clamp-2 break-words">
+                    <p className={`${compact ? 'text-base mt-1.5 md:line-clamp-3' : 'text-base md:text-xs mt-1 md:line-clamp-2'} text-serene-text-secondary dark:text-serene-text-darkSecondary leading-relaxed break-words`}>
                     {candidate.description}
                   </p>
                 )}
               </div>
             </div>
 
-            {/* Action Controls: Responsive layout */}
-            <div className="grid grid-cols-2 md:flex items-center gap-2 shrink-0 pt-2.5 @lg:pt-0 border-t @lg:border-t-0 border-serene-border-light/50 dark:border-serene-border-dark/50">
-              {/* Next Idea / Shuffle button without penalty */}
+            {/* Action Controls: Horizontal split bar on mobile, vertical stack on desktop */}
+            <div className="flex items-stretch gap-2 shrink-0 pt-2.5 @lg:pt-0 border-t @lg:border-t-0 border-serene-border-light/50 dark:border-serene-border-dark/50">
+              <div className="flex-1 grid grid-cols-2 items-stretch rounded-xl overflow-hidden border border-serene-border-light dark:border-white/15 divide-x divide-serene-border-light dark:divide-white/15 shadow-sm md:flex md:flex-col md:gap-2 md:rounded-none md:overflow-visible md:border-0 md:divide-x-0 md:shadow-none @lg:min-w-[116px]">
+                {/* Approve button */}
+                <button
+                  type="button"
+                  onClick={handleApproveClick}
+                  title={isHabit ? "I'll do this activity (Press 'Enter')" : "Open this resource (Press 'Enter')"}
+                  className="min-h-[44px] md:min-h-0 w-full px-3 md:px-4 py-2 bg-serene-primary hover:bg-serene-primary-hover text-white text-xs font-semibold rounded-none md:rounded-xl md:shadow-sm md:hover:shadow transition-all flex items-center justify-center gap-1.5 text-center cursor-pointer"
+                >
+                  {isApproving ? (
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                  ) : isHabit ? (
+                    <Check className="w-3.5 h-3.5 shrink-0 text-emerald-200" />
+                  ) : (
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span className="truncate">Approve</span>
+                </button>
+
+                {/* Next button */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (onNext) {
+                      onNext();
+                    } else {
+                      onReject(candidate);
+                    }
+                  }}
+                  title="Shuffle next suggestion without penalty (Press 'R')"
+                  className="min-h-[44px] md:min-h-0 w-full px-3 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400 border-0 md:border md:border-serene-border-light md:dark:border-serene-border-dark text-xs font-semibold rounded-none md:rounded-xl transition-all flex items-center justify-center gap-1.5 text-center cursor-pointer"
+                >
+                  <RotateCw className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Next</span>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleRejectClick}
+              title="Don't suggest this again (dislike)"
+              aria-label="Don't suggest this again"
+              className={`absolute -top-1 -right-1 h-10 w-10 md:h-8 md:w-8 rounded-lg flex items-center justify-center text-serene-text-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer shrink-0 ${
+                compact ? 'md:top-0 md:right-0' : 'md:top-2.5 md:right-2.5'
+              }`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            {onToggleStar && (
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (onNext) {
-                    onNext();
-                  } else {
-                    onReject(candidate);
-                  }
+                  onToggleStar(candidate);
                 }}
-                title="Shuffle next suggestion without penalty (Press 'R')"
-                className="min-h-[44px] md:min-h-0 flex-1 @lg:flex-initial px-3 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400 border border-serene-border-light dark:border-serene-border-dark text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5 text-center cursor-pointer"
+                title={isStarred ? 'Remove from starred sites' : 'Star this site'}
+                aria-label={isStarred ? 'Remove from starred sites' : 'Star this site'}
+                aria-pressed={isStarred}
+                className={`hidden md:inline-flex absolute h-8 w-8 rounded-lg items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                  isStarred
+                    ? 'text-amber-400 hover:bg-amber-500/10'
+                    : 'text-stone-400 dark:text-stone-500 hover:text-amber-400 hover:bg-amber-500/10'
+                } ${compact ? 'md:bottom-0 md:right-0' : 'md:bottom-2.5 md:right-2.5'}`}
               >
-                <RotateCw className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Next idea<span className="hidden md:inline"> (R)</span></span>
+                <Star size={16} weight={isStarred ? 'fill' : 'regular'} aria-hidden="true" />
               </button>
-
-              {/* Dismiss / Dislike button */}
-              <button
-                type="button"
-                onClick={handleRejectClick}
-                title="Don't suggest this again (dislike)"
-                aria-label="Don't suggest this again"
-                className="min-h-[44px] md:min-h-0 gap-1.5 text-xs font-semibold p-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark hover:bg-rose-50 dark:hover:bg-rose-950/30 text-serene-text-muted hover:text-rose-600 dark:hover:text-rose-400 border border-serene-border-light dark:border-serene-border-dark rounded-xl transition-all flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span className="md:hidden">Dismiss</span>
-              </button>
-
-              {/* Approve button */}
-              <button
-                type="button"
-                onClick={handleApproveClick}
-                title={isHabit ? "I'll do this activity (Press 'Enter')" : "Open this resource (Press 'Enter')"}
-                className="order-first col-span-2 min-h-[44px] md:order-none md:min-h-0 flex-1 @lg:flex-initial px-4 py-2 bg-serene-primary hover:bg-serene-primary-hover text-white text-xs font-semibold rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-1.5 text-center cursor-pointer"
-              >
-                {isApproving ? (
-                  <Check className="w-3.5 h-3.5 shrink-0" />
-                ) : isHabit ? (
-                  <Check className="w-3.5 h-3.5 shrink-0 text-emerald-200" />
-                ) : (
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                )}
-                <span className="truncate">{isHabit ? "I'll do this" : "Approve & Open"}</span>
-              </button>
-            </div>
+            )}
           </div>
-          <details className="mt-2 rounded-lg">
-            <summary className="min-h-[44px] cursor-pointer content-center text-sm font-semibold text-serene-primary dark:text-serene-primary-dark">
-              Why this suggestion?
-            </summary>
-            <p className="flex items-start gap-2 break-words text-sm text-serene-text-secondary dark:text-serene-text-darkSecondary">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
-              {candidate.rationale}
-            </p>
-            <p className="mt-2 text-sm text-serene-text-secondary dark:text-serene-text-darkSecondary">
-              Learned from {approvalsCount + rejectionsCount} {approvalsCount + rejectionsCount === 1 ? 'signal' : 'signals'}
-            </p>
-            <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-              <span className="text-[10px] font-mono text-serene-text-muted bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark px-1.5 py-0.5 rounded border border-serene-border-light dark:border-serene-border-dark">
-                {domain || candidate.category || (isHabit ? 'Habit Idea' : 'Curated Web')}
-              </span>
-              {candidate.tags.slice(0, 3).map((tag, idx) => (
-                <span
-                  key={idx}
-                  className="text-[10px] px-1.5 py-0.5 rounded bg-serene-primary-soft dark:bg-serene-primary/20 text-serene-primary dark:text-serene-primary-dark font-medium"
-                >
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          </details>
         </motion.div>
       </AnimatePresence>
 

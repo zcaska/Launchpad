@@ -26,6 +26,12 @@ export const FEATURE_GUIDES: Record<string, FeatureGuideItem> = {
     category: 'Creativity',
     summary: 'Jot down sudden thoughts and inspiration into your idea backlog without breaking flow.',
   },
+  'header.starredSites': {
+    id: 'header.starredSites',
+    title: 'Starred Sites',
+    category: 'Collection',
+    summary: 'Browse your favourite discovered sites and focus sources organized by genre and tags.',
+  },
   'header.scratchpad': {
     id: 'header.scratchpad',
     title: 'Scratchpad',

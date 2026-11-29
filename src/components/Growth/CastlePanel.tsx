@@ -105,7 +105,7 @@ export function CastleStore({ economy, today, onBuy, onSelect }: {
 
 export function CastlePanel({
   economy, today, tasks = [], currentStreak = 0, onBack, onEarlierGrowth, onChange,
-  onPartialProgress, onReflectCompleted, onDailyReview,
+  onPartialProgress, onReflectCompleted, onDailyReview, treasuryRequest = 0, onTreasuryOpened,
 }: {
   economy: CastleEconomy;
   today: string;
@@ -118,6 +118,8 @@ export function CastlePanel({
   onPartialProgress?: (taskId: string) => void;
   onReflectCompleted?: (taskIds: string[]) => void;
   onDailyReview?: () => void;
+  treasuryRequest?: number;
+  onTreasuryOpened?: () => void;
 }) {
   const [error, setError] = useState('');
   const [inspection, setInspection] = useState<CastleInspection>();
@@ -129,6 +131,12 @@ export function CastlePanel({
   const dialogTitleId = useId();
   const tasksId = useId();
   const sceneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (treasuryRequest > 0) {
+      setActiveDialog('accountability');
+      onTreasuryOpened?.();
+    }
+  }, [treasuryRequest, onTreasuryOpened]);
 
   const owned = useMemo(() => getOwnedBlueprintIds(economy), [economy]);
   const ownedIds = useMemo(() => [...owned], [owned]);

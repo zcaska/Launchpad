@@ -294,6 +294,7 @@ export const FocusHeroBanner: React.FC<FocusHeroBannerProps> = ({
                 timeRemaining={timeRemaining}
                 taskLoad={taskLoad}
                 buffer={buffer}
+                scheduleMinutes={(endHour ?? 0) * 60}
                 onOpenTasks={onOpenTasksScreen || (() => {})}
               />
             </GuideTarget>

@@ -1,0 +1,39 @@
+.budget-visual { position: relative; }
+.budget-info-trigger {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  color: #64748b;
+  cursor: pointer;
+  list-style: none;
+}
+.budget-info-trigger:hover,
+.budget-info-trigger:focus-visible { color: #10b981; outline: 2px solid currentColor; outline-offset: 1px; }
+
+.budget-tooltip {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  right: 0;
+  top: calc(100% + .35rem);
+  min-width: 12rem;
+  padding: .65rem .75rem;
+  border: 1px solid rgb(148 163 184 / 24%);
+  border-radius: .75rem;
+  background: #fff;
+  color: #334155;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+  font-size: .75rem;
+}
+.budget-tooltip--visible { display: grid; gap: .35rem; }
+.budget-tooltip span { display: flex; justify-content: space-between; gap: 1rem; }
+.budget-tooltip strong { font-variant-numeric: tabular-nums; }
+.dark .budget-tooltip { background: #1f2937; color: #e2e8f0; border-color: rgb(148 163 184 / 25%); }
+.pitch-black .budget-tooltip { background: #111113; }
+
+@media (min-width: 768px) {
+  .budget-info-trigger,
+  .budget-tooltip--visible { display: none; }
+}

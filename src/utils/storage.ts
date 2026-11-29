@@ -310,6 +310,21 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
       && Array.isArray(entry.answers) && entry.answers.every((value: unknown) => typeof value === 'string')
       && Array.isArray(entry.taskTitles) && entry.taskTitles.every((value: unknown) => typeof value === 'string')
     ).map(({ date, questions, answers, taskTitles }: NonNullable<AppData["reflections"]>[number]) => ({ date, questions, answers, taskTitles })) : [],
+    starredSuggestions: Array.isArray(parsed.starredSuggestions)
+      ? parsed.starredSuggestions
+          .filter((entry: any) => entry && typeof entry.id === 'string' && entry.id && typeof entry.title === 'string' && entry.title)
+          .map((entry: any) => ({
+            id: entry.id,
+            title: entry.title,
+            url: typeof entry.url === 'string' ? entry.url : undefined,
+            kind: entry.kind === 'web' || entry.kind === 'habit' ? entry.kind : undefined,
+            description: typeof entry.description === 'string' ? entry.description : undefined,
+            category: typeof entry.category === 'string' ? entry.category : undefined,
+            tags: Array.isArray(entry.tags) ? entry.tags.filter((tag: unknown): tag is string => typeof tag === 'string') : [],
+            durationEstimateMinutes: typeof entry.durationEstimateMinutes === 'number' && entry.durationEstimateMinutes > 0 ? entry.durationEstimateMinutes : 15,
+            starredAt: typeof entry.starredAt === 'number' ? entry.starredAt : Date.now(),
+          }))
+      : [],
   };
 
   // Keep a fresh rolling backup of valid data
@@ -595,6 +610,7 @@ export function clearAllLocalData(persist = true): AppData {
     scratchpadText: '',
     quickNotes: [],
     reflections: [],
+    starredSuggestions: [],
     gamification: {
       currentXp: 0,
       currentStreak: 1,

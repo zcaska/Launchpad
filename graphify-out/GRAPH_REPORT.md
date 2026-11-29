@@ -1,35 +1,35 @@
-# Graph Report - LaunchPAD  (2026-11-26)
+# Graph Report - LaunchPAD  (2026-11-29)
 
 ## Corpus Check
-- 203 files · ~500,056 words
+- 209 files · ~504,196 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 10 file(s) not represented in the graph (top: .css 4, (none) 3, .ttf 2)
+- Unclassified: 13 file(s) not represented in the graph (top: .css 6, (none) 3, .ttf 2)
 
 ## Summary
-- 1529 nodes · 3373 edges · 85 communities (72 shown, 13 thin omitted)
+- 1568 nodes · 3435 edges · 90 communities (78 shown, 12 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 28 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0288ad4a`
+- Built from commit: `088a841b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- FocusHeroBanner.tsx
+- motion.ts
 - App.tsx
 - expressions
 - GrowthMasteryScreen.tsx
 - petState.ts
 - package.json
 - Mascot.tsx
-- SettingsScreen.tsx
+- ConfettiOverlay.tsx
 - taskUrgency.test.ts
-- QuickNote
-- rankTasksByOpportunity
+- CommitmentRadarWidget.test.ts
+- taskUrgency.ts
 - compilerOptions
 - taskPeriod.test.ts
-- seedData.ts
+- timeBudget.ts
 - taskReflection.test.ts
 - TaskManagementScreen.tsx
 - Intelligent Focus Engine Plan
@@ -43,7 +43,7 @@
 - cloudWorkspace.test.ts
 - generateMascotAssets.js
 - cloudWorkspace.ts
-- test-folder-actions.ts
+- CloudWorkspaceSettings.tsx
 - LaunchPad Web App Shell
 - LaunchPad Rocket Favicon Icon
 - QuickActionsCard.test.ts
@@ -62,45 +62,50 @@
 - LaunchPAD cloud workspaces
 - CastlePanel.tsx
 - storage.ts
-- CloudWorkspaceSettings.tsx
+- taskListProjection.ts
 - castleModel.ts
-- motion.ts
+- taskPeriod.ts
 - castleEconomy.test.ts
 - castlePartPreviewRenderer.ts
 - castleEconomy.ts
 - castleBlueprint.ts
-- taskDialog.test.tsx
+- ref_node_assert
 - castleSceneRuntime.ts
 - LaunchpadPet.tsx
 - PrimaryFocusCard.test.ts
 - box
-- taskReflection.ts
+- Sidebar.tsx
 - castleJourney.test.ts
 - castlePersistence.test.ts
-- focusTimer.ts
+- types/index.ts
 - timeBudget.test.ts
 - castleFixture.tsx
 - castleModel.test.ts
 - WorkspaceRecoveryNotice.tsx
-- CastlePanel.test.tsx
-- MomentumCard.test.ts
-- PetSprite.tsx
+- taskReflection.ts
+- taskCompletion.ts
+- react
 - gamification.ts
-- types/index.ts
-- ref_node_assert
-- MockLocalStorage
-- Sidebar.tsx
+- useCloudSync.ts
 - petEvolution.test.ts
+- QuickNote
+- pwa.mjs
+- devDependencies
 - Castle accountability: working specification
 - Year-long 3D castle correction
-- taskCompletion.ts
-- react-dom
+- dependencies
+- playTaskCompletionBell
+- pwa.test.mjs
+- scripts
+- ThoughtBubble.test.ts
+- SettingsScreen.tsx
+- featureGuides.ts
 
 ## God Nodes (most connected - your core abstractions)
-1. `App()` - 66 edges
-2. `react` - 54 edges
+1. `App()` - 67 edges
+2. `react` - 55 edges
 3. `QuickNote` - 49 edges
-4. `@phosphor-icons/react` - 29 edges
+4. `@phosphor-icons/react` - 30 edges
 5. `box()` - 25 edges
 6. `formatDateKey()` - 25 edges
 7. `CastlePanel()` - 24 edges
@@ -123,47 +128,47 @@
 ## Import Cycles
 - None detected.
 
-## Communities (85 total, 13 thin omitted)
+## Communities (90 total, 12 thin omitted)
 
-### Community 0 - "FocusHeroBanner.tsx"
-Cohesion: 0.16
-Nodes (15): Focus Dashboard UX Heuristics, FocusHeroBanner(), FocusHeroBannerProps, statusText, mockBuffer, mockTaskLoad, mockTimeRemaining, testProps (+7 more)
+### Community 0 - "motion.ts"
+Cohesion: 0.08
+Nodes (30): @fontsource/poppins, motion, FaviconImage(), FaviconImageProps, getSuggestionHabitIcon(), SmartSuggestionCard(), SmartSuggestionCardProps, SuggestionIcon() (+22 more)
 
 ### Community 1 - "App.tsx"
-Cohesion: 0.13
-Nodes (19): react, castleGuidance, TaskManagementScreen, Header(), HeaderProps, BackupReminderToast(), BackupReminderToastProps, DURATION_OPTIONS (+11 more)
+Cohesion: 0.11
+Nodes (25): App(), castleGuidance, DashboardCastleBackdrop, GrowthMasteryScreen, SettingsScreen, StarredSitesModal, TaskManagementScreen, WorkspaceApp() (+17 more)
 
 ### Community 2 - "expressions"
 Cohesion: 0.18
 Nodes (11): calm, curious, determined, disappointed, excited, focused, happy, sleepy (+3 more)
 
 ### Community 3 - "GrowthMasteryScreen.tsx"
-Cohesion: 0.14
-Nodes (22): GrowthMasteryScreen, CastleOperation, getBadgeSrc(), GrowthMasteryScreen(), GrowthMasteryScreenProps, HorizonTab, calculateHeatmapIntensity(), HeatmapDay (+14 more)
+Cohesion: 0.15
+Nodes (22): @phosphor-icons/react, CastleOperation, getBadgeSrc(), GrowthMasteryScreen(), GrowthMasteryScreenProps, HorizonTab, calculateHeatmapIntensity(), HeatmapDay (+14 more)
 
 ### Community 4 - "petState.ts"
 Cohesion: 0.13
 Nodes (23): LaunchpadPetProps, PetSpriteProps, Continuity, PetController, PetControllerOptions, readContinuity(), usePetController(), writeContinuity() (+15 more)
 
 ### Community 5 - "package.json"
-Cohesion: 0.04
-Nodes (47): dependencies, clsx, motion, @phosphor-icons/react, react, react-dom, @supabase/supabase-js, tailwind-merge (+39 more)
+Cohesion: 0.11
+Nodes (17): name, private, type, version, autoprefixer, clsx, gh-pages, postcss (+9 more)
 
 ### Community 6 - "Mascot.tsx"
-Cohesion: 0.13
-Nodes (26): Eye(), MascotComponent(), MascotProps, Mouth(), SparkleStar(), manifestObj, manifestRaw, publicAssetsDir (+18 more)
-
-### Community 7 - "SettingsScreen.tsx"
-Cohesion: 0.31
-Nodes (8): SettingsScreen, COLORS, ConfettiOverlay(), SettingsScreen(), Mascot, MascotShowcaseModal(), ConfettiStyle, getStorageMetrics()
+Cohesion: 0.11
+Nodes (28): Eye(), Mascot, MascotComponent(), MascotProps, Mouth(), SparkleStar(), manifestObj, manifestRaw (+20 more)
 
 ### Community 8 - "taskUrgency.test.ts"
 Cohesion: 0.05
 Nodes (37): collapsedState, denseNodes, denseOverdueTasks, dueTodayInfo, dueTomorrowMorning, emptyDeadlineInfo, expandedState, highMomentumTask (+29 more)
 
-### Community 9 - "QuickNote"
-Cohesion: 0.06
-Nodes (52): CommitmentRadarWidget, CommitmentRadarWidgetProps, RadarPeriod, RadarViewMode, countdown2d12h, countdown4mo12d, countdownAi, countdownDsc (+44 more)
+### Community 9 - "CommitmentRadarWidget.test.ts"
+Cohesion: 0.08
+Nodes (27): CommitmentRadarWidget, CommitmentRadarWidgetProps, RadarPeriod, RadarViewMode, countdown2d12h, countdown4mo12d, countdownAi, countdownDsc (+19 more)
+
+### Community 10 - "taskUrgency.ts"
+Cohesion: 0.12
+Nodes (18): Subtask, calculateSessionMomentumIndex(), DEFAULT_VISIBLE_SUBTASKS, getTopOpportunity(), OpportunityRankingOptions, OpportunityScoreBreakdown, OpportunityTag, PRIORITY_SCORES (+10 more)
 
 ### Community 11 - "compilerOptions"
 Cohesion: 0.11
@@ -171,19 +176,19 @@ Nodes (17): compilerOptions, allowImportingTsExtensions, isolatedModules, jsx, l
 
 ### Community 12 - "taskPeriod.test.ts"
 Cohesion: 0.08
-Nodes (24): localDate(), customRange, dec31, feb29, futureRange, inverted, invertedResult, jan15End (+16 more)
+Nodes (23): customRange, dec31, feb29, futureRange, inverted, invertedResult, jan15End, jan31 (+15 more)
 
-### Community 13 - "seedData.ts"
-Cohesion: 0.11
-Nodes (22): FaviconImage(), FaviconImageProps, SmartSuggestionCard(), SmartSuggestionCardProps, CURATED_FOCUS_SUGGESTIONS, CALM_QUOTES, DEFAULT_INITIAL_PREFERENCES, DEFAULT_MICRO_QUESTS (+14 more)
+### Community 13 - "timeBudget.ts"
+Cohesion: 0.08
+Nodes (32): Focus Dashboard UX Heuristics, FocusHeroBanner(), FocusHeroBannerProps, mockBuffer, mockTaskLoad, mockTimeRemaining, testProps, TimeRadarWidget (+24 more)
 
 ### Community 14 - "taskReflection.test.ts"
 Cohesion: 0.02
 Nodes (112): abandoned, actions, actuallyLate, afterCancel, aheadOfClockData, alreadyCounted, alreadySettled, answers (+104 more)
 
 ### Community 15 - "TaskManagementScreen.tsx"
-Cohesion: 0.13
-Nodes (22): PendingTaskCompletion, TaskEditorDialog(), taskTabCount(), TaskScreenFixture(), TaskManagementScreen(), TaskManagementScreenProps, TaskViewState, TaskUrl (+14 more)
+Cohesion: 0.12
+Nodes (15): PendingTaskCompletion, TaskEditorDialog(), TaskEditorDialogProps, FilterTab, TaskRow, taskTabCount(), TaskScreenFixture(), TaskManagementScreen() (+7 more)
 
 ### Community 16 - "Intelligent Focus Engine Plan"
 Cohesion: 0.25
@@ -214,16 +219,16 @@ Cohesion: 0.03
 Nodes (56): anotherEdit, cache, cleanWorkspace, client, completed, delayed, desktop, deviceLocal (+48 more)
 
 ### Community 27 - "generateMascotAssets.js"
-Cohesion: 0.11
-Nodes (17): buildMascotSvg(), __dirname, expressions, __filename, getDefs(), manifestJson, neutralSvg, outDir (+9 more)
+Cohesion: 0.17
+Nodes (14): buildMascotSvg(), __dirname, expressions, __filename, getDefs(), manifestJson, neutralSvg, outDir (+6 more)
 
 ### Community 28 - "cloudWorkspace.ts"
-Cohesion: 0.12
-Nodes (39): SettingsScreenProps, ACTIVE_CLOUD_KEY, applyRemoteData(), applyRemoteTasks, cacheKey(), clearCloudWorkspaceData(), clients, CLOUD_PROJECTS_KEY (+31 more)
+Cohesion: 0.15
+Nodes (20): ACTIVE_CLOUD_KEY, applyRemoteTasks, cacheKey(), clients, CloudAcknowledgement, CloudProject, CloudRevisionDecision, createCloudCacheWriter() (+12 more)
 
-### Community 29 - "test-folder-actions.ts"
-Cohesion: 0.17
-Nodes (9): delWith, delWithout, hiddenWith, hiddenWithout, initialFolders, initialLinks, treeVisible, treeWith (+1 more)
+### Community 29 - "CloudWorkspaceSettings.tsx"
+Cohesion: 0.36
+Nodes (9): @supabase/supabase-js, restore(), CloudWorkspaceSettings(), CLOUD_PROJECTS_KEY, DEFAULT_CLOUD_PROJECT, getCloudClient(), openCloudWorkspace(), readCloudProjects() (+1 more)
 
 ### Community 33 - "QuickActionsCard.test.ts"
 Cohesion: 0.32
@@ -234,8 +239,8 @@ Cohesion: 0.29
 Nodes (6): 1. Executive Summary & Goals, 2. Stack & Architecture Rationale, 3. Resolved Decisions (from User Consultation), 4. Explicit Non-Goals, 5. Open Risks & Mitigation, Project Brief — LaunchPad Experiment: Focus-First & Smart Suggest (No Bookmarks)
 
 ### Community 35 - "backupReminder.test.ts"
-Cohesion: 0.22
-Nodes (10): dismissalKey(), dismissBackupReminder(), getBackupReminderCycle(), inMemoryDismissals, isBackupReminderDismissed(), blockedCycle, firstReminderCycle, nextReminderCycle (+2 more)
+Cohesion: 0.13
+Nodes (10): dismissalKey(), dismissBackupReminder(), inMemoryDismissals, isBackupReminderDismissed(), blockedCycle, firstReminderCycle, nextReminderCycle, originalWindow (+2 more)
 
 ### Community 36 - "pivots"
 Cohesion: 0.11
@@ -246,8 +251,8 @@ Cohesion: 0.11
 Nodes (19): size, usage, size, usage, size, usage, size, usage (+11 more)
 
 ### Community 38 - "PrimaryFocusCard.tsx"
-Cohesion: 0.20
-Nodes (22): @phosphor-icons/react, SafeDescription(), cleanTextPiece(), SafeDescriptionProps, Segment, deriveDeadlineMetrics(), formatDeadlineDateLabel(), parseSubtaskContent() (+14 more)
+Cohesion: 0.18
+Nodes (26): SafeDescription(), cleanTextPiece(), SafeDescriptionProps, Segment, deriveDeadlineMetrics(), formatDeadlineDateLabel(), parseSubtaskContent(), PrimaryFocusCard (+18 more)
 
 ### Community 39 - "dashboardTodayScope.test.ts"
 Cohesion: 0.10
@@ -270,8 +275,8 @@ Cohesion: 0.15
 Nodes (13): files, canonicalNeutral, parts, poses, body, eyesNeutral, leftFin, mouthSmile (+5 more)
 
 ### Community 44 - "taskListProjection.test.ts"
-Cohesion: 0.06
-Nodes (43): classifyDeadline(), DeadlineClock, deadlineLabel(), DeadlineStatus, FilterTab, isDueSoon(), matchesQuery(), priorityFilters (+35 more)
+Cohesion: 0.09
+Nodes (23): after, afterMidnight, before, beforeMidnight, clocks, customRange, exclusiveBoundary, importedClocks (+15 more)
 
 ### Community 45 - "ActualTimeDialog.test.tsx"
 Cohesion: 0.11
@@ -282,48 +287,48 @@ Cohesion: 0.40
 Nodes (4): Add another project, Enable public registration for the shared project, LaunchPAD cloud workspaces, Sync behavior
 
 ### Community 47 - "CastlePanel.tsx"
-Cohesion: 0.11
-Nodes (25): CastleDialog, CastlePanel(), CastleStore(), categories, Category, District, ledgerLabels, money() (+17 more)
+Cohesion: 0.09
+Nodes (29): CASTLE_CATALOG, CASTLE_CATALOG_IDS, CastleDialog, CastlePanel(), CastleStore(), categories, Category, District (+21 more)
 
 ### Community 48 - "storage.ts"
 Cohesion: 0.10
-Nodes (43): App(), findDamagedData(), StorageRecovery(), DEFAULT_SEED_DATA, applyLocalClear(), backupListeners, BackupStatus, cancelPendingAppDataSave() (+35 more)
+Nodes (40): findDamagedData(), StorageRecovery(), DEFAULT_SEED_DATA, applyLocalClear(), backupListeners, BackupStatus, cancelPendingAppDataSave(), clearAllLocalData() (+32 more)
 
-### Community 49 - "CloudWorkspaceSettings.tsx"
-Cohesion: 0.44
-Nodes (10): WorkspaceApp(), restore(), CloudWorkspaceSettings(), getCloudClient(), openCloudWorkspace(), readCloudProjects(), validateCloudProject(), flushAppDataSaveWithLock() (+2 more)
+### Community 49 - "taskListProjection.ts"
+Cohesion: 0.13
+Nodes (19): classifyDeadline(), DeadlineClock, deadlineLabel(), DeadlineStatus, isDueSoon(), matchesQuery(), priorityFilters, priorityRank() (+11 more)
 
 ### Community 50 - "castleModel.ts"
 Cohesion: 0.11
 Nodes (19): arch(), CASTLE_ELEMENTS, elementsById, elevatedSites, elevateSite(), faceSide, faceUp, fencing() (+11 more)
 
-### Community 51 - "motion.ts"
-Cohesion: 0.12
-Nodes (16): motion, ConfirmDeleteModalProps, PRIORITY_OPTIONS, QuickAddTaskModal(), QuickAddTaskModalProps, drawerVariants, fadeScaleVariants, MICRO_INTERACTIONS (+8 more)
+### Community 51 - "taskPeriod.ts"
+Cohesion: 0.24
+Nodes (16): useTaskView(), addDays(), DateRange, deadlineDate(), defaultPeriodRange(), getTaskPeriod(), isValidLocalDate(), localDate() (+8 more)
 
 ### Community 52 - "castleEconomy.test.ts"
 Cohesion: 0.07
-Nodes (31): appendCommitment(), commitOpenTask(), commitTask(), substituteCommitment(), substituteWithOpenTasks(), afterClaim, castle, closedExempt (+23 more)
+Nodes (29): commitTask(), substituteCommitment(), substituteWithOpenTasks(), afterClaim, castle, closedExempt, commitments, completed (+21 more)
 
 ### Community 54 - "castlePartPreviewRenderer.ts"
 Cohesion: 0.11
 Nodes (23): CastleShape, CastleVector, ModelPrimitive, drawCastlePartPreview(), getCastlePreview(), getPattern(), meshTriangles(), patternKeys (+15 more)
 
 ### Community 55 - "castleEconomy.ts"
-Cohesion: 0.20
-Nodes (23): appendEarning(), CastleMission, changeDailyGoal(), Commitment, dateNumber(), dayIsSettled(), describeOpenCommitment(), EconomyEntry (+15 more)
+Cohesion: 0.18
+Nodes (25): SettingsScreen(), day(), funded(), activateEconomy(), appendEarning(), CastleMission, changeDailyGoal(), Commitment (+17 more)
 
 ### Community 56 - "castleBlueprint.ts"
-Cohesion: 0.21
-Nodes (16): canonicalPart(), checkDate(), getBlueprintLockReason(), getBlueprintPrice(), getBlueprintProgress(), getDisciplineDays(), getOwnedBlueprintIds(), legacyBlueprintIds (+8 more)
+Cohesion: 0.19
+Nodes (19): canonicalPart(), checkDate(), getBlueprintLockReason(), getBlueprintPrice(), getBlueprintProgress(), getDisciplineDays(), getOwnedBlueprintIds(), legacyBlueprintIds (+11 more)
 
-### Community 57 - "taskDialog.test.tsx"
-Cohesion: 0.12
-Nodes (11): activeEstimate, create, details, documentStub, editor, editorProps, heading, radarNode (+3 more)
+### Community 57 - "ref_node_assert"
+Cohesion: 0.10
+Nodes (16): react-dom, prompts, TaskClearReflection(), daily, markup, words(), activeEstimate, create (+8 more)
 
 ### Community 58 - "castleSceneRuntime.ts"
 Cohesion: 0.18
-Nodes (15): createCastleGeometry(), getCastleElementBounds(), getUnitBounds(), all, boundedPan, empty, frame, ids (+7 more)
+Nodes (16): three, createCastleGeometry(), getCastleElementBounds(), getUnitBounds(), all, boundedPan, empty, frame (+8 more)
 
 ### Community 59 - "LaunchpadPet.tsx"
 Cohesion: 0.16
@@ -337,69 +342,73 @@ Nodes (16): afterACompleted, afterAllCompleted, allCompletedQueue, collapsedStat
 Cohesion: 0.23
 Nodes (28): armillary(), bell(), box(), brazier(), buttress(), calico(), cone(), crown() (+20 more)
 
-### Community 62 - "taskReflection.ts"
-Cohesion: 0.26
-Nodes (19): findReflectionCommitment(), partialProgressLedgerId(), tasksDueToday(), applyCompletedTaskReflection(), applyPartialTaskReflection(), canRegisterReflectionTasks(), currentDayWorkIsComplete(), getCommittedReflectionTasks() (+11 more)
+### Community 62 - "Sidebar.tsx"
+Cohesion: 0.12
+Nodes (17): delWith, delWithout, hiddenWith, hiddenWithout, initialFolders, initialLinks, treeVisible, treeWith (+9 more)
 
 ### Community 63 - "castleJourney.test.ts"
-Cohesion: 0.17
-Nodes (11): answers, completed, data, earlyReview, economy, excused, missed, nextDay (+3 more)
+Cohesion: 0.15
+Nodes (12): settlePastDays(), answers, completed, data, earlyReview, economy, excused, missed (+4 more)
 
 ### Community 64 - "castlePersistence.test.ts"
-Cohesion: 0.12
-Nodes (15): cloud, economy, fakeStorage, latest, memory, mixed, mixedApp, original (+7 more)
+Cohesion: 0.13
+Nodes (14): cloud, economy, fakeStorage, latest, memory, mixed, mixedApp, original (+6 more)
 
-### Community 65 - "focusTimer.ts"
-Cohesion: 0.36
-Nodes (6): FOCUS_TIMER_STORAGE_KEY, FocusTimerState, formatElapsed(), loadFocusTimer(), saveFocusTimer(), storageMap
+### Community 65 - "types/index.ts"
+Cohesion: 0.13
+Nodes (13): HeaderProps, BookmarkClassificationConfidence, BookmarkClassificationResult, BookmarkClassificationRule, DaySchedule, FolderColor, FolderTreeNode, ImportBookmarkResult (+5 more)
 
 ### Community 66 - "timeBudget.test.ts"
 Cohesion: 0.13
 Nodes (13): refDate, taskDue1w, taskDue24h, taskDue26h, taskDue2d12h36m, taskDue30m, taskDue4mo12d, taskDue5h (+5 more)
 
 ### Community 67 - "castleFixture.tsx"
-Cohesion: 0.19
-Nodes (12): day(), funded(), activateEconomy(), completeCommitment(), recordEarning(), completedMissionTasks, Fixture(), fixtureEconomy() (+4 more)
+Cohesion: 0.25
+Nodes (10): appendCommitment(), commitOpenTask(), offerMission(), completedMissionTasks, Fixture(), fixtureEconomy(), fixtureTask(), replaceableTask (+2 more)
 
 ### Community 68 - "castleModel.test.ts"
 Cohesion: 0.15
 Nodes (13): castleElements(), getCastleElement(), allPrimitives, archFaces, cat, catFaces, estate, estateSize (+5 more)
 
 ### Community 69 - "WorkspaceRecoveryNotice.tsx"
-Cohesion: 0.27
-Nodes (12): WorkspaceRecoveryNotice(), archiveCloudCopy(), cloudDraftPrefix(), readCloudConflictDrafts(), removeCloudConflictDraft(), exportDataAsJson(), readLocalConflictDrafts(), removeLocalConflictDraft() (+4 more)
+Cohesion: 0.29
+Nodes (11): WorkspaceRecoveryNotice(), archiveCloudCopy(), cloudDraftPrefix(), readCloudConflictDrafts(), removeCloudConflictDraft(), readLocalConflictDrafts(), removeLocalConflictDraft(), createStorageDraftKey() (+3 more)
 
-### Community 70 - "CastlePanel.test.tsx"
+### Community 70 - "taskReflection.ts"
+Cohesion: 0.28
+Nodes (18): findReflectionCommitment(), partialProgressLedgerId(), tasksDueToday(), applyCompletedTaskReflection(), applyPartialTaskReflection(), canRegisterReflectionTasks(), currentDayWorkIsComplete(), getCommittedReflectionTasks() (+10 more)
+
+### Community 71 - "taskCompletion.ts"
 Cohesion: 0.24
-Nodes (6): CASTLE_CATALOG, CASTLE_CATALOG_IDS, base, render(), CastleAsset, CastleEconomy
+Nodes (11): elapsedSeconds(), FOCUS_TIMER_STORAGE_KEY, FocusTimerState, formatElapsed(), loadFocusTimer(), saveFocusTimer(), storageMap, EditorFields (+3 more)
 
-### Community 71 - "MomentumCard.test.ts"
-Cohesion: 0.22
-Nodes (9): getLocalDateString(), MomentumCard(), MomentumCardProps, MomentumTimeframe, mockGamification, mockGrowthHistory, mockTasks, propsTest (+1 more)
-
-### Community 72 - "PetSprite.tsx"
-Cohesion: 0.26
-Nodes (9): getPetMotionClass(), PetSpriteComponent(), resolveMascotVisual(), coffee, excited, idle, props, PET_SPIN_DURATION (+1 more)
+### Community 72 - "react"
+Cohesion: 0.23
+Nodes (11): react, MASCOT_STATE_POSES, getPetMotionClass(), PetSpriteComponent(), resolveMascotVisual(), coffee, excited, idle (+3 more)
 
 ### Community 73 - "gamification.ts"
-Cohesion: 0.35
-Nodes (9): calculateTaskXp(), computeNextStreak(), evaluateUnlockedHeroes(), formatDateKey(), getHeroVisibilityState(), getStreakMultiplier(), PRIORITY_MULTIPLIERS, recordDailyFocusCompletion() (+1 more)
+Cohesion: 0.30
+Nodes (10): getHeroById(), calculateTaskXp(), computeNextStreak(), evaluateUnlockedHeroes(), formatDateKey(), getHeroVisibilityState(), getStreakMultiplier(), PRIORITY_MULTIPLIERS (+2 more)
 
-### Community 74 - "types/index.ts"
-Cohesion: 0.17
-Nodes (11): BookmarkClassificationConfidence, BookmarkClassificationResult, BookmarkClassificationRule, DaySchedule, FolderColor, FolderTreeNode, ImportBookmarkResult, OpenRouterConfig (+3 more)
+### Community 74 - "useCloudSync.ts"
+Cohesion: 0.36
+Nodes (13): applyRemoteData(), clearCloudWorkspaceData(), cloudData(), editCloudRecord(), migrateCloudScope(), prepareCloudWrite(), readCloudRecord(), reconcileCloudRevision() (+5 more)
 
-### Community 75 - "ref_node_assert"
-Cohesion: 0.32
-Nodes (5): prompts, TaskClearReflection(), daily, markup, words()
+### Community 75 - "petEvolution.test.ts"
+Cohesion: 0.33
+Nodes (7): HERO_ROSTER, HeroLevelDef, earnedPetLevel(), petAccessories(), petEvolutionMessage(), excited, progress
 
-### Community 77 - "Sidebar.tsx"
-Cohesion: 0.43
-Nodes (7): ActivePill(), Sidebar, SidebarProps, getHeroById(), Folder, LinkItem, getCurrentSubLevel()
+### Community 76 - "QuickNote"
+Cohesion: 0.22
+Nodes (10): getLocalDateString(), MomentumCard(), MomentumCardProps, MomentumTimeframe, mockGamification, mockGrowthHistory, mockTasks, propsTest (+2 more)
 
-### Community 78 - "petEvolution.test.ts"
-Cohesion: 0.39
-Nodes (6): HERO_ROSTER, earnedPetLevel(), petAccessories(), petEvolutionMessage(), excited, progress
+### Community 77 - "pwa.mjs"
+Cohesion: 0.25
+Nodes (4): vite, @vitejs/plugin-react, createServiceWorker(), pwaPlugin()
+
+### Community 78 - "devDependencies"
+Cohesion: 0.14
+Nodes (14): devDependencies, autoprefixer, gh-pages, postcss, tailwindcss, @tailwindcss/container-queries, tsx, @types/node (+6 more)
 
 ### Community 79 - "Castle accountability: working specification"
 Cohesion: 0.29
@@ -409,29 +418,49 @@ Nodes (6): Castle accountability: working specification, Castle screen direction
 Cohesion: 0.50
 Nodes (3): Implementation decisions (builder defaults), Work packages, Year-long 3D castle correction
 
-### Community 83 - "taskCompletion.ts"
-Cohesion: 0.53
-Nodes (5): elapsedSeconds(), EditorFields, transitionTask(), toggleSubtaskInList(), toggleTaskInList()
+### Community 83 - "dependencies"
+Cohesion: 0.20
+Nodes (10): dependencies, clsx, @fontsource/poppins, motion, @phosphor-icons/react, react, react-dom, @supabase/supabase-js (+2 more)
+
+### Community 84 - "playTaskCompletionBell"
+Cohesion: 0.48
+Nodes (4): playTaskCompletionBell(), prepareTaskCompletionSound(), main(), context
+
+### Community 85 - "pwa.test.mjs"
+Cohesion: 0.25
+Nodes (5): caches, deleted, handlers, source, stores
+
+### Community 86 - "scripts"
+Cohesion: 0.25
+Nodes (8): scripts, build, deploy, dev, predeploy, preview, test, test:pwa
+
+### Community 87 - "ThoughtBubble.test.ts"
+Cohesion: 0.29
+Nodes (3): __dirname, __filename, source
+
+### Community 88 - "SettingsScreen.tsx"
+Cohesion: 0.47
+Nodes (4): SettingsScreenProps, CloudRecord, CloudWorkspace, AppData
 
 ## Knowledge Gaps
-- **25 isolated node(s):** `autoprefixer`, `clsx`, `gh-pages`, `postcss`, `tailwind-merge` (+20 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 820 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **13 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **26 isolated node(s):** `autoprefixer`, `clsx`, `gh-pages`, `postcss`, `tailwind-merge` (+21 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 840 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **12 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `App.tsx` to `FocusHeroBanner.tsx`, `GrowthMasteryScreen.tsx`, `petState.ts`, `package.json`, `Mascot.tsx`, `SettingsScreen.tsx`, `QuickNote`, `seedData.ts`, `TaskManagementScreen.tsx`, `usePetMotion.ts`, `cloudWorkspace.ts`, `QuickActionsCard.test.ts`, `PrimaryFocusCard.tsx`, `taskListProjection.test.ts`, `ActualTimeDialog.test.tsx`, `CastlePanel.tsx`, `storage.ts`, `CloudWorkspaceSettings.tsx`, `motion.ts`, `taskDialog.test.tsx`, `LaunchpadPet.tsx`, `castleFixture.tsx`, `castleModel.test.ts`, `WorkspaceRecoveryNotice.tsx`, `MomentumCard.test.ts`, `PetSprite.tsx`, `ref_node_assert`, `Sidebar.tsx`, `petEvolution.test.ts`, `react-dom`?**
-  _High betweenness centrality (0.156) - this node is a cross-community bridge._
+- **Why does `react` connect `react` to `motion.ts`, `App.tsx`, `GrowthMasteryScreen.tsx`, `petState.ts`, `package.json`, `Mascot.tsx`, `ConfettiOverlay.tsx`, `CommitmentRadarWidget.test.ts`, `timeBudget.ts`, `TaskManagementScreen.tsx`, `usePetMotion.ts`, `CloudWorkspaceSettings.tsx`, `QuickActionsCard.test.ts`, `PrimaryFocusCard.tsx`, `taskListProjection.test.ts`, `ActualTimeDialog.test.tsx`, `CastlePanel.tsx`, `storage.ts`, `taskPeriod.ts`, `ref_node_assert`, `LaunchpadPet.tsx`, `Sidebar.tsx`, `types/index.ts`, `castleFixture.tsx`, `castleModel.test.ts`, `WorkspaceRecoveryNotice.tsx`, `useCloudSync.ts`, `petEvolution.test.ts`, `QuickNote`, `SettingsScreen.tsx`?**
+  _High betweenness centrality (0.109) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `App()` (e.g. with `getBackupStatus()` and `getPrimarySaveStatus()`) actually correct?**
   _`App()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `autoprefixer`, `clsx`, `gh-pages` to the rest of the system?**
-  _25 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _26 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `motion.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.08205128205128205 - nodes in this community are weakly interconnected._
+- **Why does `QuickNote` connect `QuickNote` to `App.tsx`, `GrowthMasteryScreen.tsx`, `taskUrgency.test.ts`, `CommitmentRadarWidget.test.ts`, `taskUrgency.ts`, `taskPeriod.test.ts`, `timeBudget.ts`, `taskReflection.test.ts`, `TaskManagementScreen.tsx`, `PrimaryFocusCard.tsx`, `dashboardTodayScope.test.ts`, `taskListProjection.test.ts`, `ActualTimeDialog.test.tsx`, `CastlePanel.tsx`, `storage.ts`, `taskListProjection.ts`, `taskPeriod.ts`, `castleEconomy.ts`, `PrimaryFocusCard.test.ts`, `Sidebar.tsx`, `castleJourney.test.ts`, `types/index.ts`, `timeBudget.test.ts`, `castleFixture.tsx`, `taskReflection.ts`, `taskCompletion.ts`, `gamification.ts`?**
+  _High betweenness centrality (0.077) - this node is a cross-community bridge._
 - **Should `App.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.13333333333333333 - nodes in this community are weakly interconnected._
-- **Why does `QuickNote` connect `QuickNote` to `FocusHeroBanner.tsx`, `App.tsx`, `GrowthMasteryScreen.tsx`, `taskUrgency.test.ts`, `taskPeriod.test.ts`, `seedData.ts`, `taskReflection.test.ts`, `TaskManagementScreen.tsx`, `PrimaryFocusCard.tsx`, `dashboardTodayScope.test.ts`, `taskListProjection.test.ts`, `ActualTimeDialog.test.tsx`, `CastlePanel.tsx`, `storage.ts`, `castleEconomy.ts`, `PrimaryFocusCard.test.ts`, `taskReflection.ts`, `castleJourney.test.ts`, `timeBudget.test.ts`, `castleFixture.tsx`, `MomentumCard.test.ts`, `gamification.ts`, `types/index.ts`, `taskCompletion.ts`?**
-  _High betweenness centrality (0.086) - this node is a cross-community bridge._
-- **Should `GrowthMasteryScreen.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._
-- **Why does `@phosphor-icons/react` connect `PrimaryFocusCard.tsx` to `FocusHeroBanner.tsx`, `App.tsx`, `QuickActionsCard.test.ts`, `GrowthMasteryScreen.tsx`, `package.json`, `Mascot.tsx`, `MomentumCard.test.ts`, `SettingsScreen.tsx`, `QuickNote`, `ref_node_assert`, `seedData.ts`, `Sidebar.tsx`, `CastlePanel.tsx`, `TaskManagementScreen.tsx`, `motion.ts`, `taskDialog.test.tsx`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+  _Cohesion score 0.11088709677419355 - nodes in this community are weakly interconnected._
+- **Why does `@phosphor-icons/react` connect `GrowthMasteryScreen.tsx` to `motion.ts`, `App.tsx`, `QuickActionsCard.test.ts`, `types/index.ts`, `package.json`, `PrimaryFocusCard.tsx`, `Mascot.tsx`, `CommitmentRadarWidget.test.ts`, `QuickNote`, `timeBudget.ts`, `CastlePanel.tsx`, `TaskManagementScreen.tsx`, `SettingsScreen.tsx`, `ref_node_assert`, `Sidebar.tsx`?**
+  _High betweenness centrality (0.021) - this node is a cross-community bridge._

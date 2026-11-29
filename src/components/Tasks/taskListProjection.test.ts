@@ -19,7 +19,7 @@ function TaskScreenFixture({ tasks, now }: { tasks: QuickNote[]; now: Date }) {
   const noop = () => {};
   return createElement(TaskManagementScreen, {
     notes: tasks, view, now, createTaskRequested: false, onCreateTaskOpened: noop,
-    searchQuery: '', onSearchChange: noop, onUpdateNotes: noop, onViewTask: noop, onTaskAction: noop,
+    onUpdateNotes: noop, onViewTask: noop, onTaskAction: noop,
   });
 }
 

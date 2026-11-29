@@ -9,7 +9,6 @@ import {
   CaretUp as ChevronUp,
   Check,
   ListChecks as ListTodo,
-  Sparkle as Sparkles,
   PencilSimple as Edit3,
   Copy,
   Info,
@@ -51,6 +50,8 @@ export interface PrimaryFocusCardProps {
   onApproveSuggestion?: (candidate: RecommendationCandidate) => void;
   onRejectSuggestion?: (candidate: RecommendationCandidate) => void;
   onNextSuggestion?: () => void;
+  starredSuggestionIds?: ReadonlySet<string>;
+  onToggleStarSuggestion?: (candidate: RecommendationCandidate) => void;
   approvalsCount?: number;
   rejectionsCount?: number;
 }
@@ -93,12 +94,16 @@ function formatDeadlineDateLabel(deadlineDate: Date | null, refDate: Date = new 
 function deriveDeadlineMetrics(urgency: TaskUrgencyInfo): {
   headerBadge: string;
   countdownText: string;
+  countdownValue: string;
+  countdownSublabel: string;
   progressPercent: number;
 } {
   if (urgency.tier === 'no_deadline' || urgency.diffMs === null) {
     return {
       headerBadge: 'Flexible Schedule',
       countdownText: 'No deadline set',
+      countdownValue: 'No deadline',
+      countdownSublabel: '',
       progressPercent: 0,
     };
   }
@@ -108,9 +113,12 @@ function deriveDeadlineMetrics(urgency: TaskUrgencyInfo): {
   if (diffMs < 0) {
     const totalMinutes = Math.max(1, Math.round(Math.abs(diffMs) / 60000));
     const timeStr = formatApproximateDuration(totalMinutes, { allowWeeks: true });
+    const shortTimeStr = totalMinutes < 60 ? `${totalMinutes}m` : timeStr;
     return {
       headerBadge: `Overdue by ${timeStr}`,
-      countdownText: totalMinutes < 60 ? `${totalMinutes}m overdue` : `${timeStr} overdue`,
+      countdownText: `${shortTimeStr} overdue`,
+      countdownValue: shortTimeStr,
+      countdownSublabel: 'Overdue',
       progressPercent: 0,
     };
   }
@@ -122,6 +130,8 @@ function deriveDeadlineMetrics(urgency: TaskUrgencyInfo): {
   return {
     headerBadge: `Due in ${timeStr}`,
     countdownText: `${timeStr} left`,
+    countdownValue: timeStr,
+    countdownSublabel: 'Left',
     progressPercent: hours < 24
       ? Math.min(100, Math.max(hours > 0 ? 3 : 0, Math.round((hours / 24) * 100)))
       : 100,
@@ -166,6 +176,8 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
   onApproveSuggestion,
   onRejectSuggestion,
   onNextSuggestion,
+  starredSuggestionIds,
+  onToggleStarSuggestion,
   approvalsCount = 0,
   rejectionsCount = 0,
 }) => {
@@ -385,29 +397,17 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
   if (!activeTask) {
     return (
       <div
-        className={`w-full bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl p-4 sm:p-5 shadow-subtle ${className}`}
+        className={`focus-empty-state w-full bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl p-4 sm:p-5 shadow-subtle ${className}`}
       >
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="p-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-400 shrink-0">
-              <Target className="w-4 h-4" />
-            </span>
-            <span className="text-xs font-bold uppercase tracking-wider text-serene-text-primary dark:text-serene-text-darkPrimary">
-              PRIMARY FOCUS
-            </span>
-          </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            Clear Runway
-          </span>
-        </div>
-
         {showSuggestion ? (
           <SmartSuggestionCard
             candidate={suggestionCandidate}
+            compact
             onApprove={(candidate) => onApproveSuggestion?.(candidate)}
             onReject={(candidate) => onRejectSuggestion?.(candidate)}
             onNext={onNextSuggestion}
+            isStarred={Boolean(suggestionCandidate && starredSuggestionIds?.has(suggestionCandidate.id))}
+            onToggleStar={onToggleStarSuggestion}
             approvalsCount={approvalsCount}
             rejectionsCount={rejectionsCount}
           />
@@ -443,6 +443,15 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
       ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
       : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
 
+  const priorityTextColorClass =
+    activeTask.priority === 'urgent'
+      ? 'text-red-600 dark:text-red-400'
+      : activeTask.priority === 'high'
+      ? 'text-rose-600 dark:text-rose-400'
+      : activeTask.priority === 'medium'
+      ? 'text-amber-600 dark:text-amber-400'
+      : 'text-sky-600 dark:text-sky-400';
+
   return (
     <>
       {/* ======================================================== */}
@@ -451,105 +460,163 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
       <div
         inert={Boolean(completedTask)}
         data-focus-completing={completedTask ? true : undefined}
-        className={`hidden md:flex flex-col w-full bg-white dark:bg-[#0c1012] border border-serene-border-light dark:border-stone-800/80 rounded-2xl sm:rounded-3xl p-5 shadow-subtle hover:shadow-card transition-all justify-between ${className}`}
+        className={`relative hidden md:flex flex-col w-full transition-all justify-between ${className}`}
       >
-        {/* 1. TOP HEADER: PRIMARY FOCUS */}
-        <div className="flex items-center justify-between gap-3 mb-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-full bg-teal-500/15 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0">
-              <Target className="w-4 h-4" />
-            </span>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-serene-text-primary dark:text-serene-text-darkPrimary">
-              PRIMARY FOCUS
-            </h2>
-          </div>
+        <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
           {renderVisualTaskSwitcher()}
-        </div>
+            <div className="relative shrink-0" ref={desktopOverflowRef}>
+              <button
+                type="button"
+                onClick={() => setIsOverflowMenuOpen((prev) => !prev)}
+                className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-serene-text-primary dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 transition-colors cursor-pointer flex items-center justify-center"
+                title="More actions"
+                aria-label={`More actions for ${activeTask.text}`}
+                aria-expanded={isOverflowMenuOpen}
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
 
-        {/* 2. COMPACT TWO-COLUMN TASK CARD */}
-        <div className="bg-[#fff5f5] dark:bg-[#1a0e13] border border-rose-100 dark:border-rose-950/60 rounded-2xl px-4 py-3 lg:px-5 transition-colors">
-          <div className="grid grid-cols-2 gap-5 lg:gap-6">
-            {/* Left Column: Badges, Title with Elevated Icon, Duration, Subtask count */}
-            <div className="flex flex-col gap-2 min-w-0 pr-4 lg:pr-5 border-r border-rose-200/50 dark:border-rose-950/80">
-              <div className="space-y-2">
-                {/* Priority & Urgency Badges Row */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${priorityColorClass}`}
-                  >
-                    {(activeTask.priority || 'high').toUpperCase()}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200/60 dark:border-amber-900/50">
-                    {urgency.badgeText.toUpperCase()}
-                  </span>
-                  {cashEstimateBadge}
-                </div>
-
-                {/* Task Title Row with Elevated Completion/Target Icon */}
-                <div className="flex items-start gap-3 min-w-0">
+              {isOverflowMenuOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-48 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl shadow-card py-1.5 z-30 animate-fadeIn text-xs">
                   <button
                     type="button"
-                    onClick={() => onCompleteTask?.(activeTask)}
-                    className="group/iconToggle w-10 h-10 lg:w-11 lg:h-11 rounded-2xl bg-white dark:bg-stone-900/80 border border-rose-200/80 dark:border-rose-900/50 flex items-center justify-center shrink-0 shadow-2xs hover:border-teal-600 dark:hover:border-teal-500 hover:bg-teal-50/60 dark:hover:bg-teal-950/40 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-                    title={activeTask.isDone ? 'Mark as incomplete' : 'Mark task complete'}
-                    aria-label={activeTask.isDone ? 'Mark as incomplete' : 'Mark task complete'}
+                    onClick={() => {
+                      onOpenTaskEdit?.(activeTask);
+                      setIsOverflowMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-stone-100 dark:hover:bg-stone-800 text-serene-text-primary dark:text-serene-text-darkPrimary transition-colors"
                   >
-                    <div className="relative flex items-center justify-center">
-                      <span className={completedTask ? "opacity-0" : "transition-all duration-150 group-hover/iconToggle:opacity-0 group-hover/iconToggle:scale-75"}>
-                        <Target className="w-5 h-5 lg:w-6 lg:h-6 text-rose-500 dark:text-rose-400" />
-                      </span>
-                      <span className={`absolute inset-0 flex items-center justify-center ${completedTask ? "opacity-100" : "opacity-0 group-hover/iconToggle:opacity-100 scale-75 group-hover/iconToggle:scale-100"} transition-all duration-150`}>
-                        <Check className="w-5 h-5 lg:w-6 lg:h-6 text-teal-700 dark:text-teal-400 stroke-[3]" />
-                      </span>
-                    </div>
+                    <Edit3 className="w-3.5 h-3.5 text-serene-text-muted" />
+                    <span>Edit task details</span>
                   </button>
 
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-base sm:text-lg lg:text-xl font-bold text-serene-text-primary dark:text-white leading-snug">
-                      <button
-                        type="button"
-                        onClick={(event) => onPreviewTask?.(activeTask.id, event.currentTarget)}
-                        className="break-words text-left hover:text-teal-600 dark:hover:text-teal-400 transition-colors rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600"
-                        title="View task details"
-                      >
-                        {completedTask ? <s>{activeTask.text}</s> : activeTask.text}
-                      </button>
-                    </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCompleteTask?.(activeTask);
+                      setIsOverflowMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-stone-100 dark:hover:bg-stone-800 text-serene-text-primary dark:text-serene-text-darkPrimary transition-colors"
+                  >
+                    <Check className="w-3.5 h-3.5 text-teal-600" />
+                    <span>{activeTask.isDone ? 'Mark as incomplete' : 'Mark as complete'}</span>
+                  </button>
 
-                    {/* Multiline Description with safe sanitization */}
-                    {activeTask.description && (
-                      <div className="mt-1">
-                        <SafeDescription
-                          text={activeTask.description}
-                          className="text-xs sm:text-sm text-serene-text-muted dark:text-serene-text-darkMuted"
-                        />
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyTitle}
+                    className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-stone-100 dark:hover:bg-stone-800 text-serene-text-primary dark:text-serene-text-darkPrimary transition-colors"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-serene-text-muted" />
+                    <span>{copyFeedback ? 'Copied!' : 'Copy task title'}</span>
+                  </button>
+
+                  <div className="my-1 border-t border-serene-border-light/60 dark:border-serene-border-dark/60" />
+                </div>
+              )}
+            </div>
+        </div>
+
+        {/* Task content and deadline */}
+        <div className="bg-[#fff5f5] dark:bg-[#1a0e13] border border-rose-100 dark:border-rose-950/60 rounded-2xl px-5 py-5 lg:p-6 transition-colors">
+          <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-5 lg:gap-6">
+            {/* Left Column: Title with Elevated Icon and Unified Task Details Box */}
+            <div className="flex flex-col justify-between gap-3.5 min-w-0 pr-4 lg:pr-5 border-r border-stone-300 dark:border-stone-700">
+              {/* Task Title Row with Blank Checkbox */}
+              <div className="flex items-start gap-3 min-w-0">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={Boolean(completedTask)}
+                  onClick={() => onCompleteTask?.(activeTask)}
+                  className={`mt-1 w-6 h-6 lg:w-7 lg:h-7 rounded-lg border-2 flex items-center justify-center shrink-0 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-500/30 ${
+                    completedTask
+                      ? 'bg-teal-600 border-teal-600 text-white'
+                      : 'bg-white dark:bg-stone-900/80 border-stone-300 dark:border-stone-600 hover:border-teal-600 dark:hover:border-teal-400'
+                  }`}
+                  title={activeTask.isDone ? 'Mark as incomplete' : 'Mark task complete'}
+                  aria-label={activeTask.isDone ? 'Mark as incomplete' : 'Mark task complete'}
+                >
+                  {completedTask && <Check className="w-4 h-4 stroke-[3]" />}
+                </button>
+
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-2xl lg:text-3xl font-bold text-serene-text-primary dark:text-white leading-snug">
+                    <button
+                      type="button"
+                      onClick={(event) => onPreviewTask?.(activeTask.id, event.currentTarget)}
+                      className="break-words text-left hover:text-teal-600 dark:hover:text-teal-400 transition-colors rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600"
+                      title="View task details"
+                    >
+                      {completedTask ? <s>{activeTask.text}</s> : activeTask.text}
+                    </button>
+                  </h3>
+
+                  {/* Multiline Description with safe sanitization */}
+                  {activeTask.description && (
+                    <div className="mt-1">
+                      <SafeDescription
+                        text={activeTask.description}
+                        className="text-sm leading-relaxed text-serene-text-secondary dark:text-serene-text-darkSecondary"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Metadata Pills Row (Removed Focus Task badge per user request) */}
-              <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                {/* Duration pill */}
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-900/40">
-                  <Clock className="w-3.5 h-3.5 shrink-0" />
-                  <span>{durationEstimate} estimated</span>
+              {/* Unified Task Details Box */}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-xl border border-stone-200/80 bg-white/50 px-4 py-2 text-sm font-medium text-stone-600 dark:border-white/10 dark:bg-white/5 dark:text-stone-300">
+                  <span className={`capitalize font-semibold ${priorityTextColorClass}`}>
+                    {activeTask.priority || 'high'}
+                  </span>
+                  <span className="text-stone-400 dark:text-stone-500" aria-hidden="true">·</span>
+                  <span>{urgency.badgeText}</span>
+                  {castleActive && (
+                    <>
+                      <span className="text-stone-400 dark:text-stone-500" aria-hidden="true">·</span>
+                      <span
+                        title={cashEstimate ? 'Estimated cash value. Earnings use the actual time you report.' : 'Add an estimated duration to see the cash value.'}
+                        className="inline-flex items-center gap-1.5 tabular-nums"
+                      >
+                        <Money size={16} aria-hidden="true" />
+                        {cashEstimate ?? 'Add time estimate'}
+                      </span>
+                    </>
+                  )}
+                  <span className="text-stone-400 dark:text-stone-500" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="w-4 h-4 shrink-0"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 9c2.5-2.5 5.5-2.5 8 0s5.5 2.5 8 0" />
+                      <path d="M4 15c2.5-2.5 5.5-2.5 8 0s5.5 2.5 8 0" />
+                    </svg>
+                    <span>{durationEstimate} Est.</span>
+                  </span>
+                  {subtaskState.totalCount > 0 && (
+                    <>
+                      <span className="text-stone-400 dark:text-stone-500" aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <ListTodo className="w-4 h-4 shrink-0" />
+                        <span>
+                          {subtaskState.completedCount}/{subtaskState.totalCount} subtasks
+                        </span>
+                      </span>
+                    </>
+                  )}
                 </div>
-
-                {/* Subtasks summary pill */}
-                {subtaskState.totalCount > 0 && (
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-stone-100 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 border border-stone-200/70 dark:border-stone-800/60">
-                    <ListTodo className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      {subtaskState.completedCount}/{subtaskState.totalCount} subtasks
-                    </span>
-                  </div>
-                )}
 
                 {/* Fallback resource links when no subtasks exist */}
                 {subtaskState.totalCount === 0 && activeTask.attachedUrls && activeTask.attachedUrls.length > 0 && (
-                  <TaskLinks links={activeTask.attachedUrls} compact />
+                  <TaskLinks links={activeTask.attachedUrls} variant="plain" />
                 )}
               </div>
             </div>
@@ -561,7 +628,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
             >
               <div className="w-full">
                 {/* Deadline Label */}
-                <div className="flex items-center gap-1.5 text-rose-500 dark:text-rose-400 font-bold uppercase tracking-wider text-xs">
+                <div className="flex items-center gap-1.5 pr-8 text-rose-500 dark:text-rose-400 font-bold uppercase tracking-wider text-xs">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   <span>Deadline</span>
                 </div>
@@ -584,21 +651,33 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
                 </div>
               </div>
 
-              {/* Countdown text and progress bar tightly coupled */}
-              <div className="w-full space-y-1">
-                {/* Remaining Time / Countdown - Increased font size and placed directly above progress bar */}
-                <div className="flex items-baseline justify-between">
-                  <span className="text-sm sm:text-base font-bold text-rose-600 dark:text-rose-400">
-                    {deadlineMetrics.countdownText}
-                  </span>
-                </div>
-
-                {/* Visual Deadline Progress Bar (drains backward from full to empty) */}
-                <div className="w-full h-2.5 bg-slate-200 dark:bg-stone-800/80 rounded-full overflow-hidden">
+              {/* Countdown and progress share a quiet, softly squared surface. */}
+              <div className="mt-1 w-full rounded-2xl border border-stone-200/70 bg-white/45 p-3 dark:border-white/10 dark:bg-white/5">
+                <div className="flex items-center gap-3.5">
                   <div
-                    className="h-full bg-rose-500 dark:bg-[#ff5370] rounded-full transition-all duration-300"
-                    style={{ width: `${deadlineMetrics.progressPercent}%` }}
-                  />
+                    className="h-8 flex-1 min-w-0 overflow-hidden rounded-lg bg-stone-200/80 dark:bg-stone-800"
+                    role="progressbar"
+                    aria-label="Time remaining until deadline"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={deadlineMetrics.progressPercent}
+                    aria-valuetext={deadlineMetrics.countdownText}
+                  >
+                    <div
+                      className="h-full rounded-lg bg-rose-500 dark:bg-[#ff5370] motion-safe:transition-[width] motion-safe:duration-300"
+                      style={{ width: `${deadlineMetrics.progressPercent}%` }}
+                    />
+                  </div>
+                  <div className="shrink-0 text-right leading-tight">
+                    <div className="text-base font-semibold tabular-nums text-serene-text-primary dark:text-stone-100">
+                      {deadlineMetrics.countdownValue}
+                    </div>
+                    {deadlineMetrics.countdownSublabel && (
+                      <div className="text-[11px] font-medium text-serene-text-secondary dark:text-stone-400">
+                        {deadlineMetrics.countdownSublabel}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -785,81 +864,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
           </div>
         )}
 
-        {/* 4. FOOTER ACTIONS (Desktop) */}
-        <div className="mt-4 pt-3 border-t border-serene-border-light/60 dark:border-stone-800/80 flex items-center justify-between gap-3">
-          {/* Left: subtle guidance prompt */}
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="flex items-center gap-1.5 text-xs text-serene-text-muted dark:text-stone-400">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span className="truncate">Active focus task • Make progress or mark as complete</span>
-            </div>
-          </div>
 
-          {/* Right: Primary action buttons */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onCompleteTask?.(activeTask)}
-              className="min-w-[140px] bg-[#0f4c4c] hover:bg-[#0a3535] active:scale-[0.99] dark:bg-teal-600 dark:hover:bg-teal-500 text-white font-semibold text-xs sm:text-sm py-2 px-4 rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
-              title="Mark task as complete"
-            >
-              <Check className="w-4 h-4 stroke-[2.5]" />
-              <span>Complete task</span>
-            </button>
-
-            <div className="relative shrink-0" ref={desktopOverflowRef}>
-              <button
-                type="button"
-                onClick={() => setIsOverflowMenuOpen((prev) => !prev)}
-                className="p-2.5 rounded-xl border border-serene-border-light dark:border-stone-800 bg-white dark:bg-[#13191c] hover:bg-stone-50 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 shadow-2xs transition-all cursor-pointer flex items-center justify-center"
-                title="More actions"
-                aria-label={`More actions for ${activeTask.text}`}
-                aria-expanded={isOverflowMenuOpen}
-              >
-                <MoreHorizontal className="w-4 h-4" />
-              </button>
-
-              {isOverflowMenuOpen && (
-                <div className="absolute right-0 bottom-full mb-1.5 w-48 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl shadow-card py-1.5 z-30 animate-fadeIn text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenTaskEdit?.(activeTask);
-                      setIsOverflowMenuOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-stone-100 dark:hover:bg-stone-800 text-serene-text-primary dark:text-serene-text-darkPrimary transition-colors"
-                  >
-                    <Edit3 className="w-3.5 h-3.5 text-serene-text-muted" />
-                    <span>Edit task details</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onCompleteTask?.(activeTask);
-                      setIsOverflowMenuOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-stone-100 dark:hover:bg-stone-800 text-serene-text-primary dark:text-serene-text-darkPrimary transition-colors"
-                  >
-                    <Check className="w-3.5 h-3.5 text-teal-600" />
-                    <span>{activeTask.isDone ? 'Mark as incomplete' : 'Mark as complete'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleCopyTitle}
-                    className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-stone-100 dark:hover:bg-stone-800 text-serene-text-primary dark:text-serene-text-darkPrimary transition-colors"
-                  >
-                    <Copy className="w-3.5 h-3.5 text-serene-text-muted" />
-                    <span>{copyFeedback ? 'Copied!' : 'Copy task title'}</span>
-                  </button>
-
-                  <div className="my-1 border-t border-serene-border-light/60 dark:border-serene-border-dark/60" />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* ======================================================== */}

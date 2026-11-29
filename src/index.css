@@ -765,3 +765,23 @@
 .task-card-brushed--high   { --task-tint: 244, 63, 94; }
 .task-card-brushed--medium { --task-tint: 245, 158, 11; }
 .task-card-brushed--low    { --task-tint: 56, 189, 248; }
+
+/* The desktop landscape belongs to the entire radar scene. */
+.radar-landscape { display: none; }
+@media (min-width: 768px) {
+  .commitment-radar--scenic { position: relative; isolation: isolate; }
+  .commitment-radar--scenic > .radar-heading,
+  .commitment-radar--scenic > .radar-scene-body { position: relative; z-index: 1; }
+  .radar-landscape { display: block; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: 0; }
+  .radar-landscape svg { position: absolute; inset: auto 0 0; width: 100%; height: 78%; opacity: .8; }
+  .commitment-radar--scenic .mountain-silhouettes { display: none; }
+  .commitment-radar--scenic .radar-scene-body { grid-template-columns: minmax(0, 1.35fr) minmax(240px, .85fr); gap: clamp(24px, 4vw, 72px); min-height: 390px; }
+  .commitment-radar--scenic .radar-chart { min-height: 390px; align-items: center; }
+  .commitment-radar--scenic .radar-plot { max-width: 510px; max-height: 408px; margin-inline: auto; }
+  .commitment-radar--scenic .radar-scene-summary { max-width: 380px; justify-self: center; padding-bottom: 32px; }
+  .commitment-radar--scenic .radar-status { padding: 20px; background: color-mix(in srgb, var(--color-surface-primary) 80%, transparent); border-color: color-mix(in srgb, var(--color-border-subtle) 80%, transparent); }
+  .commitment-radar--scenic .radar-status-description { white-space: normal; }
+  .commitment-radar--scenic .radar-status-counts > div { padding-block: 4px; }
+  .commitment-radar--scenic .radar-caption { line-height: 1.5; }
+}
+

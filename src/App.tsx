@@ -13,6 +13,7 @@ import {
   AppData, 
   ThemeMode,
   RecommendationCandidate,
+  StarredSuggestion,
   PetSettings,
   QuickNote,
 } from './types';
@@ -21,7 +22,7 @@ import { WorkspaceRecoveryNotice } from './components/Modals/WorkspaceRecoveryNo
 import { ACTIVE_CLOUD_KEY, openCloudWorkspace, readCloudProjects, type CloudWorkspace } from './services/cloudWorkspace';
 import { useCloudSync } from './services/useCloudSync';
 import { formatDateKey } from './utils/gamification';
-import { offerMission, partialProgressLedgerId, settlePastDays } from './utils/castleEconomy';
+import { balanceCents, offerMission, partialProgressLedgerId, settlePastDays } from './utils/castleEconomy';
 import { Header } from './components/Header/Header';
 import { BackupReminderToast } from './components/Layout/BackupReminderToast';
 import { dismissBackupReminder, getBackupReminderCycle, isBackupReminderDismissed } from './utils/backupReminder';
@@ -70,6 +71,12 @@ const TaskManagementScreen = lazy(() =>
 );
 const SettingsScreen = lazy(() =>
   import('./components/Modals/SettingsScreen').then((m) => ({ default: m.SettingsScreen }))
+);
+const StarredSitesModal = lazy(() =>
+  import('./components/Modals/StarredSitesModal').then((m) => ({ default: m.StarredSitesModal }))
+);
+const DashboardCastleBackdrop = lazy(() =>
+  import('./components/Dashboard/DashboardCastleBackdrop').then((m) => ({ default: m.DashboardCastleBackdrop }))
 );
 
 import { 
@@ -136,8 +143,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
     setSession(prev => ({ ...prev, selectedFocusTaskId: id }));
   }, []);
   const [activeView, setActiveView] = useState<'dashboard' | 'tasks' | 'growth' | 'settings'>('dashboard');
+  const [treasuryRequest, setTreasuryRequest] = useState(0);
   const [castleSceneActive, setCastleSceneActive] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const previousView = useRef<'dashboard' | 'tasks' | 'growth'>('dashboard');
   const openSettings = () => {
     if (activeView !== 'settings') previousView.current = activeView;
@@ -159,6 +166,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
   const [isQuickNotesOpen, setIsQuickNotesOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [isSparkIdeaModalOpen, setIsSparkIdeaModalOpen] = useState(false);
+  const [isStarredSitesOpen, setIsStarredSitesOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [backupReminderRefresh, setBackupReminderRefresh] = useState(0);
   const [editingTaskIdForScreen, setEditingTaskIdForScreen] = useState<string | null>(null);
@@ -172,7 +180,6 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
     setTaskDetails(null);
     taskFormTrigger.current = trigger;
     setEditingTaskIdForScreen(taskId);
-    if (activeView !== "tasks") setSearchQuery("");
     setActiveView("tasks");
   };
 
@@ -429,6 +436,66 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
     }
     setSuggestionOffset((prev) => prev + 1);
   }, [recommender, appData.learnedPreferences, timeOfDay]);
+
+  const starredSuggestions = appData.starredSuggestions ?? [];
+  const starredSuggestionIds = useMemo(
+    () => new Set(starredSuggestions.map((item) => item.id)),
+    [starredSuggestions],
+  );
+
+  const handleToggleStarSuggestion = useCallback((candidate: RecommendationCandidate) => {
+    setAppData((prev) => {
+      const current = prev.starredSuggestions ?? [];
+      const exists = current.some((item) => item.id === candidate.id);
+      const next: StarredSuggestion[] = exists
+        ? current.filter((item) => item.id !== candidate.id)
+        : [
+            {
+              id: candidate.id,
+              title: candidate.title,
+              url: candidate.url,
+              kind: candidate.kind,
+              description: candidate.description,
+              category: candidate.category || candidate.folderName || 'General',
+              tags: candidate.tags ?? [],
+              durationEstimateMinutes: candidate.durationEstimateMinutes,
+              starredAt: Date.now(),
+            },
+            ...current,
+          ];
+      return { ...prev, starredSuggestions: next };
+    });
+  }, []);
+
+  const handleUnstarSuggestion = useCallback((id: string) => {
+    setAppData((prev) => ({
+      ...prev,
+      starredSuggestions: (prev.starredSuggestions ?? []).filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const handleFollowUpStarredSite = useCallback((item: StarredSuggestion) => {
+    const newTask: QuickNote = {
+      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      text: item.title,
+      description: item.description,
+      isDone: false,
+      createdAt: Date.now(),
+      durationMinutes: item.durationEstimateMinutes,
+      deadline: formatDateKey(new Date()),
+      priority: 'medium',
+      attachedUrls: item.url
+        ? [{ id: `url-${Date.now()}`, title: item.title, url: item.url }]
+        : undefined,
+    };
+    setAppData((prev) => ({
+      ...prev,
+      quickNotes: [newTask, ...prev.quickNotes],
+    }));
+    setIsStarredSitesOpen(false);
+    setActiveView('dashboard');
+    setSelectedFocusTaskId(newTask.id);
+  }, [setSelectedFocusTaskId]);
 
   const [showReflection, setShowReflection] = useState(false);
   const [showDailyReflection, setShowDailyReflection] = useState(false);
@@ -750,16 +817,18 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
     <FeatureGuideProvider>
       <MotionConfig reducedMotion="user">
       <IconContext.Provider value={{ size: 20, weight: 'regular', mirrored: false }}>
-        <div className="launchpad-shell h-dvh flex flex-col overflow-hidden bg-serene-bg-light dark:bg-serene-bg-dark text-serene-text-primary dark:text-serene-text-darkPrimary">
+        <div className="launchpad-shell relative h-dvh flex flex-col overflow-hidden bg-serene-bg-light dark:bg-serene-bg-dark text-serene-text-primary dark:text-serene-text-darkPrimary">
+      {appData.castleEconomy && (
+        <Suspense fallback={null}>
+          <DashboardCastleBackdrop active={activeView === 'dashboard'} />
+        </Suspense>
+      )}
       {/* Streamlined Header */}
       <Header
-        searchQuery={searchQuery}
-        onSearchChange={(q) => {
-          setSearchQuery(q);
-          if (q.trim() && activeView !== 'tasks') {
-            setActiveView('tasks');
-          }
-        }}
+        cashBalanceCents={appData.castleEconomy ? balanceCents(appData.castleEconomy) : undefined}
+        onOpenTreasury={() => { setTreasuryRequest(value => value + 1); setActiveView('growth'); }}
+        starredCount={starredSuggestions.length}
+        onOpenStarredSites={() => setIsStarredSitesOpen(true)}
         onOpenSparkIdea={() => setIsSparkIdeaModalOpen(true)}
         onOpenSettings={openSettings}
         theme={appData.settings.theme}
@@ -822,7 +891,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
       )}
 
       {/* Main Workspace Layout */}
-      <div className="flex-1 flex w-full overflow-hidden relative">
+      <div className="flex-1 flex w-full overflow-hidden relative z-10">
         {/* Sidebar */}
         <Sidebar
           isCollapsed={sidebarCollapsed}
@@ -874,6 +943,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
             >
               <Suspense fallback={<div className="p-8 text-center text-sm text-serene-text-muted">Loading Growth & Mastery...</div>}>
                 <GrowthMasteryScreen
+                  treasuryRequest={treasuryRequest}
+                  onTreasuryOpened={() => setTreasuryRequest(0)}
                   onCastleSceneChange={setCastleSceneActive}
                   castleEconomy={appData.castleEconomy}
                   tasks={appData.quickNotes}
@@ -922,8 +993,6 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
                   createTaskRequested={createTaskRequested}
                   requestedFormTrigger={taskFormTrigger.current}
                   onCreateTaskOpened={() => setCreateTaskRequested(false)}
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
                   notes={appData.quickNotes}
                   view={taskView}
                   now={now}
@@ -946,8 +1015,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
               initial="initial"
               animate="animate"
               exit="exit"
-              className="launchpad-print-view mobile-home flex-1 h-full min-w-0 px-2 py-3 sm:p-5 lg:p-6 overflow-y-auto @container"
+              className={`launchpad-print-view relative flex-1 h-full min-w-0 overflow-hidden @container ${appData.castleEconomy ? 'dashboard-with-castle' : ''}`}
             >
+              <div className="mobile-home relative z-10 h-full overflow-y-auto px-2 py-3 sm:p-5 lg:p-6">
               <div className="home-greeting md:hidden">
                 <h1>Good {now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'} <span aria-hidden="true">👋</span></h1>
                 <p>Focus · Execute · Grow</p>
@@ -972,6 +1042,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
                     onApproveSuggestion={handleApproveSuggestion}
                     onRejectSuggestion={handleRejectSuggestion}
                     onNextSuggestion={handleNextSuggestion}
+                    starredSuggestionIds={starredSuggestionIds}
+                    onToggleStarSuggestion={handleToggleStarSuggestion}
                     approvalsCount={appData.learnedPreferences.approvalsCount}
                     rejectionsCount={appData.learnedPreferences.rejectionsCount}
                   />
@@ -982,6 +1054,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
                     timeRemaining={timeRemaining}
                     taskLoad={todayTaskLoad}
                     buffer={todayBuffer}
+                    scheduleMinutes={appData.settings.daySchedule.endHour * 60}
                     onOpenTasks={() => setActiveView('tasks')}
                   />
                 </div>
@@ -993,6 +1066,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
                     onOpenTasks={() => setActiveView('tasks')}
                   />
                 </div>
+              </div>
               </div>
             </motion.main>
           )}
@@ -1042,7 +1116,6 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
             type="button"
             aria-current={activeView === view ? 'page' : undefined}
             onClick={() => {
-              setSearchQuery('');
               if (view === 'settings') openSettings();
               else setActiveView(view);
             }}
@@ -1112,6 +1185,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
                 }}
                 onReject={handleRejectSuggestion}
                 onNext={handleNextSuggestion}
+                isStarred={Boolean(currentSuggestion && starredSuggestionIds.has(currentSuggestion.id))}
+                onToggleStar={handleToggleStarSuggestion}
                 approvalsCount={appData.learnedPreferences.approvalsCount}
                 rejectionsCount={appData.learnedPreferences.rejectionsCount}
               />
@@ -1119,6 +1194,17 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
           </div>
         )}
       </AnimatePresence>
+
+      {/* Starred Sites Collection Modal (Desktop) */}
+      <Suspense fallback={null}>
+        <StarredSitesModal
+          isOpen={isStarredSitesOpen}
+          items={starredSuggestions}
+          onClose={() => setIsStarredSitesOpen(false)}
+          onUnstar={handleUnstarSuggestion}
+          onFollowUp={handleFollowUpStarredSite}
+        />
+      </Suspense>
 
       {/* Quick Add Task Modal */}
       <QuickAddTaskModal
