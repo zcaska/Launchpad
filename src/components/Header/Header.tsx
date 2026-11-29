@@ -16,6 +16,7 @@ import { GuideTarget } from '../Common/GuideTarget';
 
 interface HeaderProps {
   cashBalanceCents?: number;
+  showMobileCash?: boolean;
   onOpenTreasury?: () => void;
   starredCount?: number;
   onOpenStarredSites?: () => void;
@@ -30,6 +31,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   cashBalanceCents,
+  showMobileCash = true,
   onOpenTreasury,
   starredCount = 0,
   onOpenStarredSites,
@@ -79,7 +81,7 @@ export const Header: React.FC<HeaderProps> = ({
                     Focus Hub
                   </span>
                 </div>
-                {cashBalanceCents !== undefined && (
+                {cashBalanceCents !== undefined && showMobileCash && (
                   <button
                     type="button"
                     onClick={onOpenTreasury}

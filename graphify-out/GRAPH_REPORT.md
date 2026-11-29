@@ -1,17 +1,17 @@
 # Graph Report - LaunchPAD  (2026-11-29)
 
 ## Corpus Check
-- 209 files · ~504,196 words
+- 209 files · ~504,307 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .css 6, (none) 3, .ttf 2)
 
 ## Summary
-- 1568 nodes · 3435 edges · 90 communities (78 shown, 12 thin omitted)
+- 1568 nodes · 3434 edges · 90 communities (78 shown, 12 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 28 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `088a841b`
+- Built from commit: `e5f94f0d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -451,7 +451,7 @@ Nodes (4): SettingsScreenProps, CloudRecord, CloudWorkspace, AppData
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `react` connect `react` to `motion.ts`, `App.tsx`, `GrowthMasteryScreen.tsx`, `petState.ts`, `package.json`, `Mascot.tsx`, `ConfettiOverlay.tsx`, `CommitmentRadarWidget.test.ts`, `timeBudget.ts`, `TaskManagementScreen.tsx`, `usePetMotion.ts`, `CloudWorkspaceSettings.tsx`, `QuickActionsCard.test.ts`, `PrimaryFocusCard.tsx`, `taskListProjection.test.ts`, `ActualTimeDialog.test.tsx`, `CastlePanel.tsx`, `storage.ts`, `taskPeriod.ts`, `ref_node_assert`, `LaunchpadPet.tsx`, `Sidebar.tsx`, `types/index.ts`, `castleFixture.tsx`, `castleModel.test.ts`, `WorkspaceRecoveryNotice.tsx`, `useCloudSync.ts`, `petEvolution.test.ts`, `QuickNote`, `SettingsScreen.tsx`?**
-  _High betweenness centrality (0.109) - this node is a cross-community bridge._
+  _High betweenness centrality (0.097) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `App()` (e.g. with `getBackupStatus()` and `getPrimarySaveStatus()`) actually correct?**
   _`App()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `autoprefixer`, `clsx`, `gh-pages` to the rest of the system?**
@@ -459,8 +459,8 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `motion.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.08205128205128205 - nodes in this community are weakly interconnected._
 - **Why does `QuickNote` connect `QuickNote` to `App.tsx`, `GrowthMasteryScreen.tsx`, `taskUrgency.test.ts`, `CommitmentRadarWidget.test.ts`, `taskUrgency.ts`, `taskPeriod.test.ts`, `timeBudget.ts`, `taskReflection.test.ts`, `TaskManagementScreen.tsx`, `PrimaryFocusCard.tsx`, `dashboardTodayScope.test.ts`, `taskListProjection.test.ts`, `ActualTimeDialog.test.tsx`, `CastlePanel.tsx`, `storage.ts`, `taskListProjection.ts`, `taskPeriod.ts`, `castleEconomy.ts`, `PrimaryFocusCard.test.ts`, `Sidebar.tsx`, `castleJourney.test.ts`, `types/index.ts`, `timeBudget.test.ts`, `castleFixture.tsx`, `taskReflection.ts`, `taskCompletion.ts`, `gamification.ts`?**
-  _High betweenness centrality (0.077) - this node is a cross-community bridge._
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
 - **Should `App.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.11088709677419355 - nodes in this community are weakly interconnected._
 - **Why does `@phosphor-icons/react` connect `GrowthMasteryScreen.tsx` to `motion.ts`, `App.tsx`, `QuickActionsCard.test.ts`, `types/index.ts`, `package.json`, `PrimaryFocusCard.tsx`, `Mascot.tsx`, `CommitmentRadarWidget.test.ts`, `QuickNote`, `timeBudget.ts`, `CastlePanel.tsx`, `TaskManagementScreen.tsx`, `SettingsScreen.tsx`, `ref_node_assert`, `Sidebar.tsx`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._

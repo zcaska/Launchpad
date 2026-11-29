@@ -7,7 +7,8 @@ import {
   House,
   CheckSquare,
   Trophy,
-  GearSix
+  GearSix,
+  Wallet
 } from '@phosphor-icons/react';
 import { 
   AppData, 
@@ -826,6 +827,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
       {/* Streamlined Header */}
       <Header
         cashBalanceCents={appData.castleEconomy ? balanceCents(appData.castleEconomy) : undefined}
+        showMobileCash={activeView !== 'dashboard'}
         onOpenTreasury={() => { setTreasuryRequest(value => value + 1); setActiveView('growth'); }}
         starredCount={starredSuggestions.length}
         onOpenStarredSites={() => setIsStarredSitesOpen(true)}
@@ -1018,9 +1020,35 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
               className={`launchpad-print-view relative flex-1 h-full min-w-0 overflow-hidden @container ${appData.castleEconomy ? 'dashboard-with-castle' : ''}`}
             >
               <div className="mobile-home relative z-10 h-full overflow-y-auto px-2 py-3 sm:p-5 lg:p-6">
-              <div className="home-greeting md:hidden">
-                <h1>Good {now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'} <span aria-hidden="true">👋</span></h1>
-                <p>Focus · Execute · Grow</p>
+              <div className="home-greeting flex items-center justify-between gap-3 md:hidden">
+                <div className="min-w-0">
+                  <h1>Good {now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'} <span aria-hidden="true">👋</span></h1>
+                  <p>Focus · Execute · Grow</p>
+                </div>
+                {appData.castleEconomy && (() => {
+                  const cents = balanceCents(appData.castleEconomy);
+                  const formatted = new Intl.NumberFormat('en-US', {
+                    style: 'currency',
+                    currency: 'USD',
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 0,
+                  }).format(Math.abs(cents) / 100);
+                  const isDebt = cents < 0;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => { setTreasuryRequest(value => value + 1); setActiveView('growth'); }}
+                      title="Open treasury · Virtual dollars"
+                      aria-label={`Open treasury, ${isDebt ? 'debt' : 'cash'} ${formatted} virtual dollars`}
+                      className="inline-flex shrink-0 items-center gap-2 px-1 py-1 text-sm font-semibold tabular-nums transition-transform active:scale-95"
+                    >
+                      <Wallet size={17} className="text-serene-text-secondary dark:text-serene-text-darkSecondary shrink-0" aria-hidden="true" />
+                      <span className={isDebt ? 'text-rose-500 dark:text-rose-400 font-bold' : 'text-serene-text-primary dark:text-serene-text-darkPrimary'}>
+                        {formatted}
+                      </span>
+                    </button>
+                  );
+                })()}
               </div>
               <div className="home-widgets grid grid-cols-1 items-start gap-4 sm:gap-5 @6xl:grid-cols-12 motion-safe:animate-fadeIn">
                 {/* Focus and available time share a row when the workspace is wide. */}
@@ -1104,7 +1132,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
         </AnimatePresence>
       </div>
 
-      <nav aria-label="Main navigation" className="mobile-navigation grid shrink-0 grid-cols-4 border-t border-serene-border-light bg-white px-2 pb-[env(safe-area-inset-bottom)] dark:border-serene-border-dark dark:bg-serene-surface-dark md:hidden">
+      <nav aria-label="Main navigation" className="mobile-navigation relative z-20 grid shrink-0 grid-cols-4 border-t border-serene-border-light bg-white px-2 pb-[env(safe-area-inset-bottom)] dark:border-serene-border-dark dark:bg-serene-surface-dark md:hidden">
         {([
           ['dashboard', 'Home', House],
           ['tasks', 'Tasks', CheckSquare],

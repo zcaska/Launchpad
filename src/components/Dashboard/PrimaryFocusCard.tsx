@@ -577,7 +577,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
                       <span className="text-stone-400 dark:text-stone-500" aria-hidden="true">·</span>
                       <span
                         title={cashEstimate ? 'Estimated cash value. Earnings use the actual time you report.' : 'Add an estimated duration to see the cash value.'}
-                        className="inline-flex items-center gap-1.5 tabular-nums"
+                        className="inline-flex items-center gap-1.5 tabular-nums text-black dark:text-white"
                       >
                         <Money size={16} aria-hidden="true" />
                         {cashEstimate ?? 'Add time estimate'}
@@ -912,7 +912,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
                 <button
                   type="button"
                   onClick={() => setIsOverflowMenuOpen((prev) => !prev)}
-                  className="focus-task-menu grid h-8 w-8 place-items-center rounded-lg bg-white/80 dark:bg-stone-900/60 border border-rose-200/60 dark:border-rose-900/40 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 hover:bg-white dark:hover:bg-stone-800 transition-all cursor-pointer shadow-2xs"
+                  className="focus-task-menu grid h-8 w-8 place-items-center rounded-lg text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 transition-colors cursor-pointer"
                   aria-expanded={isOverflowMenuOpen}
                   title="More actions"
                   aria-label={`More actions for ${activeTask.text}`}
@@ -1020,7 +1020,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
           </div>
 
           {/* Row 4: Attached URLs */}
-          <TaskLinks links={otherLinks} compact />
+          <TaskLinks links={otherLinks} variant="plain" />
 
           {/* Row 5: Subtask List Section (Mobile) */}
           {subtaskState.totalCount > 0 && (

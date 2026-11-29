@@ -12,9 +12,9 @@
     "semantic_hash": "ef3ba2a81ba19f8ea5ddf625521e96f0"
   },
   "src/App.tsx": {
-    "mtime": 1795947210.7186666,
-    "seen": 1795947276.6392589,
-    "ast_hash": "a4dcbae3e7860a8882127cef91a53d91",
+    "mtime": 1795953537.1045587,
+    "seen": 1795953582.9899552,
+    "ast_hash": "7468359368d782965f8b3a7f509c249a",
     "semantic_hash": ""
   },
   "src/components/Dashboard/FocusHeroBanner.tsx": {
@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "src/components/Header/Header.tsx": {
-    "mtime": 1795949231.19456,
-    "seen": 1795949613.2641175,
-    "ast_hash": "9d480922ac589b00a2f4dcf9d273acce",
+    "mtime": 1795952988.0215423,
+    "seen": 1795953075.4459238,
+    "ast_hash": "fef30d95664f043fa5901017f4dc89cc",
     "semantic_hash": ""
   },
   "src/components/QuickNotes/QuickNotesWidget.tsx": {
@@ -228,9 +228,9 @@
     "semantic_hash": ""
   },
   "src/components/Dashboard/PrimaryFocusCard.tsx": {
-    "mtime": 1795950482.0585074,
-    "seen": 1795950774.2319007,
-    "ast_hash": "c509ee0bb3bb23e60813a6c2ab7945d5",
+    "mtime": 1795953541.8490403,
+    "seen": 1795953582.9899552,
+    "ast_hash": "8d154b91ec0e751c779060d66bd5c21f",
     "semantic_hash": ""
   },
   "src/components/Dashboard/QuickActionsCard.test.ts": {
