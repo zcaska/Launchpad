@@ -29,6 +29,7 @@ import { Header } from './components/Header/Header';
 import { BackupReminderToast } from './components/Layout/BackupReminderToast';
 import { dismissBackupReminder, getBackupReminderCycle, isBackupReminderDismissed } from './utils/backupReminder';
 import { Sidebar } from './components/Sidebar/Sidebar';
+import { PersonalSourcesModal } from './components/Modals/PersonalSourcesModal';
 import { TaskClearReflection } from './components/Dashboard/TaskClearReflection';
 import { ActualTimeDialog } from './components/Dashboard/ActualTimeDialog';
 import { ConfettiOverlay } from './components/Dashboard/ConfettiOverlay';
@@ -168,6 +169,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const [isQuickNotesOpen, setIsQuickNotesOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [isSparkIdeaModalOpen, setIsSparkIdeaModalOpen] = useState(false);
+  const [isSourcesOpen, setIsSourcesOpen] = useState(false);
   const [isStarredSitesOpen, setIsStarredSitesOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [backupReminderRefresh, setBackupReminderRefresh] = useState(0);
@@ -398,46 +400,78 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     });
     return () => { cancelled = true; };
   }, []);
-  const candidatePool = useMemo(() => recommender?.generateCandidatePool(), [recommender]);
+  const candidatePool = useMemo(() => recommender?.generateCandidatePool(undefined, undefined, appData.personalSources), [recommender, appData.personalSources]);
 
-  const [suggestionOffset, setSuggestionOffset] = useState(0);
+  const [selectedSuggestionId, setSelectedSuggestionId] = useState<string | null>(null);
 
   const rankedSuggestions = useMemo(() => {
     if (!recommender || !candidatePool) return [];
-    return recommender.getRankedRecommendations(candidatePool, appData.learnedPreferences, timeOfDay, candidatePool.length || 50);
-  }, [recommender, candidatePool, appData.learnedPreferences, timeOfDay]);
+    return recommender.getRankedRecommendations(candidatePool, appData.learnedPreferences, timeOfDay, candidatePool.length || 50, appData.completedSuggestions);
+  }, [recommender, candidatePool, appData.learnedPreferences, appData.completedSuggestions, timeOfDay]);
 
   const currentSuggestion = useMemo(() => {
     if (rankedSuggestions.length === 0) return null;
-    return rankedSuggestions[suggestionOffset % rankedSuggestions.length];
-  }, [rankedSuggestions, suggestionOffset]);
+    return rankedSuggestions.find(item => item.id === selectedSuggestionId) || rankedSuggestions[0];
+  }, [rankedSuggestions, selectedSuggestionId]);
+
+  useEffect(() => {
+    if (currentSuggestion && currentSuggestion.id !== selectedSuggestionId) setSelectedSuggestionId(currentSuggestion.id);
+  }, [currentSuggestion, selectedSuggestionId]);
+  const lastRecordedSuggestion = useRef<string | null>(null);
+  const [suggestionViewport, setSuggestionViewport] = useState(() => ({
+    desktop: window.innerWidth >= 768,
+    visible: document.visibilityState !== 'hidden',
+  }));
+  useEffect(() => {
+    const update = () => setSuggestionViewport({ desktop: window.innerWidth >= 768, visible: document.visibilityState !== 'hidden' });
+    window.addEventListener('resize', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+  const suggestionVisible = isSparkIdeaModalOpen || (activeView === 'dashboard' && todayPendingCount === 0)
+    || (!sidebarCollapsed && suggestionViewport.desktop);
+  useEffect(() => {
+    if (!recommender || !currentSuggestion || !suggestionVisible || !suggestionViewport.visible) return;
+    if (lastRecordedSuggestion.current === currentSuggestion.id) return;
+    lastRecordedSuggestion.current = currentSuggestion.id;
+    const id = currentSuggestion.id;
+    setAppData(prev => ({ ...prev, learnedPreferences: recommender.recordSuggestionShown(prev.learnedPreferences, id) }));
+  }, [recommender, currentSuggestion, suggestionVisible, suggestionViewport.visible]);
 
   const handleNextSuggestion = useCallback(() => {
-    setSuggestionOffset((prev) => prev + 1);
-  }, []);
+    const next = rankedSuggestions.find(item => item.id !== currentSuggestion?.id);
+    if (next) setSelectedSuggestionId(next.id);
+  }, [rankedSuggestions, currentSuggestion]);
 
   const handleRejectSuggestion = useCallback((candidate: RecommendationCandidate) => {
     if (!recommender) return;
-    const updatedPrefs = recommender.recordRejection(appData.learnedPreferences, candidate, timeOfDay);
     setAppData((prev) => ({
       ...prev,
-      learnedPreferences: updatedPrefs,
+      learnedPreferences: recommender.recordRejection(prev.learnedPreferences, candidate, timeOfDay),
     }));
-    setSuggestionOffset((prev) => prev + 1);
-  }, [recommender, appData.learnedPreferences, timeOfDay]);
+    handleNextSuggestion();
+  }, [recommender, timeOfDay, handleNextSuggestion]);
 
   const handleApproveSuggestion = useCallback((candidate: RecommendationCandidate) => {
     if (!recommender) return;
-    const updatedPrefs = recommender.recordApproval(appData.learnedPreferences, candidate, timeOfDay);
     setAppData((prev) => ({
       ...prev,
-      learnedPreferences: updatedPrefs,
+      learnedPreferences: recommender.recordApproval(prev.learnedPreferences, candidate, timeOfDay),
     }));
     if (candidate.url) {
       window.open(candidate.url, '_blank', 'noopener,noreferrer');
     }
-    setSuggestionOffset((prev) => prev + 1);
-  }, [recommender, appData.learnedPreferences, timeOfDay]);
+    handleNextSuggestion();
+  }, [recommender, timeOfDay, handleNextSuggestion]);
+
+  const handleCompleteSuggestion = useCallback((candidate: RecommendationCandidate) => {
+    if (candidate.recurrence !== 'one-time') return;
+    setAppData(prev => ({ ...prev, completedSuggestions: { ...prev.completedSuggestions, [candidate.id]: Date.now() } }));
+  }, []);
+  const completedExperiences = (candidatePool ?? []).filter(item => item.recurrence === 'one-time' && appData.completedSuggestions?.[item.id]);
 
   const starredSuggestions = appData.starredSuggestions ?? [];
   const starredSuggestionIds = useMemo(
@@ -946,6 +980,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           onApproveSuggestion={handleApproveSuggestion}
           onRejectSuggestion={handleRejectSuggestion}
           onNextSuggestion={handleNextSuggestion}
+          onManageSources={() => setIsSourcesOpen(true)}
         />
 
         {/* Launchpad Pet */}
@@ -1107,6 +1142,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                     onApproveSuggestion={handleApproveSuggestion}
                     onRejectSuggestion={handleRejectSuggestion}
                     onNextSuggestion={handleNextSuggestion}
+                    onCompleteSuggestion={handleCompleteSuggestion}
                     starredSuggestionIds={starredSuggestionIds}
                     onToggleStarSuggestion={handleToggleStarSuggestion}
                     approvalsCount={appData.learnedPreferences.approvalsCount}
@@ -1210,6 +1246,12 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       )}
 
       {/* On-Demand Spark Focus Idea Modal */}
+      {isSourcesOpen && <PersonalSourcesModal
+        sources={appData.personalSources ?? []}
+        onClose={() => setIsSourcesOpen(false)}
+        onSave={source => setAppData(prev => ({ ...prev, personalSources: [...(prev.personalSources ?? []).filter(item => item.id !== source.id), source] }))}
+        onDelete={id => setAppData(prev => ({ ...prev, personalSources: (prev.personalSources ?? []).filter(item => item.id !== id) }))}
+      />}
       <AnimatePresence>
         {isSparkIdeaModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -1253,11 +1295,27 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                 }}
                 onReject={handleRejectSuggestion}
                 onNext={handleNextSuggestion}
+                onComplete={handleCompleteSuggestion}
                 isStarred={Boolean(currentSuggestion && starredSuggestionIds.has(currentSuggestion.id))}
                 onToggleStar={handleToggleStarSuggestion}
                 approvalsCount={appData.learnedPreferences.approvalsCount}
                 rejectionsCount={appData.learnedPreferences.rejectionsCount}
               />
+              {completedExperiences.length > 0 && (
+                <details className="mt-4 border-t border-serene-border-light dark:border-serene-border-dark pt-3 text-sm">
+                  <summary className="cursor-pointer font-semibold">Completed experiences ({completedExperiences.length})</summary>
+                  <ul className="mt-2 space-y-3">
+                    {completedExperiences.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-serene-primary dark:text-serene-primary-dark underline">Revisit {item.title}</a>
+                      <button type="button" className="min-h-11 px-2 text-xs" onClick={() => setAppData(prev => {
+                        const completedSuggestions = { ...prev.completedSuggestions };
+                        delete completedSuggestions[item.id];
+                        return { ...prev, completedSuggestions };
+                      })}>Mark unfinished</button>
+                    </li>)}
+                  </ul>
+                </details>
+              )}
             </motion.div>
           </div>
         )}

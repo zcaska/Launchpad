@@ -4,6 +4,8 @@ import {
   recordApproval,
   recordRejection,
   getRankedRecommendations,
+  recordSuggestionShown,
+  SUGGESTION_HISTORY_LIMIT,
 } from './recommender';
 import { DEFAULT_INITIAL_PREFERENCES } from '../data/seedData';
 import { RecommendationCandidate } from '../types';
@@ -74,7 +76,7 @@ console.log('--- Testing recommender.ts ---');
   const hasTwoMinuteSweep = pool.some((c) => c.title.toLowerCase().includes('2-minute'));
   assert(hasTwoMinuteSweep, 'Candidate pool includes 2-minute rule sprint');
 
-  const hasSighHabit = pool.some((c) => c.title.toLowerCase().includes('physiological sigh'));
+  const hasSighHabit = pool.some((c) => c.id === 'sug-physiological-sigh');
   assert(hasSighHabit, 'Candidate pool includes physiological sigh reset');
 
   const hasBookHabit = pool.some((c) => c.title.toLowerCase().includes('book') && c.kind === 'habit');
@@ -164,6 +166,36 @@ console.log('--- Testing recommender.ts ---');
   const ranked = getRankedRecommendations(pool, DEFAULT_INITIAL_PREFERENCES, 'morning', 1);
   assertEqual(ranked.length, 1, 'Returns top recommendation');
   assert(Boolean(ranked[0].title), 'Ranked candidate has a valid title');
+}
+
+// Rotation survives serialization, does not teach a dislike, and works for exhausted small pools.
+{
+  const pool = generateCandidatePool().slice(0, 3);
+  const now = Date.now();
+  let prefs = recordSuggestionShown(DEFAULT_INITIAL_PREFERENCES, pool[0].id, now - 1000);
+  prefs = recordSuggestionShown(prefs, pool[1].id, now);
+  prefs = JSON.parse(JSON.stringify(prefs));
+  assertEqual(getRankedRecommendations(pool, prefs)[0].id, pool[2].id, 'Unseen candidate wins after reloading display history');
+  prefs = recordSuggestionShown(prefs, pool[2].id, now + 1);
+  assertEqual(getRankedRecommendations(pool, prefs)[0].id, pool[0].id, 'Exhausted pool recycles least recently shown item');
+  assertEqual(prefs.rejectionsCount, DEFAULT_INITIAL_PREFERENCES.rejectionsCount, 'Display tracking does not count as rejection');
+  prefs = recordSuggestionShown(prefs, pool[0].id, now + 2);
+  assertEqual(prefs.recentShown?.filter(item => item.id === pool[0].id).length, 1, 'Display history deduplicates repeated items');
+  for (let i = 0; i < 80; i++) prefs = recordSuggestionShown(prefs, `history-${i}`);
+  assertEqual(prefs.recentShown?.length, SUGGESTION_HISTORY_LIMIT, 'Display history remains bounded');
+  const boosted = { ...DEFAULT_INITIAL_PREFERENCES, categoryWeights: { [pool[0].category || '']: 10000 }, recentShown: [{ id: pool[0].id, timestamp: now }] };
+  assert(getRankedRecommendations(pool, boosted)[0].id !== pool[0].id, 'Strong learned weight cannot immediately repeat a shown item');
+}
+
+{
+  const oneTime: RecommendationCandidate = { ...generateCandidatePool()[0], id: 'bounded-test', recurrence: 'one-time' };
+  const ongoing: RecommendationCandidate = { ...oneTime, id: 'ongoing-test', recurrence: 'ongoing' };
+  const completed = { [oneTime.id]: 123, [ongoing.id]: 123 };
+  const ranked = getRankedRecommendations([oneTime, ongoing], DEFAULT_INITIAL_PREFERENCES, 'morning', 10, completed);
+  assert(!ranked.some(item => item.id === oneTime.id), 'Completed bounded experience stays out of recommendations');
+  assert(ranked.some(item => item.id === ongoing.id), 'Ongoing resource remains repeatable');
+  assertEqual(getRankedRecommendations([oneTime], DEFAULT_INITIAL_PREFERENCES, 'morning', 1, {})[0].id, oneTime.id, 'Marking unfinished restores bounded experience');
+  assertEqual(getRankedRecommendations([oneTime], DEFAULT_INITIAL_PREFERENCES, 'morning', 1, completed).length, 0, 'Completed experiences do not recycle when pool exhausted');
 }
 
 console.log('------------------------------------');

@@ -120,6 +120,17 @@ export interface LearnedPreferences {
   approvalsCount: number;
   rejectionsCount: number;
   recentRejections: Array<{ id: string; timestamp: number }>;
+  recentShown?: Array<{ id: string; timestamp: number }>;
+}
+
+export interface PersonalSource {
+  id: string;
+  title: string;
+  url: string;
+  description?: string;
+  category?: string;
+  tags: string[];
+  durationEstimateMinutes: number;
 }
 
 export interface RecommendationCandidate {
@@ -133,7 +144,8 @@ export interface RecommendationCandidate {
   folderId?: string;
   tags: string[];
   durationEstimateMinutes: number;
-  sourceType: 'bookmark' | 'reading_list' | 'micro_quest' | 'ai_web' | 'curated_web' | 'habit_idea';
+  recurrence?: 'ongoing' | 'one-time';
+  sourceType: 'bookmark' | 'reading_list' | 'micro_quest' | 'ai_web' | 'curated_web' | 'habit_idea' | 'personal';
   rationale: string;
   score?: number;
 }
@@ -203,6 +215,8 @@ export interface AppData {
   castleEconomy?: CastleEconomy;
   reflections?: ReflectionEntry[];
   starredSuggestions?: StarredSuggestion[];
+  personalSources?: PersonalSource[];
+  completedSuggestions?: Record<string, number>;
   version: number;
   folders?: Folder[];
   links?: LinkItem[];

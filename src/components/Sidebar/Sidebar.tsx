@@ -43,6 +43,7 @@ export interface SidebarProps {
   onApproveSuggestion?: (candidate: RecommendationCandidate) => void;
   onRejectSuggestion?: (candidate: RecommendationCandidate) => void;
   onNextSuggestion?: () => void;
+  onManageSources?: () => void;
   // Legacy props kept optional for backward compatibility
   folders?: Folder[];
   links?: LinkItem[];
@@ -81,6 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
   onApproveSuggestion,
   onRejectSuggestion,
   onNextSuggestion,
+  onManageSources,
 }) => {
   const GrowthIcon = castleActive ? CastleTurret : Trophy;
   const activeHero = useMemo(() => {
@@ -339,6 +341,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                   </div>
 
                   <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-amber-500/15">
+                    <button type="button" onClick={onManageSources} className="px-2 py-1.5 rounded-lg text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary hover:bg-stone-200/60 dark:hover:bg-stone-800/60">My sources</button>
                     <button
                       type="button"
                       onClick={onNextSuggestion || (() => onRejectSuggestion?.(suggestionCandidate))}
@@ -384,15 +387,15 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                 </div>
               )
             ) : (
-              suggestionCandidate && (
+              (
                 <button
                   type="button"
-                  onClick={onNextSuggestion || (() => onRejectSuggestion?.(suggestionCandidate))}
-                  title={`Focus Spark: ${suggestionCandidate.title} (Click to shuffle next suggestion)`}
+                  onClick={onManageSources}
+                  title="Manage your Focus Spark sources"
                   className="w-12 h-12 mx-auto rounded-xl bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-500 hover:text-amber-600 dark:hover:text-amber-400 hover:scale-105 transition-all shadow-2xs cursor-pointer group"
                 >
                   <Lightbulb className="w-6 h-6 transition-transform group-hover:rotate-12" />
-                  <span className="sr-only">Focus Spark: {suggestionCandidate.title}</span>
+                  <span className="sr-only">Manage Focus Spark sources</span>
                 </button>
               )
             )}

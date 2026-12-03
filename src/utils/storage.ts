@@ -1,4 +1,5 @@
 import { AppData, QuickNote } from '../types';
+import { normalizePersonalSources } from './personalSources';
 import { DEFAULT_SEED_DATA, DEFAULT_INITIAL_PREFERENCES } from '../data/seedData';
 import { validateCastleEconomy } from './castleEconomy';
 import { isValidLocalDate, parseLocalDate } from './taskPeriod';
@@ -256,7 +257,13 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
       }))
     : DEFAULT_SEED_DATA.quickNotes;
 
-  const learnedPreferences = parsed.learnedPreferences || DEFAULT_INITIAL_PREFERENCES;
+  const savedPreferences = parsed.learnedPreferences || DEFAULT_INITIAL_PREFERENCES;
+  const learnedPreferences = {
+    ...savedPreferences,
+    recentShown: (Array.isArray(savedPreferences.recentShown) ? savedPreferences.recentShown : [])
+      .filter((item: any) => item && typeof item.id === 'string' && Number.isFinite(item.timestamp) && item.timestamp > Date.now() - 7 * 86400000)
+      .slice(0, 50),
+  };
 
   const { googleCalendar: _retiredCalendar, ...savedSettings } = parsed.settings || {};
   const settings = {
@@ -301,6 +308,8 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
       durationMinutes: parsed.dailyFocus?.goal === 'Complete Module 3 assignment & review system design notes' ? 0 : (parsed.dailyFocus?.durationMinutes || 0),
     },
     learnedPreferences,
+    personalSources: normalizePersonalSources(parsed.personalSources),
+    completedSuggestions: Object.fromEntries(Object.entries(parsed.completedSuggestions && typeof parsed.completedSuggestions === "object" ? parsed.completedSuggestions : {}).filter(([id, timestamp]) => id.length > 0 && typeof timestamp === "number" && Number.isFinite(timestamp) && timestamp > 0)) as Record<string, number>,
     settings,
     gamification,
     growthHistory,
@@ -611,6 +620,7 @@ export function clearAllLocalData(persist = true): AppData {
     quickNotes: [],
     reflections: [],
     starredSuggestions: [],
+    personalSources: [],
     gamification: {
       currentXp: 0,
       currentStreak: 1,

@@ -50,6 +50,7 @@ export interface PrimaryFocusCardProps {
   onApproveSuggestion?: (candidate: RecommendationCandidate) => void;
   onRejectSuggestion?: (candidate: RecommendationCandidate) => void;
   onNextSuggestion?: () => void;
+  onCompleteSuggestion?: (candidate: RecommendationCandidate) => void;
   starredSuggestionIds?: ReadonlySet<string>;
   onToggleStarSuggestion?: (candidate: RecommendationCandidate) => void;
   approvalsCount?: number;
@@ -176,6 +177,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
   onApproveSuggestion,
   onRejectSuggestion,
   onNextSuggestion,
+  onCompleteSuggestion,
   starredSuggestionIds,
   onToggleStarSuggestion,
   approvalsCount = 0,
@@ -406,6 +408,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
             onApprove={(candidate) => onApproveSuggestion?.(candidate)}
             onReject={(candidate) => onRejectSuggestion?.(candidate)}
             onNext={onNextSuggestion}
+            onComplete={onCompleteSuggestion}
             isStarred={Boolean(suggestionCandidate && starredSuggestionIds?.has(suggestionCandidate.id))}
             onToggleStar={onToggleStarSuggestion}
             approvalsCount={approvalsCount}

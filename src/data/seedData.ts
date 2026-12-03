@@ -137,6 +137,7 @@ export const DEFAULT_INITIAL_PREFERENCES: LearnedPreferences = {
   approvalsCount: 0,
   rejectionsCount: 0,
   recentRejections: [],
+  recentShown: [],
 };
 
 export const DEFAULT_SEED_DATA: AppData = {
@@ -186,6 +187,7 @@ export const DEFAULT_SEED_DATA: AppData = {
   scratchpadText: '',
   quickNotes: [],
   reflections: [],
+  personalSources: [],
 };
 
 export const INITIAL_EMPTY_DATA = DEFAULT_SEED_DATA;

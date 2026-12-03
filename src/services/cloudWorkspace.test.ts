@@ -35,7 +35,7 @@ assert.equal(local.scratchpadText, 'Fixture note');
 assert.equal(local.reflections?.[0].answers[0], 'Answer');
 assert.equal(local.settings.openRouter.apiKey, 'fixture-secret');
 assert.deepEqual(Object.keys(cloudData(local)).sort(), [
-  'castleEconomy', 'dailyFocus', 'gamification', 'growthHistory', 'quickNotes', 'reflections', 'syncFormat', 'version',
+  'castleEconomy', 'completedSuggestions', 'dailyFocus', 'gamification', 'growthHistory', 'personalSources', 'quickNotes', 'reflections', 'syncFormat', 'version',
 ]);
 assert.equal('settings' in cloudData(local), false);
 assert.equal('scratchpadText' in cloudData(local), false);
@@ -95,7 +95,7 @@ const first = await readCloudRecord(client, userId);
 assert(first);
 assert.deepEqual(first.data, cloudData(local));
 assert.deepEqual(Object.keys(first.snapshot).sort(), [
-  'castleEconomy', 'dailyFocus', 'gamification', 'growthHistory', 'quickNotes', 'reflections', 'syncFormat', 'version',
+  'castleEconomy', 'completedSuggestions', 'dailyFocus', 'gamification', 'growthHistory', 'personalSources', 'quickNotes', 'reflections', 'syncFormat', 'version',
 ], 'a new row contains shared tasks and progress');
 assert.deepEqual(first.data.castleEconomy, economy, 'castle state, purchases, and ledger sync');
 assert.equal('scratchpadText' in first.snapshot, false, 'scratchpad notes stay device-local');
@@ -379,3 +379,15 @@ assert.deepEqual(reopened.data.castleEconomy.ledgerArchive, compactedEconomy.led
 assert.equal(reconcileCloudStartup({ ...workspace, initial: reopened }, archivedRemote).dirty, false);
 row = { revision: 'invalid-archive', snapshot: { ...compactedSnapshot, castleEconomy: { ...compactedEconomy, ledgerArchive: undefined } } };
 await assert.rejects(readCloudRecord(client, userId), /unreadable ledger archive/);
+
+// Completion state is shared; older clients cannot erase device progress by omitting it.
+{
+  const device = { ...local, completedSuggestions: { 'sug-nicky-case': 100 } };
+  const remoteData = { ...local, completedSuggestions: { 'sug-seeing-theory': 200 } };
+  assert.deepEqual(cloudData(device).completedSuggestions, device.completedSuggestions);
+  assert.deepEqual(applyRemoteTasks(device, { data: cloudData(remoteData), snapshot: { ...cloudData(remoteData) }, revision: 'completion' }).data.completedSuggestions, remoteData.completedSuggestions);
+  const legacySnapshot = { ...cloudData(local) };
+  delete (legacySnapshot as Partial<typeof legacySnapshot>).completedSuggestions;
+  assert.deepEqual(applyRemoteTasks(device, { data: cloudData(local), snapshot: legacySnapshot, revision: 'legacy-completion' }).data.completedSuggestions, device.completedSuggestions);
+  assert.deepEqual(sanitizeAppData({ ...device, completedSuggestions: { valid: 100, invalid: -1, malformed: 'yes' } }, false).completedSuggestions, { valid: 100 });
+}

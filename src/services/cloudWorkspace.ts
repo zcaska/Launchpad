@@ -143,6 +143,8 @@ export function cloudData(data: AppData) {
     syncFormat, version: data.version, quickNotes: data.quickNotes,
     castleEconomy: data.castleEconomy ?? null, reflections: data.reflections ?? [],
     growthHistory: data.growthHistory, dailyFocus: data.dailyFocus, gamification,
+    personalSources: data.personalSources ?? [],
+    completedSuggestions: data.completedSuggestions ?? {},
   };
 }
 
@@ -368,6 +370,8 @@ export function applyRemoteData(device: AppData, remote: RemoteRecord): CloudRec
     ...device, quickNotes: shared.quickNotes,
     castleEconomy: 'castleEconomy' in snapshot ? shared.castleEconomy ?? undefined : device.castleEconomy,
     reflections: 'reflections' in snapshot ? shared.reflections : device.reflections,
+    personalSources: 'personalSources' in snapshot ? shared.personalSources : device.personalSources,
+    completedSuggestions: 'completedSuggestions' in snapshot ? shared.completedSuggestions : device.completedSuggestions,
     dailyFocus: 'dailyFocus' in snapshot ? shared.dailyFocus : device.dailyFocus,
     growthHistory: 'growthHistory' in snapshot ? shared.growthHistory : device.growthHistory,
     gamification: 'gamification' in snapshot

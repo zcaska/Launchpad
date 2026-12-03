@@ -1,18 +1,45 @@
 import { 
   LinkItem, 
   Folder, 
+  PersonalSource,
   LearnedPreferences, 
   RecommendationCandidate, 
   TimeOfDayBucket 
 } from '../types';
 import { CURATED_FOCUS_SUGGESTIONS } from '../data/curatedCatalog';
 import { getTimeOfDayBucket } from './timeBudget';
+import { normalizePersonalSources } from './personalSources';
+
+export const SUGGESTION_HISTORY_LIMIT = 50;
+const SUGGESTION_HISTORY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Keep display history separate from preference feedback: seeing an item is not a rejection. */
+export function recordSuggestionShown(
+  prefs: LearnedPreferences,
+  id: string,
+  now = Date.now()
+): LearnedPreferences {
+  return {
+    ...prefs,
+    recentShown: [
+      { id, timestamp: now },
+      ...(prefs.recentShown || []).filter(item => item.id !== id && item.timestamp > now - SUGGESTION_HISTORY_AGE_MS),
+    ].slice(0, SUGGESTION_HISTORY_LIMIT),
+  };
+}
 
 export function generateCandidatePool(
   _links?: LinkItem[],
-  _folders?: Folder[]
+  _folders?: Folder[],
+  personalSources: PersonalSource[] = []
 ): RecommendationCandidate[] {
-  return CURATED_FOCUS_SUGGESTIONS.map((quest) => ({ ...quest }));
+  return [
+    ...CURATED_FOCUS_SUGGESTIONS.map((quest) => ({ ...quest })),
+    ...normalizePersonalSources(personalSources).map((source): RecommendationCandidate => ({
+      ...source, id: `personal:${source.id}`, kind: 'web', sourceType: 'personal',
+      rationale: 'From your personal sources.',
+    })),
+  ];
 }
 
 export function scoreCandidate(
@@ -45,7 +72,9 @@ export function scoreCandidate(
   }
 
   // 4. Source type bias
-  if (candidate.sourceType === 'curated_web') {
+  if (candidate.sourceType === 'personal') {
+    score += 1.8;
+  } else if (candidate.sourceType === 'curated_web') {
     score += 1.6;
   } else if (candidate.sourceType === 'habit_idea') {
     score += 1.4;
@@ -75,11 +104,12 @@ export function getRankedRecommendations(
   candidates: RecommendationCandidate[],
   prefs: LearnedPreferences,
   timeOfDay: TimeOfDayBucket = getTimeOfDayBucket(),
-  limit: number = 1
+  limit: number = 1,
+  completedSuggestions: Record<string, number> = {},
 ): RecommendationCandidate[] {
   if (candidates.length === 0) return [];
 
-  const scored = candidates.map((cand) => {
+  const scored = candidates.filter(cand => cand.recurrence !== 'one-time' || !completedSuggestions[cand.id]).map((cand) => {
     const calculatedScore = scoreCandidate(cand, prefs, timeOfDay);
     
     // Generate dynamic rationale
@@ -100,8 +130,21 @@ export function getRankedRecommendations(
     };
   });
 
-  // Sort descending by score
-  scored.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  // Exhaust unseen choices before recycling recent ones, even with strong learned preferences.
+  // If a small filtered pool is exhausted, recycle the least recently shown item first.
+  const now = Date.now();
+  const shownAt = new Map((prefs.recentShown || [])
+    .filter(item => item.timestamp > now - SUGGESTION_HISTORY_AGE_MS)
+    .map(item => [item.id, item.timestamp]));
+  const rejected = new Set(prefs.recentRejections
+    .filter(item => item.timestamp > now - 7200000).map(item => item.id));
+  scored.sort((a, b) => {
+    const rejectionOrder = Number(rejected.has(a.id)) - Number(rejected.has(b.id));
+    if (rejectionOrder) return rejectionOrder;
+    const aShown = shownAt.get(a.id) || 0;
+    const bShown = shownAt.get(b.id) || 0;
+    return aShown - bShown || (b.score ?? 0) - (a.score ?? 0);
+  });
 
   return scored.slice(0, limit);
 }

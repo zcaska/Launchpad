@@ -99,6 +99,7 @@ interface SmartSuggestionCardProps {
   onApprove: (candidate: RecommendationCandidate) => void;
   onReject: (candidate: RecommendationCandidate) => void;
   onNext?: () => void;
+  onComplete?: (candidate: RecommendationCandidate) => void;
   isStarred?: boolean;
   onToggleStar?: (candidate: RecommendationCandidate) => void;
   onFetchAiIdea?: () => void;
@@ -114,6 +115,7 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
   onApprove,
   onReject,
   onNext,
+  onComplete,
   isStarred = false,
   onToggleStar,
   onFetchAiIdea,
@@ -204,7 +206,7 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
 
             {/* Action Controls: Horizontal split bar on mobile, vertical stack on desktop */}
             <div className="flex items-stretch gap-2 shrink-0 pt-2.5 @lg:pt-0 border-t @lg:border-t-0 border-serene-border-light/50 dark:border-serene-border-dark/50">
-              <div className="flex-1 grid grid-cols-2 items-stretch rounded-xl overflow-hidden border border-serene-border-light dark:border-white/15 divide-x divide-serene-border-light dark:divide-white/15 shadow-sm md:flex md:flex-col md:gap-2 md:rounded-none md:overflow-visible md:border-0 md:divide-x-0 md:shadow-none @lg:min-w-[116px]">
+              <div className={`flex-1 grid ${candidate.recurrence === 'one-time' && onComplete ? 'grid-cols-3' : 'grid-cols-2'} items-stretch rounded-xl overflow-hidden border border-serene-border-light dark:border-white/15 divide-x divide-serene-border-light dark:divide-white/15 shadow-sm md:flex md:flex-col md:gap-2 md:rounded-none md:overflow-visible md:border-0 md:divide-x-0 md:shadow-none @lg:min-w-[116px]`}>
                 {/* Approve button */}
                 <button
                   type="button"
@@ -222,6 +224,12 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
                   <span className="truncate">Approve</span>
                 </button>
 
+                {candidate.recurrence === 'one-time' && onComplete && (
+                  <button type="button" onClick={() => onComplete(candidate)}
+                    className="min-h-11 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 rounded-xl">
+                    Mark complete
+                  </button>
+                )}
                 {/* Next button */}
                 <button
                   type="button"
