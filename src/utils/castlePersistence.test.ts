@@ -17,6 +17,10 @@ assert.deepEqual(cloud.castleEconomy, economy, 'the castle economy syncs to clou
 assert.deepEqual(cloud.quickNotes, restored.quickNotes, 'manually reported task time travels with the task');
 assert.deepEqual(sanitizeAppData(cloud, false).castleEconomy, economy, 'cloud decode preserves state');
 assert.equal(sanitizeAppData(DEFAULT_SEED_DATA, false).castleEconomy, undefined, 'legacy workspaces remain inactive');
+const archivedEconomy = settlePastDays(activateEconomy(1, '2026-10-01'), '2026-12-03');
+const archivedApp = { ...DEFAULT_SEED_DATA, castleEconomy: archivedEconomy };
+assert.deepEqual(sanitizeAppData(JSON.parse(JSON.stringify(archivedApp)), false).castleEconomy, archivedEconomy, 'import validation preserves compact ledger history');
+assert.deepEqual(cloudData(archivedApp).castleEconomy, archivedEconomy, 'cloud snapshot preserves compact ledger history');
 console.log('Castle persistence and cloud projection passed.');
 assert.throws(() => sanitizeAppData({ ...DEFAULT_SEED_DATA, castleEconomy: { ...economy, ledger: [{ id: 'bad', date: '2026-11-10', amountCents: 'oops', kind: 'earning' }] } }, false), /castle/i, 'malformed financial state is rejected rather than silently overwritten');
 

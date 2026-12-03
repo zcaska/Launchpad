@@ -1,5 +1,5 @@
 import type { AppData, QuickNote } from '../types';
-import { findReflectionCommitment, partialProgressLedgerId, recordReflectedProgress, registerReflectedTasks, type CastleEconomy } from './castleEconomy';
+import { findReflectionCommitment, hasLedgerEntry, partialProgressLedgerId, recordReflectedProgress, registerReflectedTasks, type CastleEconomy } from './castleEconomy';
 import { formatDateKey, recordTaskCompletion } from './gamification';
 import { tasksDueToday } from './taskPeriod';
 
@@ -93,7 +93,7 @@ function validReflection(questions: string[], answers: string[]): boolean {
 }
 
 function isOpenDay(economy: CastleEconomy, day: string): boolean {
-  return day >= economy.activatedOn && !economy.ledger.some(item => item.id === `shortfall:${day}`);
+  return day >= economy.activatedOn && !hasLedgerEntry(economy, `shortfall:${day}`);
 }
 
 function reflectionCreditDay(economy: CastleEconomy, originalDay: string, submittedDay: string): string {
@@ -175,7 +175,7 @@ export function registerPartialProgress(data: AppData, entry: { taskId: string; 
   const task = data.quickNotes.find(item => item.id === entry.taskId);
   if (!task || task.isDone || task.pendingReflection || !data.castleEconomy || !Number.isSafeInteger(entry.minutes) || entry.minutes <= 0) return data;
   const ledgerId = partialProgressLedgerId(entry.taskId, entry.date, entry.id);
-  if (data.castleEconomy.ledger.some(item => item.id === ledgerId)) return data;
+  if (hasLedgerEntry(data.castleEconomy, ledgerId)) return data;
   if (task.pendingProgress?.some(item => item.id === entry.id && item.date === entry.date)) return data;
   const totalMinutes = (task.partialMinutes || 0) + (task.pendingProgress ?? []).reduce((sum, item) => sum + item.minutes, 0) + entry.minutes;
   if (totalMinutes > 525600) throw new Error('Partial time exceeds the remaining supported final total');
@@ -217,7 +217,7 @@ export function releasePendingProgress(data: AppData, submittedAt: Date, taskIds
     for (const entry of task.pendingProgress) {
       if (entry.date > submittedDay || (beforeDay && entry.date >= beforeDay)) { remaining.push(entry); continue; }
       const ledgerId = partialProgressLedgerId(task.id, entry.date, entry.id);
-      if (!economy.ledger.some(item => item.id === ledgerId)) {
+      if (!hasLedgerEntry(economy, ledgerId)) {
         const postingDay = reflectionCreditDay(economy, entry.date, submittedDay);
         economy = recordReflectedProgress(economy, { ...task, partialMinutes }, entry.date, entry.id, partialMinutes + entry.minutes, postingDay);
       }

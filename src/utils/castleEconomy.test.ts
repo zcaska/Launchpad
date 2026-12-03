@@ -1,14 +1,54 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getMissionProgress, previewOpenCommitment, remainingMonthlyExemptions, substituteWithOpenTasks } from './castleEconomy';
-import { activateEconomy, settlePastDays, balanceCents, useExemption, changeDailyGoal, recordEarning, commitOpenTask, commitTask, completeCommitment, taskValueCents, recordPartialProgress, substituteCommitment, purchaseAsset, netWorthCents, offerMission, claimMission, registerReflectedTasks, validateCastleEconomy } from './castleEconomy';
+import { activateEconomy, settlePastDays, balanceCents, useExemption, changeDailyGoal, recordEarning, commitOpenTask, commitTask, completeCommitment, taskValueCents, recordPartialProgress, substituteCommitment, purchaseAsset, netWorthCents, offerMission, claimMission, registerReflectedTasks, validateCastleEconomy, ledgerRetentionCutoff, recentLedgerEntries, hasLedgerEntry, pruneLedger } from './castleEconomy';
+import { getDisciplineDays } from './castleBlueprint';
 
 const initial = activateEconomy(5000, '2026-11-10');
 assert.equal(balanceCents(initial), 0, 'activation never charges historic days');
 const returned = settlePastDays(initial, '2026-11-13');
 assert.equal(balanceCents(returned), -15000, 'each missed day since activation incurs its shortfall');
 assert.equal(balanceCents(settlePastDays(returned, '2026-11-13')), -15000, 'repeated settlement cannot double-charge');
+assert.equal(ledgerRetentionCutoff('2028-03-31'), '2028-02-29', 'cutoff clamps to leap-February month end');
+assert.equal(ledgerRetentionCutoff('2027-03-31'), '2027-02-28', 'cutoff clamps to non-leap February month end');
 console.log('Castle economy activation and offline settlement tests passed.');
+
+// Pruning detail keeps the all-time balance, retry guards, and qualifying-work-day history intact.
+let aged = activateEconomy(1, '2026-10-01');
+aged = recordEarning(aged, 'task:2026-10-01:old-work', '2026-10-01', 1);
+aged = recordEarning(aged, 'task:2026-11-15:recent-work', '2026-11-15', 5);
+aged = purchaseAsset(aged, { id: 'archive-test', label: 'Archive test', priceCents: 2 }, '2026-11-15');
+const agedBalance = balanceCents(settlePastDays(aged, '2026-12-03'));
+const agedWorth = netWorthCents(settlePastDays(aged, '2026-12-03'));
+const compacted = settlePastDays(aged, '2026-12-03');
+assert.equal(agedBalance, -57, 'fixture expectation is $0.06 earnings minus 61 missed daily cents and a $0.02 purchase');
+assert.equal(agedWorth, -55, 'fixture net worth adds the owned two-cent asset');
+assert.equal(compacted.ledger.some(entry => entry.date === '2026-10-01'), false, 'settled detail older than one calendar month is pruned');
+assert.ok(recentLedgerEntries(compacted, '2026-12-03').every(entry => entry.date >= '2026-11-03'), 'recent ledger is filtered by the rolling calendar-month cutoff');
+assert.equal(balanceCents(compacted), agedBalance, 'pruning preserves cash and debt');
+assert.equal(netWorthCents(compacted), agedWorth, 'pruning preserves net worth and purchases');
+assert.equal(hasLedgerEntry(compacted, 'earning:task:2026-10-01:old-work'), true, 'pruned earning IDs remain available for idempotency');
+assert.equal(recordEarning(compacted, 'task:2026-10-01:old-work', '2026-10-01', 1), compacted, 'retrying an old earning does not credit it twice');
+assert.throws(() => recordEarning(compacted, 'new-old-work', '2026-10-01', 1), /settled/i, 'old settled dates remain closed after their details are pruned');
+const restoredArchive = validateCastleEconomy(JSON.parse(JSON.stringify(compacted)));
+assert.equal(balanceCents(restoredArchive), agedBalance, 'archive accounting survives persistence validation');
+assert.equal(getDisciplineDays(compacted, '2026-12-03'), 2, 'archived qualifying work days remain counted');
+assert.throws(() => changeDailyGoal(compacted, 250, '2026-10-01'), /settled history/i, 'clock changes cannot reopen archived goal history');
+const nextMonth = pruneLedger(compacted, '2027-01-03');
+assert.equal(balanceCents(nextMonth), agedBalance, 'later pruning preserves archived balance too');
+assert.equal(netWorthCents(nextMonth), agedWorth, 'later pruning preserves net worth too');
+assert.equal(getDisciplineDays(nextMonth, '2027-01-03'), 2, 'qualifying work days survive repeated monthly pruning');
+assert.ok(recentLedgerEntries(nextMonth, '2027-01-03').every(entry => entry.date >= '2026-12-03'), 'detail rolls forward across month boundaries');
+let ambiguousTaskIds = activateEconomy(1, '2026-10-01');
+ambiguousTaskIds = recordEarning(ambiguousTaskIds, 'task:2026-10-01:a:b', '2026-10-01', 1);
+ambiguousTaskIds = settlePastDays(ambiguousTaskIds, '2026-12-03');
+ambiguousTaskIds = registerReflectedTasks(ambiguousTaskIds, [{ id: 'b', text: 'Separate task', isDone: true, createdAt: 0, actualMinutes: 60 }], '2026-12-03');
+assert.ok(ambiguousTaskIds.ledger.some(entry => entry.id === 'earning:task:2026-12-03:b'), 'archived task IDs with colon suffixes do not suppress a different task');
+let colonProgress = activateEconomy(1, '2026-10-01');
+colonProgress = commitTask(colonProgress, { id: 'task:a:b', title: 'Colon task', date: '2026-10-01', estimatedValueCents: 100 });
+colonProgress = recordPartialProgress(colonProgress, 'task:a:b', '2026-10-01', 'progress:tail', 50);
+colonProgress = settlePastDays(colonProgress, '2026-12-03');
+assert.deepEqual(colonProgress.ledgerArchive?.progressByCommitment, [{ date: '2026-10-01', taskId: 'task:a:b', amountCents: 50 }], 'archived partial work associates with the exact colon-containing commitment');
 
 // A month's exemptions apply only on the day selected, and skip that day's penalty.
 let exempt = activateEconomy(5000, '2026-11-28');

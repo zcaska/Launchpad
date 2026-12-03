@@ -137,11 +137,17 @@ type StoredSnapshot = Pick<AppData, 'version' | 'quickNotes'> & Record<string, u
 
 export function cloudData(data: AppData) {
   const { lastBackupTimestamp: _backup, ...gamification } = data.gamification;
+  // A pre-retention client must not settle days whose detail was compacted.
+  const syncFormat = data.castleEconomy?.ledgerArchive ? 3 : 2;
   return {
-    syncFormat: 2 as const, version: data.version, quickNotes: data.quickNotes,
+    syncFormat, version: data.version, quickNotes: data.quickNotes,
     castleEconomy: data.castleEconomy ?? null, reflections: data.reflections ?? [],
     growthHistory: data.growthHistory, dailyFocus: data.dailyFocus, gamification,
   };
+}
+
+function hasCompleteCloudScope(snapshot: StoredSnapshot) {
+  return snapshot.syncFormat === 2 || snapshot.syncFormat === 3;
 }
 
 function deviceFields(data: AppData) {
@@ -186,9 +192,13 @@ export function readCloudCache(project: CloudProject, userId: string): CloudReco
 function decodeCloudCache(raw: string | null): CloudRecord | null {
   if (!raw) return null;
   try {
-    const record: CloudRecord = JSON.parse(raw);
+    const record: CloudRecord & { cacheFormat?: number; device?: ReturnType<typeof deviceFields> } = JSON.parse(raw);
+    if (record.cacheFormat === 3 && !record.dirty && record.device) {
+      const data = sanitizeAppData(withDeviceFields(DEFAULT_SEED_DATA, record.device), false);
+      return { data, revision: record.revision, dirty: false };
+    }
     const data = decodeDeviceData(record.data);
-    const legacyCache = (record as CloudRecord & { cacheFormat?: number }).cacheFormat !== 2;
+    const legacyCache = record.cacheFormat !== 2;
     if (legacyCache) record.reviewLegacyScope = true;
     // Loading can repair older snapshots. A retry of the repaired payload
     // needs a fresh token just like an edit made by the user.
@@ -202,12 +212,23 @@ function decodeCloudCache(raw: string | null): CloudRecord | null {
 }
 
 function serializeCache(record: CloudRecord) {
+  if (!record.dirty && !record.reviewLegacyScope) {
+    return JSON.stringify({ cacheFormat: 3, revision: record.revision, dirty: false, device: deviceFields(record.data) });
+  }
   return JSON.stringify({ ...record, cacheFormat: 2 });
 }
 
 const cloudDraftPrefix = (workspace: CloudWorkspace) => `${cacheKey(workspace.project, workspace.userId)}:conflict:`;
 export function archiveCloudCopy(workspace: CloudWorkspace, data: AppData) {
   return writeStorageDraft(createStorageDraftKey(cloudDraftPrefix(workspace)), data);
+}
+
+export function acceptCloudVersion(workspace: CloudWorkspace, local: CloudRecord, remote: RemoteRecord): CloudRecord {
+  const downloaded = applyRemoteData(local.data, remote);
+  if (!sameSharedData(local.data, downloaded.data) && !archiveCloudCopy(workspace, local.data)) {
+    throw new Error('Could not preserve unsynced changes. Free browser storage or export a backup and retry.');
+  }
+  return { ...downloaded, dirty: !hasCompleteCloudScope(remote.snapshot) };
 }
 export const readCloudConflictDrafts = (workspace: CloudWorkspace) => readStorageDrafts(cloudDraftPrefix(workspace), decodeDeviceData);
 export const removeCloudConflictDraft = (workspace: CloudWorkspace, key: string) => removeStorageDraft(cloudDraftPrefix(workspace), key);
@@ -309,6 +330,13 @@ export function saveCloudCache(workspace: CloudWorkspace, record: CloudRecord): 
   }
 }
 
+export async function readCloudRevision(client: SupabaseClient, userId: string) {
+  const { data, error } = await client.from(TABLE).select('revision').eq('user_id', userId)
+    .abortSignal(AbortSignal.timeout(10000)).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? String(data.revision) : null;
+}
+
 export async function readCloudRecord(client: SupabaseClient, userId: string, unchangedRevision?: string) {
   const query = client.from(TABLE).select('revision,snapshot').eq('user_id', userId);
   if (unchangedRevision) query.neq('revision', unchangedRevision);
@@ -317,19 +345,23 @@ export async function readCloudRecord(client: SupabaseClient, userId: string, un
   if (!data) return null;
   validateSnapshot(data.snapshot);
   const snapshot = data.snapshot;
-  if (snapshot.syncFormat !== undefined && (snapshot.syncFormat !== 2
+  if (snapshot.syncFormat !== undefined && (!hasCompleteCloudScope(snapshot)
     || !('castleEconomy' in snapshot) || !Array.isArray(snapshot.reflections)
     || !snapshot.dailyFocus || !snapshot.gamification || !snapshot.growthHistory)) {
     throw new Error('This cloud workspace has an unsupported progress format.');
   }
-  return { data: cloudData(sanitizeAppData(snapshot, false)), revision: String(data.revision), snapshot };
+  const workspace = sanitizeAppData(snapshot, false);
+  if (snapshot.syncFormat === 3 && !workspace.castleEconomy?.ledgerArchive) {
+    throw new Error('The cloud workspace has an unreadable ledger archive.');
+  }
+  return { data: cloudData(workspace), revision: String(data.revision), snapshot };
 }
 
 export type RemoteRecord = NonNullable<Awaited<ReturnType<typeof readCloudRecord>>>;
 
 export function applyRemoteData(device: AppData, remote: RemoteRecord): CloudRecord {
   // Legacy rows have no authority over fields outside their client's scope.
-  // Format 2 represents every shared field, including a cleared castle.
+  // Current snapshot formats represent every shared field, including a cleared castle.
   const shared = remote.data;
   const snapshot = remote.snapshot;
   const data: AppData = {
@@ -354,7 +386,7 @@ export function migrateCloudScope(local: CloudRecord, remote: RemoteRecord): Clo
   if (local.dirty && local.revision !== remote.revision && !local.previousPendingRevisions?.includes(remote.revision)
       && !sameValue(local.data.quickNotes, remote.data.quickNotes)) return 'conflict';
   const data = local.dirty ? local.data : downloaded.data;
-  return { data, revision: remote.revision, dirty: remote.snapshot.syncFormat !== 2 || !sameSharedData(data, downloaded.data) };
+  return { data, revision: remote.revision, dirty: !hasCompleteCloudScope(remote.snapshot) || !sameSharedData(data, downloaded.data) };
 }
 
 export function initialCloudRecord(remote: RemoteRecord | null, copyLocal?: AppData): CloudRecord {
@@ -371,20 +403,60 @@ export function initialCloudRecord(remote: RemoteRecord | null, copyLocal?: AppD
   return { data, revision: null, dirty: true };
 }
 
-export async function openCloudWorkspace(project: CloudProject, copyLocal?: AppData): Promise<CloudWorkspace | null> {
+export function reconcileCloudStartup(workspace: CloudWorkspace, remote: RemoteRecord | null): CloudRecord {
+  const cached = workspace.initial;
+  if (!remote) {
+    if (cached.revision) throw new Error('The cloud workspace is missing. Its pending changes have been preserved.');
+    return cached;
+  }
+  if (cached.reviewLegacyScope) {
+    const migrated = migrateCloudScope(cached, remote);
+    return migrated === 'conflict' ? acceptCloudVersion(workspace, cached, remote) : migrated;
+  }
+  const decision = reconcileCloudRevision(cached, remote.revision);
+  if ('record' in decision) return decision.record;
+  if (decision.action === 'conflict') return acceptCloudVersion(workspace, cached, remote);
+  if (cached.dirty) return cached;
+  // Expand legacy rows while the cached progress outside their scope is available.
+  return { ...applyRemoteData(cached.data, remote), dirty: !hasCompleteCloudScope(remote.snapshot) };
+}
+
+export async function openCloudWorkspace(project: CloudProject, { importGuest = false, signal }: {
+  importGuest?: boolean;
+  signal?: AbortSignal;
+} = {}): Promise<CloudWorkspace | null> {
   const client = await getCloudClient(project);
   const { data: { session }, error } = await client.auth.getSession();
+  signal?.throwIfAborted();
   if (error) throw error;
   if (!session) return null;
   const userId = session.user.id;
+  const importKey = `${cacheKey(project, userId)}:import-guest`;
+  let pendingImport = importGuest;
+  try {
+    if (importGuest) localStorage.setItem(importKey, 'true');
+    else pendingImport = localStorage.getItem(importKey) === 'true';
+  } catch { /* A blocked browser can still open its cloud account. */ }
   let cacheBaseline: string | null = null;
   try { cacheBaseline = localStorage.getItem(cacheKey(project, userId)); } catch { /* Online use can continue. */ }
-  const cached = decodeCloudCache(cacheBaseline);
-  if (cacheBaseline !== null && !cached) {
-    throw new Error('The saved copy on this browser could not be read. It has been kept for recovery.');
+  const remote = await readCloudRecord(client, userId);
+  signal?.throwIfAborted();
+  if (remote && pendingImport) {
+    try { localStorage.removeItem(importKey); } catch { /* Already uploaded or opened. */ }
   }
-  const initial = cached ?? initialCloudRecord(await readCloudRecord(client, userId), copyLocal);
-  return { project, client, userId, email: session.user.email, initial, cacheBaseline };
+  const cached = decodeCloudCache(cacheBaseline);
+  if (!cached && cacheBaseline !== null) {
+    if (!remote) throw new Error('The cloud workspace is missing and its saved device data is unreadable.');
+    // Preserve the raw legacy value before the writer replaces the old record.
+    localStorage.setItem(`${cacheKey(project, userId)}:unreadable`, cacheBaseline);
+  }
+  let guestData: AppData | undefined;
+  if (!cached && !remote && pendingImport) guestData = loadAppData(false);
+  const workspace: CloudWorkspace = {
+    project, client, userId, email: session.user.email,
+    initial: cached ?? initialCloudRecord(remote, guestData), cacheBaseline,
+  };
+  return { ...workspace, initial: reconcileCloudStartup(workspace, remote) };
 }
 
 // Compare-and-swap prevents stale devices from overwriting newer edits.

@@ -3,8 +3,6 @@ import {
   DownloadSimple as Download,
   UploadSimple as Upload,
   ShieldCheck,
-  Copy,
-  Check,
   Command,
   Clock,
   Lightning as Zap,
@@ -25,47 +23,45 @@ import { activateEconomy, changeDailyGoal } from '../../utils/castleEconomy';
 import { formatDateKey } from '../../utils/gamification';
 
 interface SettingsScreenProps {
-  onThemeChange: (theme: AppData['settings']['theme']) => void;
   onOpenSparkIdea: () => void;
   onClose: () => void;
   appData: AppData;
-  onUpdateAppData: (data: AppData) => void;
+  onUpdateAppData: React.Dispatch<React.SetStateAction<AppData>>;
+  onSaveSettings: (update: (current: AppData) => AppData) => void;
   onImportBackup: (text: string) => Promise<void>;
   onExportBackup: () => void;
   onClearAllData: () => Promise<void> | void;
   workspace?: CloudWorkspace | null;
   onSwitchWorkspace?: (workspace: CloudWorkspace | null) => void;
+  onCloudPending?: (projectUrl: string) => void;
   cloudSync?: ReturnType<typeof useCloudSync>;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
-  onThemeChange,
   onOpenSparkIdea,
   onClose,
   appData,
   onUpdateAppData,
+  onSaveSettings,
   onImportBackup,
   onExportBackup,
   onClearAllData,
   workspace = null,
   onSwitchWorkspace,
+  onCloudPending,
   cloudSync,
 }) => {
-  const [copiedUrl, setCopiedUrl] = useState(false);
   const [isMascotShowcaseOpen, setIsMascotShowcaseOpen] = useState(false);
   const [confettiPreview, setConfettiPreview] = useState<{ style: ConfettiStyle; key: number } | null>(null);
   const [isClearingData, setIsClearingData] = useState(false);
   const [dailyGoal, setDailyGoal] = useState(() => String((appData.castleEconomy?.goalChanges.at(-1)?.amountCents ?? 5000) / 100));
   const [goalError, setGoalError] = useState('');
+  const [saveStatus, setSaveStatus] = useState('');
+  const [draftSettings, setDraftSettings] = useState(appData.settings);
+  const [dirtySettings, setDirtySettings] = useState<Set<string>>(() => new Set());
+  const [goalDirty, setGoalDirty] = useState(false);
+  const [activationRequested, setActivationRequested] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const currentAppUrl = window.location.href;
-
-  const handleCopyUrl = () => {
-    navigator.clipboard.writeText(currentAppUrl);
-    setCopiedUrl(true);
-    setTimeout(() => setCopiedUrl(false), 2000);
-  };
 
   const handleExport = () => {
     onExportBackup();
@@ -115,48 +111,96 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const handleResetLearningWeights = () => {
     if (confirm('Reset recommendation learning algorithm weights back to initial defaults?')) {
-      onUpdateAppData({
-        ...appData,
-        learnedPreferences: DEFAULT_INITIAL_PREFERENCES,
-      });
+      onUpdateAppData(current => ({ ...current, learnedPreferences: DEFAULT_INITIAL_PREFERENCES }));
       alert('Algorithm weights reset successfully.');
     }
   };
 
-  const updateSetting = (key: keyof AppData['settings'], value: any) => {
-    onUpdateAppData({
-      ...appData,
-      settings: {
-        ...appData.settings,
-        [key]: value,
-      },
-    });
+  const markSettingsDirty = (path: string) => {
+    setDirtySettings(previous => new Set(previous).add(path));
+    setSaveStatus('');
   };
 
-  const updateDaySchedule = (key: keyof AppData['settings']['daySchedule'], value: any) => {
-    onUpdateAppData({
-      ...appData,
-      settings: {
-        ...appData.settings,
-        daySchedule: {
-          ...appData.settings.daySchedule,
-          [key]: value,
-        },
-      },
-    });
+  const updateSetting = <Key extends keyof AppData['settings']>(key: Key, value: AppData['settings'][Key]) => {
+    setDraftSettings(previous => ({ ...previous, [key]: value }));
+    markSettingsDirty(key);
   };
 
-  const updateOpenRouter = (key: keyof AppData['settings']['openRouter'], value: any) => {
-    onUpdateAppData({
-      ...appData,
-      settings: {
-        ...appData.settings,
-        openRouter: {
-          ...appData.settings.openRouter,
-          [key]: value,
-        },
-      },
+  const updateDaySchedule = <Key extends keyof AppData['settings']['daySchedule']>(key: Key, value: AppData['settings']['daySchedule'][Key]) => {
+    setDraftSettings(previous => ({ ...previous, daySchedule: { ...previous.daySchedule, [key]: value } }));
+    markSettingsDirty(`daySchedule.${key}`);
+  };
+
+  const updateOpenRouter = <Key extends keyof AppData['settings']['openRouter']>(key: Key, value: AppData['settings']['openRouter'][Key]) => {
+    setDraftSettings(previous => ({ ...previous, openRouter: { ...previous.openRouter, [key]: value } }));
+    markSettingsDirty(`openRouter.${key}`);
+  };
+
+  const updatePetSetting = <Key extends keyof NonNullable<AppData['settings']['pet']>>(key: Key, value: NonNullable<AppData['settings']['pet']>[Key]) => {
+    setDraftSettings(previous => ({ ...previous, pet: { ...(previous.pet || {}), [key]: value } }));
+    markSettingsDirty(`pet.${key}`);
+  };
+
+  const handleSaveSettings = () => {
+    let goalCents: number | undefined;
+    if (goalDirty || activationRequested) {
+      goalCents = Math.round(Number(dailyGoal) * 100);
+      if (!Number.isFinite(goalCents) || goalCents < 100 || goalCents > 10000000) {
+        setGoalError('Enter a goal from $1 to $100,000.');
+        return;
+      }
+      if (appData.castleEconomy) {
+        try {
+          changeDailyGoal(appData.castleEconomy, goalCents, formatDateKey(new Date()));
+        } catch (error) {
+          setGoalError(error instanceof Error ? error.message : 'Could not save the goal.');
+          return;
+        }
+      }
+    }
+    const settingsDraft = draftSettings;
+    const editedPaths = dirtySettings;
+    onSaveSettings(current => {
+      try {
+        const settings = { ...current.settings };
+        for (const key of ['theme', 'dailyReviewRequired', 'clockFormat', 'openInNewTab', 'confettiStyle'] as const) {
+          if (editedPaths.has(key)) Object.assign(settings, { [key]: settingsDraft[key] });
+        }
+        for (const key of ['startHour', 'endHour'] as const) {
+          if (editedPaths.has(`daySchedule.${key}`)) settings.daySchedule = { ...settings.daySchedule, [key]: settingsDraft.daySchedule[key] };
+        }
+        for (const key of ['enabled', 'apiKey', 'model', 'dailyLimit'] as const) {
+          if (editedPaths.has(`openRouter.${key}`)) settings.openRouter = { ...settings.openRouter, [key]: settingsDraft.openRouter[key] };
+        }
+        for (const key of ['enabled', 'paused', 'streakCelebrationsEnabled'] as const) {
+          if (editedPaths.has(`pet.${key}`)) settings.pet = { ...(settings.pet || {}), [key]: settingsDraft.pet?.[key] };
+        }
+        let next: AppData = { ...current, settings };
+        if ((goalDirty || activationRequested) && goalCents !== undefined) {
+          const day = formatDateKey(new Date());
+          const castleEconomy = current.castleEconomy
+            ? changeDailyGoal(current.castleEconomy, goalCents, day)
+            : activateEconomy(goalCents, day);
+          next = { ...next, castleEconomy };
+        }
+        return next;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not save settings.';
+        queueMicrotask(() => {
+          setDirtySettings(editedPaths);
+          setGoalDirty(goalDirty);
+          setActivationRequested(activationRequested);
+          setGoalError(message);
+          setSaveStatus('');
+        });
+        return current;
+      }
     });
+    setDirtySettings(new Set());
+    setGoalDirty(false);
+    setActivationRequested(false);
+    setGoalError('');
+    setSaveStatus('Saved');
   };
 
   return (
@@ -175,17 +219,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <p className="text-serene-text-secondary dark:text-serene-text-darkSecondary">All dollars are virtual. Missed commitments and the daily earnings shortfall reduce your balance, which can become negative. You may exempt today up to three times per calendar month.</p>
             <p className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Initial rates: $10 per hour at low priority; medium, high and urgent multiply that by 1.5, 2 and 3. Work due today has a 25% premium, which falls 20% for each day late. A missed task costs its estimated value; the daily shortfall is deducted dollar for dollar.</p>
             <label className="block font-semibold" htmlFor="castle-daily-goal">Daily earnings goal (virtual dollars)</label>
-            <div className="flex flex-wrap items-center gap-3"><input id="castle-daily-goal" type="number" min="1" max="100000" step="0.01" value={dailyGoal} onChange={event => setDailyGoal(event.target.value)} className="w-36 rounded-lg border border-serene-border-light bg-transparent px-3 py-2 dark:border-serene-border-dark" />
-              <button type="button" className="rounded-lg bg-serene-primary px-4 py-2 font-semibold text-white" onClick={() => {
-                try {
-                  const cents = Math.round(Number(dailyGoal) * 100);
-                  if (!Number.isFinite(cents) || cents < 100 || cents > 10000000) throw new Error('Enter a goal from $1 to $100,000.');
-                  const day = formatDateKey(new Date());
-                  const castleEconomy = appData.castleEconomy ? changeDailyGoal(appData.castleEconomy, cents, day) : activateEconomy(cents, day);
-                  onUpdateAppData({ ...appData, castleEconomy });
-                  setGoalError('');
-                } catch (error) { setGoalError(error instanceof Error ? error.message : 'Could not save the goal.'); }
-              }}>{appData.castleEconomy ? 'Set goal for tomorrow' : 'Activate accountability'}</button>
+            <div className="flex flex-wrap items-center gap-3"><input id="castle-daily-goal" type="number" min="1" max="100000" step="0.01" value={dailyGoal} onChange={event => { setDailyGoal(event.target.value); setGoalDirty(true); setGoalError(''); setSaveStatus(''); }} className="w-36 rounded-lg border border-serene-border-light bg-transparent px-3 py-2 dark:border-serene-border-dark" />
+              {!appData.castleEconomy
+                ? <button type="button" onClick={() => { setActivationRequested(true); setGoalError(''); }} className={`rounded-lg px-4 py-2 font-semibold ${activationRequested ? 'bg-emerald-700 text-white' : 'border border-serene-border-light dark:border-serene-border-dark'}`}>{activationRequested ? 'Accountability will start on Save' : 'Activate accountability'}</button>
+                : <span className="text-xs text-serene-text-muted">Changes take effect tomorrow when saved.</span>}
             </div>
             {appData.castleEconomy && <p className="text-xs text-serene-text-muted">Goal changes take effect tomorrow. Accountability began {appData.castleEconomy.activatedOn}.</p>}
             {goalError && <p role="alert" className="text-rose-600">{goalError}</p>}
@@ -194,7 +231,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <h2 id="appearance-heading" className="font-bold">Appearance</h2>
             <label className="flex flex-wrap items-center justify-between gap-3">
               Theme
-              <select value={appData.settings.theme} onChange={(event) => onThemeChange(event.target.value as AppData['settings']['theme'])}
+              <select value={draftSettings.theme} onChange={(event) => updateSetting('theme', event.target.value as AppData['settings']['theme'])}
                 className="rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-3 py-2 dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark">
                 <option value="system">System</option>
                 <option value="light">Light</option>
@@ -220,7 +257,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 role="switch"
                 aria-labelledby="daily-review-setting-label"
                 aria-describedby="daily-review-setting-description"
-                checked={appData.settings.dailyReviewRequired}
+                checked={draftSettings.dailyReviewRequired}
                 onChange={event => updateSetting('dailyReviewRequired', event.target.checked)}
                 className="h-5 w-5 shrink-0 accent-serene-primary"
               />
@@ -243,34 +280,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </section>
           )}
           {onSwitchWorkspace && cloudSync && (
-            <CloudWorkspaceSettings workspace={workspace} onSwitch={onSwitchWorkspace} sync={cloudSync} />
+            <CloudWorkspaceSettings workspace={workspace} onSwitch={onSwitchWorkspace} sync={cloudSync} onCloudPending={onCloudPending} />
           )}
-
-          {/* Time Snatch Redirect Integration Banner */}
-          <div className="p-4 bg-serene-primary-soft/60 dark:bg-serene-primary/10 border border-serene-primary/20 rounded-xl space-y-2.5">
-            <div className="flex items-center gap-2 text-serene-primary dark:text-serene-primary-dark font-bold text-xs">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Time Snatch Extension Configuration</span>
-            </div>
-            <p className="text-serene-text-secondary dark:text-serene-text-darkSecondary leading-relaxed text-[11px]">
-              Set this URL as your redirect destination inside the <strong>Time Snatch</strong> extension options for YouTube, Reddit, Twitter, etc.
-            </p>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                readOnly
-                value={currentAppUrl}
-                className="flex-1 min-w-0 bg-white dark:bg-serene-surface-dark px-3 py-1.5 rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono text-[11px] text-serene-text-primary dark:text-serene-text-darkPrimary select-all"
-              />
-              <button
-                onClick={handleCopyUrl}
-                className="px-3 py-1.5 bg-serene-primary hover:bg-serene-primary-hover text-white rounded-lg font-semibold flex items-center gap-1.5 transition-colors shrink-0"
-              >
-                {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedUrl ? 'Copied URL!' : 'Copy URL'}</span>
-              </button>
-            </div>
-          </div>
 
           {/* Active Day Schedule (for Time Radar) */}
           <div className="space-y-3">
@@ -284,7 +295,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   Day Start Hour (Wake/Work)
                 </label>
                 <select
-                  value={appData.settings.daySchedule.startHour}
+                  value={draftSettings.daySchedule.startHour}
                   onChange={(e) => updateDaySchedule('startHour', parseInt(e.target.value, 10))}
                   className="w-full px-2.5 py-1.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono text-xs"
                 >
@@ -299,7 +310,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   Day Cutoff Hour (Bedtime / End of Day)
                 </label>
                 <select
-                  value={appData.settings.daySchedule.endHour}
+                  value={draftSettings.daySchedule.endHour}
                   onChange={(e) => updateDaySchedule('endHour', parseInt(e.target.value, 10))}
                   className="w-full px-2.5 py-1.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono text-xs"
                 >
@@ -366,20 +377,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
               <button
                 type="button"
-                onClick={() => updateOpenRouter('enabled', !appData.settings.openRouter.enabled)}
+                onClick={() => updateOpenRouter('enabled', !draftSettings.openRouter.enabled)}
                 className={`w-10 h-5 shrink-0 rounded-full transition-colors relative ${
-                  appData.settings.openRouter.enabled ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
+                  draftSettings.openRouter.enabled ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
                 }`}
               >
                 <span
                   className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                    appData.settings.openRouter.enabled ? 'transform translate-x-5' : ''
+                    draftSettings.openRouter.enabled ? 'transform translate-x-5' : ''
                   }`}
                 />
               </button>
             </div>
 
-            {appData.settings.openRouter.enabled && (
+            {draftSettings.openRouter.enabled && (
               <div className="space-y-3 pt-2 animate-fadeIn">
                 <div>
                   <label className="block text-[11px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1 flex items-center gap-1">
@@ -387,7 +398,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </label>
                   <input
                     type="password"
-                    value={appData.settings.openRouter.apiKey || ''}
+                    value={draftSettings.openRouter.apiKey || ''}
                     onChange={(e) => updateOpenRouter('apiKey', e.target.value)}
                     placeholder="sk-or-v1-..."
                     className="w-full px-3 py-1.5 text-xs bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono"
@@ -400,7 +411,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       Model
                     </label>
                     <select
-                      value={appData.settings.openRouter.model}
+                      value={draftSettings.openRouter.model}
                       onChange={(e) => updateOpenRouter('model', e.target.value)}
                       className="w-full px-2.5 py-1.5 text-xs bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark"
                     >
@@ -419,7 +430,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       type="number"
                       min={1}
                       max={100}
-                      value={appData.settings.openRouter.dailyLimit}
+                      value={draftSettings.openRouter.dailyLimit}
                       onChange={(e) => updateOpenRouter('dailyLimit', parseInt(e.target.value, 10) || 20)}
                       className="w-full px-2.5 py-1.5 text-xs bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono"
                     />
@@ -529,10 +540,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <div className="text-[10px] text-serene-text-muted">Switch between 12-hour and 24-hour clock</div>
                 </div>
                 <button
-                  onClick={() => updateSetting('clockFormat', appData.settings.clockFormat === '12h' ? '24h' : '12h')}
+                  onClick={() => updateSetting('clockFormat', draftSettings.clockFormat === '12h' ? '24h' : '12h')}
                   className="px-3 py-1 bg-white dark:bg-serene-surface-dark rounded-md border border-serene-border-light dark:border-serene-border-dark font-mono font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary"
                 >
-                  {appData.settings.clockFormat.toUpperCase()}
+                  {draftSettings.clockFormat.toUpperCase()}
                 </button>
               </div>
 
@@ -545,14 +556,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <div className="text-[10px] text-serene-text-muted">Keep LaunchPad open in background</div>
                 </div>
                 <button
-                  onClick={() => updateSetting('openInNewTab', !appData.settings.openInNewTab)}
+                  onClick={() => updateSetting('openInNewTab', !draftSettings.openInNewTab)}
                   className={`w-10 h-5 shrink-0 rounded-full transition-colors relative ${
-                    appData.settings.openInNewTab ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
+                    draftSettings.openInNewTab ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
                 >
                   <span
                     className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                      appData.settings.openInNewTab ? 'transform translate-x-5' : ''
+                      draftSettings.openInNewTab ? 'transform translate-x-5' : ''
                     }`}
                   />
                 </button>
@@ -579,7 +590,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         setConfettiPreview({ style: id, key: Date.now() });
                       }}
                       className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-md border transition-all ${
-                        (appData.settings.confettiStyle || 'cascade') === id
+                        (draftSettings.confettiStyle || 'cascade') === id
                           ? 'bg-serene-primary text-white border-serene-primary shadow-2xs'
                           : 'bg-white dark:bg-serene-surface-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border-serene-border-light dark:border-serene-border-dark hover:border-serene-primary/40'
                       }`}
@@ -611,15 +622,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </div>
                 </div>
                 <button
-                  onClick={() => updateSetting('pet', { ...(appData.settings.pet || {}), enabled: !(appData.settings.pet?.enabled !== false) })}
+                  onClick={() => updatePetSetting('enabled', !(draftSettings.pet?.enabled !== false))}
                   className={`w-10 h-5 shrink-0 rounded-full transition-colors relative ${
-                    appData.settings.pet?.enabled !== false ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
+                    draftSettings.pet?.enabled !== false ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
                   aria-label="Toggle Launchpad pet"
                 >
                   <span
                     className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                      appData.settings.pet?.enabled !== false ? 'transform translate-x-5' : ''
+                      draftSettings.pet?.enabled !== false ? 'transform translate-x-5' : ''
                     }`}
                   />
                 </button>
@@ -634,16 +645,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <div className="text-[10px] text-serene-text-muted">Let it wander, or keep it sitting still</div>
                 </div>
                 <button
-                  onClick={() => updateSetting('pet', { enabled: appData.settings.pet?.enabled !== false, paused: !appData.settings.pet?.paused })}
+                  onClick={() => updatePetSetting('paused', !draftSettings.pet?.paused)}
                   className={`w-10 h-5 shrink-0 rounded-full transition-colors relative ${
-                    !appData.settings.pet?.paused ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
+                    !draftSettings.pet?.paused ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
                   aria-label="Toggle pet movement"
                   title="Movement pauses automatically during focus sessions"
                 >
                   <span
                     className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                      !appData.settings.pet?.paused ? 'transform translate-x-5' : ''
+                      !draftSettings.pet?.paused ? 'transform translate-x-5' : ''
                     }`}
                   />
                 </button>
@@ -658,15 +669,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <div className="text-[10px] text-serene-text-muted">Crown animation at 3, 7, 14-day milestones</div>
                 </div>
                 <button
-                  onClick={() => updateSetting('pet', { ...(appData.settings.pet || {}), streakCelebrationsEnabled: !(appData.settings.pet?.streakCelebrationsEnabled !== false) })}
+                  onClick={() => updatePetSetting('streakCelebrationsEnabled', !(draftSettings.pet?.streakCelebrationsEnabled !== false))}
                   className={`w-10 h-5 shrink-0 rounded-full transition-colors relative ${
-                    appData.settings.pet?.streakCelebrationsEnabled !== false ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
+                    draftSettings.pet?.streakCelebrationsEnabled !== false ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
                   aria-label="Toggle streak celebrations"
                 >
                   <span
                     className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                      appData.settings.pet?.streakCelebrationsEnabled !== false ? 'transform translate-x-5' : ''
+                      draftSettings.pet?.streakCelebrationsEnabled !== false ? 'transform translate-x-5' : ''
                     }`}
                   />
                 </button>
@@ -722,6 +733,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <span>{isClearingData ? 'Clearing...' : 'Clear All Data'}</span>
             </button>
           </div>
+        </div>
+
+        <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-serene-border-light bg-serene-surface-light px-4 py-3 dark:border-serene-border-dark dark:bg-serene-surface-dark">
+          {saveStatus && <span role="status" className="mr-auto text-xs text-emerald-700 dark:text-emerald-300">{saveStatus}</span>}
+          <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-serene-border-light px-4 text-sm font-semibold dark:border-serene-border-dark">Dismiss</button>
+          <button type="button" onClick={handleSaveSettings} className="min-h-11 rounded-lg bg-serene-primary px-5 text-sm font-semibold text-white">Save</button>
         </div>
 
       </div>

@@ -63,77 +63,56 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
     >
       <div
         className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-white dark:bg-[#1a1f26] border border-stone-200 dark:border-stone-800 rounded-2xl shadow-2xl overflow-hidden select-text text-stone-800 dark:text-stone-100 animate-in zoom-in-95 duration-200"
+        role="dialog" aria-modal="true" aria-label="Mascot showcase"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-[#151920]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-500/10 dark:bg-orange-500/20 border border-orange-500/30 flex items-center justify-center">
-              <Mascot size={32} expression="welcoming" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-white flex items-center gap-2">
-                Launchpad Mascot Design Reference
-                <span className="px-2 py-0.5 text-[10px] uppercase font-bold tracking-wider rounded-full bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30">
-                  Canon 2.0
-                </span>
-              </h2>
-              <p className="text-xs text-stone-500 dark:text-stone-400">
-                Floating-pebble companion • 2D/2.5D soft matte finish • Independent parts & expressions
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
-            aria-label="Close showcase modal"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
         {/* Tab Navigation */}
-        <div className="flex items-center gap-2 px-6 py-2.5 border-b border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1a1f26] text-xs font-semibold overflow-x-auto scrollbar-none">
-          <button
-            onClick={() => setActiveTab('sheet')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${
-              activeTab === 'sheet'
-                ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
-                : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
-            }`}
-          >
-            Mascot Model Sheet (All 10 Expressions)
-          </button>
-          <button
-            onClick={() => setActiveTab('interactive')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${
-              activeTab === 'interactive'
-                ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
-                : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
-            }`}
-          >
-            Interactive Rig & Fin Sandbox
-          </button>
-          <button
-            onClick={() => setActiveTab('sizes')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${
-              activeTab === 'sizes'
-                ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
-                : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
-            }`}
-          >
-            Theme & Sizing Matrix (24px to 120px)
-          </button>
-          <button
-            onClick={() => setActiveTab('contract')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${
-              activeTab === 'contract'
-                ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
-                : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
-            }`}
-          >
-            Animation Contract & SVG Manifest
+        <div className="flex items-center border-b border-stone-200 bg-white dark:border-stone-800 dark:bg-[#1a1f26]">
+          <nav aria-label="Mascot showcase sections" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-3 py-2.5 text-xs font-semibold scrollbar-none sm:px-6">
+            <button
+              onClick={() => setActiveTab('sheet')}
+              className={`px-3 py-1.5 rounded-lg transition-all ${
+                activeTab === 'sheet'
+                  ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
+                  : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+              }`}
+            >
+              Mascot Model Sheet (All 10 Expressions)
+            </button>
+            <button
+              onClick={() => setActiveTab('interactive')}
+              className={`px-3 py-1.5 rounded-lg transition-all ${
+                activeTab === 'interactive'
+                  ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
+                  : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+              }`}
+            >
+              Interactive Rig & Fin Sandbox
+            </button>
+            <button
+              onClick={() => setActiveTab('sizes')}
+              className={`px-3 py-1.5 rounded-lg transition-all ${
+                activeTab === 'sizes'
+                  ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
+                  : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+              }`}
+            >
+              Theme & Sizing Matrix (24px to 120px)
+            </button>
+            <button
+              onClick={() => setActiveTab('contract')}
+              className={`px-3 py-1.5 rounded-lg transition-all ${
+                activeTab === 'contract'
+                  ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
+                  : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+              }`}
+            >
+              Animation Contract & SVG Manifest
+            </button>
+          </nav>
+          <button type="button" onClick={onClose} aria-label="Close showcase modal"
+            className="mr-2 grid size-9 shrink-0 place-items-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200">
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 

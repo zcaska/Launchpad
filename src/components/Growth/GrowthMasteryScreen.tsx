@@ -21,7 +21,7 @@ import {
   Clock,
   WarningCircle as AlertCircle,
 } from '@phosphor-icons/react';
-import { GamificationState, DailyGrowthRecord, HeroLevelDef, QuickNote, ReflectionEntry } from '../../types';
+import { GamificationState, DailyGrowthRecord, HeroLevelDef, QuickNote } from '../../types';
 import { HERO_ROSTER, getHeroById } from '../../data/heroRoster';
 import { getCurrentSubLevel, getHeroVisibilityState } from '../../utils/gamification';
 import { WeeklyFocusChart } from './WeeklyFocusChart';
@@ -54,10 +54,7 @@ export interface GrowthMasteryScreenProps {
   today: string;
   onCastleChange: (operation: CastleOperation, onFailure: (message: string) => void) => void;
   tasks: QuickNote[];
-  onPartialProgress: (taskId: string) => void;
-  onReflectCompleted?: (taskIds: string[]) => void;
   onDailyReview: () => void;
-  reflections: ReflectionEntry[];
   onCastleSceneChange?: (active: boolean) => void;
   treasuryRequest?: number;
   onTreasuryOpened?: () => void;
@@ -76,10 +73,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
   today,
   onCastleChange,
   tasks,
-  onPartialProgress,
-  onReflectCompleted,
   onDailyReview,
-  reflections,
   onCastleSceneChange,
   treasuryRequest = 0,
   onTreasuryOpened,
@@ -257,14 +251,10 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
       <CastlePanel
         economy={castleEconomy}
         today={today}
-        tasks={tasks}
-        reflections={reflections}
         currentStreak={gamification.currentStreak || 0}
         onBack={onBackToDashboard}
         onEarlierGrowth={() => setShowEarlierGrowth(true)}
         onChange={onCastleChange}
-        onPartialProgress={onPartialProgress}
-        onReflectCompleted={onReflectCompleted}
         onDailyReview={onDailyReview}
         treasuryRequest={treasuryRequest}
         onTreasuryOpened={onTreasuryOpened}

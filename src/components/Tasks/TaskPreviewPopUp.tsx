@@ -18,12 +18,14 @@ interface TaskPreviewPopUpProps {
   fallbackFocus?: RefObject<HTMLElement | null>;
   onClose: () => void;
   onEdit: () => void;
+  onReflectProgress?: () => void;
+  onCommitToday?: () => void;
 }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 export function TaskPreviewPopUp({
-  task, now, clockFormat, castleActive, returnFocus, fallbackFocus, onClose, onEdit,
+  task, now, clockFormat, castleActive, returnFocus, fallbackFocus, onClose, onEdit, onReflectProgress, onCommitToday,
 }: TaskPreviewPopUpProps) {
   const titleId = useId();
   const deadline = parseTaskDeadline(task.deadline, now);
@@ -142,7 +144,9 @@ export function TaskPreviewPopUp({
           )}
         </div>
 
-        <footer className="flex shrink-0 justify-end gap-2 border-t border-serene-border-light p-2.5 dark:border-serene-border-dark sm:px-5">
+        <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-serene-border-light p-2.5 dark:border-serene-border-dark sm:px-5">
+          {onCommitToday && <button type="button" onClick={onCommitToday} className="mr-auto min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Commit for today</button>}
+          {onReflectProgress && <button type="button" onClick={onReflectProgress} className="mr-auto min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Reflect on progress</button>}
           <button type="button" onClick={onClose} className="min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Close</button>
           <button type="button" onClick={onEdit} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-serene-primary px-3 text-sm font-semibold text-white hover:bg-serene-primary-hover">
             <PencilSimple size={16} aria-hidden="true" /> Edit task

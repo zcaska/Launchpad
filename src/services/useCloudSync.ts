@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AppData } from '../types';
 import {
-  applyRemoteData, archiveCloudCopy, editCloudRecord, migrateCloudScope, prepareCloudWrite, reconcileCloudRevision, sameSharedData, sameValue,
-  readCloudRecord, createCloudCacheWriter, writeCloudRecord, clearCloudWorkspaceData,
-  type CloudAcknowledgement, type CloudRecord, type CloudWorkspace, type RemoteRecord,
+  acceptCloudVersion, applyRemoteData, editCloudRecord, migrateCloudScope, prepareCloudWrite, reconcileCloudRevision, sameSharedData, sameValue,
+  readCloudRecord, readCloudRevision, createCloudCacheWriter, writeCloudRecord, clearCloudWorkspaceData,
+  type CloudAcknowledgement, type CloudRecord, type CloudWorkspace,
 } from './cloudWorkspace';
 
 export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, onDownload: (data: AppData, tasksChanged: boolean) => void) {
@@ -12,9 +12,9 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
   const active = useRef(false);
   const inFlight = useRef(false);
   const syncRequested = useRef(false);
-  const conflictRef = useRef<RemoteRecord | null>(null);
-  const [conflict, setConflict] = useState<RemoteRecord | null>(null);
   const [status, setStatus] = useState('Checking cloud workspace…');
+  const [attention, setAttention] = useState<string | null>(null);
+  const [recoveryVersion, setRecoveryVersion] = useState(0);
   const [cacheError, setCacheError] = useState(false);
   const [cacheConflict, setCacheConflict] = useState(false);
   const cacheWriteFailed = useRef(false);
@@ -55,7 +55,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
       lastAppData.current = data;
       const next = editCloudRecord(current.current, data);
       persist(next);
-      if (next.dirty && !conflictRef.current) setStatus('Device changes queued.');
+      if (next.dirty) setStatus('Waiting to save to cloud.');
     } else {
       persist(current.current);
     }
@@ -71,13 +71,12 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
   const sync = useCallback(async () => {
     if (!workspace || !active.current || !current.current) return;
     if (cacheWriteFailed.current) persist(current.current);
-    if (conflictRef.current) return;
     if (inFlight.current) {
       syncRequested.current = true;
       return;
     }
     if (!navigator.onLine) {
-      setStatus('Offline. Reconnect to sync changes.');
+      setAttention('Offline. Cloud sync will resume when you reconnect.');
       return;
     }
     inFlight.current = true;
@@ -85,15 +84,23 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
       persist(acknowledgement.record);
       if (acknowledgement.action === 'queue') {
         syncRequested.current = true;
-        setStatus('Device changes queued.');
+        setStatus('Waiting to save to cloud.');
       } else {
         setStatus('Synced with Supabase');
       }
     };
     try {
       const starting = current.current;
-      const unchangedRevision = starting.dirty || starting.reviewLegacyScope ? undefined : starting.revision ?? undefined;
-      const remote = await readCloudRecord(workspace.client, workspace.userId, unchangedRevision);
+      if (starting.revision && !starting.dirty && !starting.reviewLegacyScope) {
+        const revision = await readCloudRevision(workspace.client, workspace.userId);
+        if (!active.current) return;
+        if (revision === starting.revision && current.current === starting) {
+          setAttention(null);
+          setStatus('Synced with Supabase');
+          return;
+        }
+      }
+      const remote = await readCloudRecord(workspace.client, workspace.userId);
       if (!active.current) return;
       const local = current.current;
       if (!local) return;
@@ -101,12 +108,13 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
         syncRequested.current = true;
         return;
       }
+      setAttention(null);
       if (remote) {
         const migrated = local.reviewLegacyScope ? migrateCloudScope(local, remote) : undefined;
         if (migrated && migrated !== 'conflict') {
           acceptRecord(migrated, local);
           syncRequested.current = migrated.dirty;
-          setStatus(migrated.dirty ? 'Device changes queued.' : 'Synced with Supabase');
+          setStatus(migrated.dirty ? 'Waiting to save to cloud.' : 'Synced with Supabase');
           return;
         }
         const decision = migrated === 'conflict' ? { action: 'conflict' as const } : reconcileCloudRevision(local, remote.revision);
@@ -115,21 +123,18 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
           return;
         }
         if (decision.action === 'conflict') {
-          const downloaded = applyRemoteData(local.data, remote);
-          if (!migrated && sameSharedData(local.data, downloaded.data) && remote.snapshot.syncFormat === 2) {
-            finishSave({ action: 'synced', record: downloaded });
-            return;
-          }
-          conflictRef.current = remote;
-          setConflict(remote);
-          setStatus('Cloud and device both have changes.');
+          const downloaded = acceptCloudVersion(workspace, local, remote);
+          if (!sameSharedData(local.data, downloaded.data)) setRecoveryVersion(version => version + 1);
+          acceptRecord(downloaded, local);
+          syncRequested.current = downloaded.dirty;
+          setStatus(downloaded.dirty ? 'Waiting to save to cloud.' : 'Synced with Supabase');
           return;
         }
         if (decision.action === 'download') {
           acceptRecord(applyRemoteData(local.data, remote), local);
         }
-      } else if (local.revision && !unchangedRevision) {
-        throw new Error('The cloud workspace is missing. Your device copy is available for export.');
+      } else if (local.revision) {
+        throw new Error('The cloud workspace is missing. You can export the data currently open.');
       }
       if (local.dirty) {
         setStatus('Saving to Supabase…');
@@ -152,7 +157,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
     } catch (error) {
       if (active.current) {
         const message = error instanceof Error ? error.message : 'Connection failed.';
-        setStatus(`Sync paused. ${message}`);
+        setAttention(`Cloud sync paused. ${message}`);
       }
     } finally {
       inFlight.current = false;
@@ -171,7 +176,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
       if (document.visibilityState === 'visible') void sync();
     };
     const timer = window.setInterval(syncWhenVisible, 12000);
-    const onOffline = () => setStatus('Offline. Reconnect to sync changes.');
+    const onOffline = () => setAttention('Offline. Cloud sync will resume when you reconnect.');
     window.addEventListener('online', sync);
     window.addEventListener('focus', sync);
     window.addEventListener('offline', onOffline);
@@ -201,26 +206,6 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
     return () => window.clearTimeout(timer);
   }, [data, sync, workspace]);
 
-  const resolve = (keepDevice: boolean) => {
-    const remote = conflictRef.current;
-    const local = current.current;
-    if (!remote || !local || !workspace) return;
-    const cloud = applyRemoteData(local.data, remote);
-    if (!archiveCloudCopy(workspace, keepDevice ? cloud.data : local.data)) {
-      setStatus('Could not save the other copy for recovery. Free device storage and try again.');
-      return;
-    }
-    conflictRef.current = null;
-    setConflict(null);
-    if (keepDevice) {
-      persist({ data: local.data, revision: remote.revision, dirty: true });
-      void sync();
-    } else {
-      acceptRecord(cloud, local);
-      setStatus('Using the cloud copy');
-    }
-  };
-
   const saveOnLeave = (next: AppData) => {
     if (!workspace || !current.current) return;
     active.current = false;
@@ -242,10 +227,9 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
     cacheWriter?.beginReplacement();
     persist(record);
     lastAppData.current = cleared;
-    conflictRef.current = null;
-    setConflict(null);
+    setAttention(null);
     setStatus('Cloud workspace data cleared');
   }, [cacheWriter, persist, workspace]);
 
-  return { status, cacheError, cacheConflict, conflict: Boolean(conflict), resolve, sync, saveOnLeave, resumeAfterLeave, clearCloud };
+  return { status, attention, cacheError, cacheConflict, recoveryVersion, sync, saveOnLeave, resumeAfterLeave, clearCloud };
 }

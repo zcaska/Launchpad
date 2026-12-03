@@ -20,10 +20,11 @@ import {
 } from './types';
 import { loadAppData, saveAppDataWithLock, saveAppDataDebounced, flushAppDataSaveWithLock, preserveAppDataOnLeave, exportDataAsJson, importDataFromJson, clearAllLocalData, clearAllLocalDataWithLock, removeRetiredIntegrationCredentials, StorageRecoveryError, getBackupStatus, subscribeBackupStatus, getPrimarySaveStatus, subscribePrimarySaveStatus } from './utils/storage';
 import { WorkspaceRecoveryNotice } from './components/Modals/WorkspaceRecoveryNotice';
+import { CloudWorkspaceSettings } from './components/Modals/CloudWorkspaceSettings';
 import { ACTIVE_CLOUD_KEY, openCloudWorkspace, readCloudProjects, type CloudWorkspace } from './services/cloudWorkspace';
 import { useCloudSync } from './services/useCloudSync';
 import { formatDateKey } from './utils/gamification';
-import { balanceCents, offerMission, partialProgressLedgerId, settlePastDays } from './utils/castleEconomy';
+import { balanceCents, commitOpenTask, hasLedgerEntry, offerMission, partialProgressLedgerId, previewOpenCommitment, pruneLedger, settlePastDays } from './utils/castleEconomy';
 import { Header } from './components/Header/Header';
 import { BackupReminderToast } from './components/Layout/BackupReminderToast';
 import { dismissBackupReminder, getBackupReminderCycle, isBackupReminderDismissed } from './utils/backupReminder';
@@ -104,11 +105,11 @@ interface PendingTaskCompletion {
 
 const interruptedCompletionMessage = 'The task list changed while you were entering time. Your time was not saved. If the task is still open, mark it done again to enter its time.';
 
-export function App({ workspace = null, initialLocalData, onSwitchWorkspace, cloudNotice }: {
+export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onCloudPending }: {
   workspace?: CloudWorkspace | null;
   initialLocalData?: AppData;
   onSwitchWorkspace?: (workspace: CloudWorkspace | null) => void;
-  cloudNotice?: string;
+  onCloudPending?: (projectUrl: string) => void;
 } = {}) {
   const [backupStatus, setBackupStatus] = useState(getBackupStatus);
   useEffect(() => subscribeBackupStatus(setBackupStatus), []);
@@ -506,7 +507,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
   const [partialError, setPartialError] = useState<string>();
   useEffect(() => {
     if (!partialSubmission) return;
-    const recorded = appData.castleEconomy?.ledger.some(item => item.id === partialSubmission)
+    const recorded = (appData.castleEconomy && hasLedgerEntry(appData.castleEconomy, partialSubmission))
       || appData.quickNotes.some(task => task.pendingProgress?.some(entry => partialProgressLedgerId(task.id, entry.date, entry.id) === partialSubmission));
     setPartialSubmission(null);
     if (recorded) {
@@ -549,6 +550,14 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
   const reflectionKey = JSON.stringify(reflectionTasks.map(task => task.id).sort());
   const reflectionReady = reflectionTasks.length > 0;
   const dayKey = formatDateKey(now);
+  useEffect(() => {
+    if (!appData.castleEconomy) return;
+    setAppData(previous => {
+      if (!previous.castleEconomy) return previous;
+      const castleEconomy = pruneLedger(previous.castleEconomy, dayKey);
+      return castleEconomy === previous.castleEconomy ? previous : { ...previous, castleEconomy };
+    });
+  }, [appData.castleEconomy, dayKey]);
   const reflectionEconomy = appData.castleEconomy;
   const timedReflectionTasks = reflectionEconomy
     ? reflectionTasks.filter(task => task.isDone && (!Number.isSafeInteger(task.actualMinutes) || (task.actualMinutes ?? 0) < Math.max(1, (task.partialMinutes ?? 0) + (task.pendingProgress ?? []).reduce((sum, entry) => sum + entry.minutes, 0)))) : [];
@@ -814,6 +823,36 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
   const backupDismissalIsCurrent = isBackupReminderDismissed(backupReminderScope, backupReminderCycle);
   void backupReminderRefresh;
 
+  const canReflectOnViewedTask = viewingTask && !viewingTask.isDone && !viewingTask.pendingReflection
+    && reflectionEconomy && dayKey >= reflectionEconomy.activatedOn
+    && !hasLedgerEntry(reflectionEconomy, `shortfall:${dayKey}`)
+    && reflectionEconomy.commitments.some(commitment => commitment.date === dayKey && commitment.id === viewingTask.id
+      && !commitment.completed && !commitment.replacementIds);
+  const viewedTaskCommitment = viewingTask && reflectionEconomy
+    ? previewOpenCommitment(reflectionEconomy, viewingTask, dayKey).commitment
+    : undefined;
+
+  const commitViewedTask = () => {
+    if (!viewedTaskCommitment) return;
+    const { id, date, estimatedValueCents, title } = viewedTaskCommitment;
+    const cost = `$${(estimatedValueCents / 100).toFixed(2)}`;
+    if (!window.confirm(`Commit to “${title}” today? A missed commitment costs ${cost} in virtual cash unless today is exempt.`)) return;
+    setSession(previous => {
+      const task = previous.appData.quickNotes.find(item => item.id === id);
+      const economy = previous.appData.castleEconomy;
+      if (!task || !economy || date !== formatDateKey(new Date())) {
+        return { ...previous, completionNotice: 'This task is no longer available to commit today.' };
+      }
+      try {
+        const castleEconomy = commitOpenTask(economy, task, date, estimatedValueCents);
+        return { ...previous, appData: { ...previous.appData, castleEconomy } };
+      } catch (error) {
+        return { ...previous, completionNotice: error instanceof Error ? error.message : 'This commitment could not be saved.' };
+      }
+    });
+    setTaskDetails(null);
+  };
+
   return (
     <FeatureGuideProvider>
       <MotionConfig reducedMotion="user">
@@ -849,27 +888,18 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
         </div>
       )}
 
-      {!workspace && cloudNotice && (
-        <button type="button" onClick={openSettings}
-          className="hidden md:block shrink-0 truncate border-b border-teal-700/20 bg-teal-500/10 px-4 py-1.5 text-left text-xs">
-          {cloudNotice}
-        </button>
-      )}
-
       {workspace && cloudSync.cacheError && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-amber-400/40 bg-amber-500/10 px-4 py-1.5 text-sm">
-          <p role="alert">This device couldn’t save an offline copy. Export a backup before leaving.</p>
+          <p role="alert">Browser storage is unavailable for sync recovery. Export any unsynced changes before leaving.</p>
           <button type="button" onClick={handleQuickBackup}
             className="min-h-10 rounded px-1 font-semibold underline underline-offset-2">
             Export backup
           </button>
         </div>
       )}
-      <WorkspaceRecoveryNotice
-        workspace={workspace}
-        conflict={workspace ? cloudSync.cacheConflict : primarySaveStatus === 'conflict'}
-        data={appData}
-      />
+      {workspace && cloudSync.attention && (
+        <p role="status" className="shrink-0 border-b border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm">{cloudSync.attention}</p>
+      )}
       {!workspace && primarySaveStatus === 'failed' && (
         <p role="alert" className="shrink-0 border-b border-rose-300 bg-rose-50 px-4 py-2 text-sm text-rose-950">
           Your latest changes could not be saved on this device. Export a backup from Settings before closing LaunchPAD.
@@ -881,16 +911,25 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
         </p>
       )}
 
-      {/* 5-Day Backup Reminder */}
-      {daysSinceBackup >= 5 && !backupDismissalIsCurrent && (
-        <BackupReminderToast
-          onQuickBackup={handleQuickBackup}
-          onDismiss={() => {
-            dismissBackupReminder(backupReminderScope, backupReminderCycle);
-            setBackupReminderRefresh(value => value + 1);
-          }}
+      <div className={`fixed left-4 z-[80] flex flex-col items-start gap-4 md:bottom-4 ${activeView === 'settings'
+        ? 'bottom-[calc(8rem+env(safe-area-inset-bottom))]'
+        : 'bottom-[calc(4rem+env(safe-area-inset-bottom))]'}`}>
+        <WorkspaceRecoveryNotice
+          workspace={workspace}
+          conflict={workspace ? cloudSync.cacheConflict : primarySaveStatus === 'conflict'}
+          data={appData}
+          recoveryVersion={cloudSync.recoveryVersion}
         />
-      )}
+        {daysSinceBackup >= 5 && !backupDismissalIsCurrent && (
+          <BackupReminderToast
+            onQuickBackup={handleQuickBackup}
+            onDismiss={() => {
+              dismissBackupReminder(backupReminderScope, backupReminderCycle);
+              setBackupReminderRefresh(value => value + 1);
+            }}
+          />
+        )}
+      </div>
 
       {/* Main Workspace Layout */}
       <div className="flex-1 flex w-full overflow-hidden relative z-10">
@@ -921,16 +960,17 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
               <Suspense fallback={<p className="p-4" role="status">Loading settings…</p>}>
                 <SettingsScreen
                   onClose={closeSettings}
-                  onThemeChange={handleThemeChange}
                   onOpenSparkIdea={() => setIsSparkIdeaModalOpen(true)}
                   appData={appData}
                   onUpdateAppData={setAppData}
+                  onSaveSettings={setAppData}
                   onExportBackup={handleQuickBackup}
                   onImportBackup={handleImportBackup}
                   onClearAllData={handleClearAllData}
                   workspace={workspace}
                   onSwitchWorkspace={onSwitchWorkspace}
                   cloudSync={cloudSync}
+                  onCloudPending={onCloudPending}
                 />
               </Suspense>
             </main>
@@ -950,15 +990,12 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
                   onCastleSceneChange={setCastleSceneActive}
                   castleEconomy={appData.castleEconomy}
                   tasks={appData.quickNotes}
-                  reflections={appData.reflections || []}
-                  onPartialProgress={taskId => setPartialEntry({ taskId, date: formatDateKey(new Date()), id: crypto.randomUUID() })}
-                  onReflectCompleted={openCompletedTaskReflection}
                   onDailyReview={openDailyReflection}
                   today={dayKey}
                   onCastleChange={(operation, onFailure) => setAppData(prev => {
                     try {
                       if (!prev.castleEconomy) throw new Error('Accountability is no longer active.');
-                      const castleEconomy = operation(prev.castleEconomy, prev.quickNotes);
+                      const castleEconomy = operation(prev.castleEconomy);
                       return castleEconomy === prev.castleEconomy ? prev : { ...prev, castleEconomy };
                     } catch (error) {
                       const message = error instanceof Error ? error.message : 'Could not complete this action.';
@@ -1163,6 +1200,12 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, clo
           fallbackFocus={newTaskButton}
           onClose={() => setTaskDetails(null)}
           onEdit={() => openTaskEdit(viewingTask.id, taskDetails.trigger)}
+          onCommitToday={viewedTaskCommitment ? commitViewedTask : undefined}
+          onReflectProgress={canReflectOnViewedTask
+            ? () => {
+              setTaskDetails(null);
+              setPartialEntry({ taskId: viewingTask.id, date: formatDateKey(new Date()), id: crypto.randomUUID() });
+            } : undefined}
         />
       )}
 
@@ -1327,7 +1370,10 @@ export default function WorkspaceApp() {
   const [workspace, setWorkspace] = useState<CloudWorkspace | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [recoveryAttempt, setRecoveryAttempt] = useState(0);
-  const [cloudNotice, setCloudNotice] = useState<string>();
+  const [pinnedCloudUrl, setPinnedCloudUrl] = useState<string | null>(() => {
+    try { return localStorage.getItem(ACTIVE_CLOUD_KEY); } catch { return null; }
+  });
+  const [restoreError, setRestoreError] = useState('');
   const switchWorkspace = useCallback(async (next: CloudWorkspace | null) => {
     await flushAppDataSaveWithLock();
     try {
@@ -1336,47 +1382,84 @@ export default function WorkspaceApp() {
     } catch {
       // The active workspace can still be used when device storage is unavailable.
     }
-    setCloudNotice(undefined);
+    setPinnedCloudUrl(next?.project.url ?? null);
     setWorkspace(next);
+  }, []);
+  const markCloudPending = useCallback((projectUrl: string) => {
+    try { localStorage.setItem(ACTIVE_CLOUD_KEY, projectUrl); } catch { /* Keep the selection for this session. */ }
+    setPinnedCloudUrl(projectUrl);
+    setWorkspace(null);
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
     removeRetiredIntegrationCredentials();
+  }, []);
+
+  useEffect(() => {
+    if (workspace) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let restoringProject = false;
+    let retryTimer: number | undefined;
     async function restore() {
+      if (signal.aborted || restoringProject) return;
+      window.clearTimeout(retryTimer);
+      restoringProject = true;
       try {
-        const saved = localStorage.getItem(ACTIVE_CLOUD_KEY);
-        const project = readCloudProjects().find((item) => item.url === saved);
-        if (!project) return;
-        const next = await openCloudWorkspace(project);
-        if (cancelled) return;
+        if (!pinnedCloudUrl) return;
+        const project = readCloudProjects().find((item) => item.url === pinnedCloudUrl);
+        if (!project) throw new Error('The saved cloud project is unavailable. Select or add the project below.');
+        const next = await openCloudWorkspace(project, { signal });
+        if (signal.aborted) return;
         if (next) setWorkspace(next);
-        else setCloudNotice('Local workspace · Sign in again to reopen your cloud workspace');
-      } catch {
-        if (!cancelled) setCloudNotice('Local workspace · Could not reopen the saved cloud workspace');
+        setRestoreError(next ? '' : 'Sign in to reopen your cloud workspace.');
+      } catch (error) {
+        if (!signal.aborted) {
+          const transient = !navigator.onLine || /failed to fetch|network request failed|timeout|timed out/i.test(String(error));
+          setRestoreError(transient
+            ? 'Cloud connection unavailable. LaunchPAD will retry when this device reconnects.'
+            : error instanceof Error ? error.message : 'Could not open the cloud workspace. Try resuming your session.');
+          if (transient && navigator.onLine) retryTimer = window.setTimeout(restore, 12000);
+        }
       } finally {
-        if (!cancelled) setRestoring(false);
+        restoringProject = false;
+        if (!signal.aborted) setRestoring(false);
       }
     }
     void restore();
-    return () => { cancelled = true; };
-  }, []);
+    window.addEventListener('online', restore);
+    return () => {
+      controller.abort();
+      window.clearTimeout(retryTimer);
+      window.removeEventListener('online', restore);
+    };
+  }, [pinnedCloudUrl, workspace]);
 
   useEffect(() => {
     if (!workspace) return;
     const { data: { subscription } } = workspace.client.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || (session && session.user.id !== workspace.userId)) switchWorkspace(null);
+      if (event === 'SIGNED_OUT' || (session && session.user.id !== workspace.userId)) {
+        setWorkspace(null);
+        setPinnedCloudUrl(workspace.project.url);
+      }
     });
     return () => subscription.unsubscribe();
-  }, [workspace, switchWorkspace]);
+  }, [workspace]);
 
   const localLoad = useMemo(() => {
-    if (restoring || workspace) return null;
+    if (restoring || workspace || pinnedCloudUrl) return null;
     try { return { data: loadAppData() }; } catch (error) { return { error }; }
-  }, [restoring, workspace, recoveryAttempt]);
+  }, [restoring, workspace, pinnedCloudUrl, recoveryAttempt]);
 
   if (restoring) return <main className="p-6" role="status">Opening LaunchPAD…</main>;
+  if (pinnedCloudUrl && !workspace) return <main className="min-h-screen overflow-y-auto bg-stone-50 p-4 text-stone-900 dark:bg-stone-950 dark:text-stone-100 sm:p-8">
+    <div className="mx-auto max-w-3xl rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-800 dark:bg-stone-900">
+      <h1 className="mb-4 text-xl font-semibold">Reconnect your cloud workspace</h1>
+      {restoreError && <p role="status" className="mb-4 text-sm">{restoreError}</p>}
+      <CloudWorkspaceSettings key={pinnedCloudUrl} workspace={null} onSwitch={switchWorkspace} initialProjectUrl={pinnedCloudUrl} onCloudPending={markCloudPending} />
+    </div>
+  </main>;
   if (localLoad && 'error' in localLoad) return <StorageRecovery hasRollingBackup={localLoad.error instanceof StorageRecoveryError && !!localLoad.error.backup} onRecovered={() => setRecoveryAttempt(value => value + 1)} />;
   const key = workspace ? `${workspace.project.url}:${workspace.userId}` : 'local';
-  return <App key={key} workspace={workspace} initialLocalData={localLoad?.data} onSwitchWorkspace={switchWorkspace} cloudNotice={cloudNotice} />;
+  return <App key={key} workspace={workspace} initialLocalData={localLoad?.data} onSwitchWorkspace={switchWorkspace} onCloudPending={markCloudPending} />;
 }

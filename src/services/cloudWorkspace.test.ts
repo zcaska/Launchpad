@@ -3,12 +3,13 @@ import { createClient } from '@supabase/supabase-js';
 import { sanitizeAppData, STORAGE_KEY } from '../utils/storage';
 import type { AppData } from '../types';
 import { DEFAULT_SEED_DATA } from '../data/seedData';
-import { activateEconomy, commitTask, settlePastDays } from '../utils/castleEconomy';
+import { activateEconomy, balanceCents, commitTask, settlePastDays } from '../utils/castleEconomy';
 import {
-  applyRemoteTasks, initialCloudRecord, cloudData, DEFAULT_CLOUD_PROJECT, readCloudRecord, validateCloudProject, writeCloudRecord,
+  acceptCloudVersion, applyRemoteTasks, initialCloudRecord, cloudData, DEFAULT_CLOUD_PROJECT, readCloudRecord, validateCloudProject, writeCloudRecord,
   clearCloudWorkspaceData, editCloudRecord, prepareCloudWrite, reconcileCloudRevision,
   readCloudCache, saveCloudCache, type CloudWorkspace,
   createCloudCacheWriter, readCloudConflictDrafts, removeCloudConflictDraft,
+  reconcileCloudStartup,
 } from './cloudWorkspace';
 
 const project = DEFAULT_CLOUD_PROJECT;
@@ -220,17 +221,26 @@ saveCloudCache(workspace, applyRemoteTasks(local, tabBRemote));
 const offlineEdit = prepareCloudWrite(editCloudRecord(applyRemoteTasks(local, tabBRemote), withTitle(local, 'Edit during quota failure')));
 cacheQuotaExceeded = true;
 assert.equal(saveCloudCache(workspace, offlineEdit), false, 'Quota errors must report a failed offline save');
-assert.equal(readCloudCache(project, userId)?.data.quickNotes[0].text, 'Tab B', 'The last durable snapshot remains available');
+assert.deepEqual(readCloudCache(project, userId)?.data.quickNotes, [], 'Acknowledged tasks live in the cloud alone');
 assert(await writeCloudRecord(workspace, offlineEdit, offlineEdit.pendingRevision));
 const onlineCopy = await readCloudRecord(client, userId);
 assert.equal(onlineCopy?.data.quickNotes[0].text, 'Edit during quota failure', 'The newest edit still reaches the cloud');
 const offlineAck = reconcileCloudRevision(offlineEdit, offlineEdit.pendingRevision, 'response');
 assert(offlineAck.action === 'synced');
-assert.equal(saveCloudCache(workspace, offlineAck.record), false, 'Remote acknowledgement does not imply a durable offline copy');
+assert.equal(saveCloudCache(workspace, offlineAck.record), false, 'Device storage failures are still reported');
 cacheQuotaExceeded = false;
 assert.equal(saveCloudCache(workspace, offlineAck.record), true);
-assert.equal(readCloudCache(project, userId)?.data.quickNotes[0].text, 'Edit during quota failure');
-console.log('Offline cache failure signals, online saves and cache recovery passed.');
+assert.deepEqual(readCloudCache(project, userId)?.data.quickNotes, []);
+assert.equal(readCloudCache(project, userId)?.revision, offlineEdit.pendingRevision);
+const deviceMetadata = readCloudCache(project, userId);
+assert(deviceMetadata && onlineCopy);
+assert.equal(reconcileCloudStartup({ ...workspace, initial: deviceMetadata }, onlineCopy).data.quickNotes[0].text,
+  'Edit during quota failure', 'Opening a clean workspace always hydrates from cloud');
+assert.throws(() => reconcileCloudStartup({ ...workspace, initial: deviceMetadata }, null), /workspace is missing/,
+  'A missing cloud row never opens a blank guest workspace');
+assert.equal(reconcileCloudStartup({ ...workspace, initial: offlineEdit }, onlineCopy).dirty, false,
+  'A write committed before disconnect is acknowledged on reconnect');
+console.log('Outbox failure signals, online saves and acknowledged cache cleanup passed.');
 
 // Offline tabs can close before their writes reach the server. The older
 // cache writer's edited branch must live in its own recovery slot.
@@ -248,6 +258,21 @@ assert.deepEqual(readCloudConflictDrafts({ ...offlineWorkspace, userId: 'other-u
 removeCloudConflictDraft(offlineWorkspace, offlineDraft.key);
 assert.deepEqual(readCloudConflictDrafts(offlineWorkspace), []);
 console.log('Offline tabs preserve separate conflicting edits on the same device.');
+
+assert(onlineCopy);
+const divergent = editCloudRecord(applyRemoteTasks(local, tabBRemote), withTitle(local, 'Unsynced on another device'));
+cacheQuotaExceeded = true;
+assert.throws(() => acceptCloudVersion(workspace, divergent, onlineCopy), /Could not preserve unsynced changes/);
+cacheQuotaExceeded = false;
+const converged = acceptCloudVersion(workspace, divergent, onlineCopy);
+assert.equal(converged.revision, onlineCopy.revision);
+assert.equal(converged.data.quickNotes[0].text, 'Edit during quota failure');
+assert.equal(converged.dirty, false);
+const [divergentDraft] = readCloudConflictDrafts(workspace);
+assert.equal(divergentDraft.data.quickNotes[0].text, 'Unsynced on another device');
+removeCloudConflictDraft(workspace, divergentDraft.key);
+acceptCloudVersion(workspace, converged, onlineCopy);
+assert.deepEqual(readCloudConflictDrafts(workspace), [], 'Already synced data produces no recovery draft');
 
 // Two devices keep independent preferences through first sign-in, edits, and later downloads.
 const oldDevice = { ...local, settings: { ...local.settings, theme: 'dark' as const } };
@@ -291,6 +316,8 @@ assert.equal(copied.scratchpadText, '', 'scratchpad starts fresh on the new clou
 assert.equal(copied.settings.openRouter.apiKey, DEFAULT_SEED_DATA.settings.openRouter.apiKey);
 assert.equal(emptyAccount.data.settings.theme, 'light');
 assert.equal(emptyAccount.data.castleEconomy, undefined);
+assert.deepEqual(initialCloudRecord(remoteEdit, deviceLocal).data.quickNotes, remoteEdit.data.quickNotes,
+  'Guests signing into an existing cloud workspace never replace its tasks');
 cache.set(STORAGE_KEY, '{unreadable');
 assert.equal(initialCloudRecord(oldRow).data.settings.theme, DEFAULT_SEED_DATA.settings.theme);
 assert.equal(cache.get(STORAGE_KEY), '{unreadable', 'opening a cloud account preserves a damaged local workspace for recovery');
@@ -309,7 +336,9 @@ assert.equal(readCloudConflictDrafts(cleanWorkspace)[0].data.scratchpadText, 'Se
 const newDownload = applyRemoteTasks(desktop.data, { ...remoteEdit, revision: 'new-download', data: cloudData(withTitle(local, 'New task title')) });
 assert.equal(secondWriter.save(newDownload), 'saved');
 const mergedCache = readCloudCache(project, userId);
-assert.equal(mergedCache?.data.quickNotes[0].text, 'New task title');
+assert.equal(mergedCache?.revision, 'new-download');
+assert.deepEqual(mergedCache?.data.quickNotes, []);
+assert.equal(mergedCache?.data.castleEconomy, undefined, 'Acknowledged castle history is stored only in cloud');
 assert.equal(mergedCache?.data.scratchpadText, 'First tab private note', 'download preserves another tab’s local-only edit');
 const personalEdit = editCloudRecord(newDownload, { ...newDownload.data, settings: deviceSettings });
 assert.equal(secondWriter.save(personalEdit), 'saved', 'independent settings edits continue after a download');
@@ -335,3 +364,18 @@ assert.deepEqual((await readCloudRecord(client, userId))?.snapshot.castleEconomy
 await clearCloudWorkspaceData(workspace, DEFAULT_SEED_DATA, remoteEdit.revision);
 assert.deepEqual((await readCloudRecord(client, userId))?.snapshot, cloudData(DEFAULT_SEED_DATA), 'explicit clear removes archived legacy history');
 console.log('Task and progress sync, device-local settings, legacy history, explicit clear, and private offline drafts passed.');
+
+const compactedEconomy = settlePastDays(activateEconomy(5000, '2026-09-01'), '2026-11-02');
+assert(compactedEconomy.ledgerArchive);
+const compactedSnapshot = cloudData({ ...local, castleEconomy: compactedEconomy });
+assert.equal(compactedSnapshot.syncFormat, 3, 'Older clients must stop on a workspace with compacted ledger detail');
+row = { revision: 'compacted-ledger', snapshot: compactedSnapshot };
+const archivedRemote = await readCloudRecord(client, userId);
+assert(archivedRemote);
+const reopened = initialCloudRecord(archivedRemote);
+assert(reopened.data.castleEconomy);
+assert.equal(balanceCents(reopened.data.castleEconomy), balanceCents(compactedEconomy));
+assert.deepEqual(reopened.data.castleEconomy.ledgerArchive, compactedEconomy.ledgerArchive);
+assert.equal(reconcileCloudStartup({ ...workspace, initial: reopened }, archivedRemote).dirty, false);
+row = { revision: 'invalid-archive', snapshot: { ...compactedSnapshot, castleEconomy: { ...compactedEconomy, ledgerArchive: undefined } } };
+await assert.rejects(readCloudRecord(client, userId), /unreadable ledger archive/);

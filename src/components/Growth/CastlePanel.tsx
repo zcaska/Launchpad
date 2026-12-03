@@ -7,10 +7,9 @@ import {
   getBlueprintLockReason, getOwnedBlueprintIds, purchaseBlueprintPart, resolveBlueprintId, type BlueprintPart,
 } from '../../utils/castleBlueprint';
 import {
-  balanceCents, claimMission, commitOpenTask, getMissionProgress, netWorthCents, previewOpenCommitment,
-  remainingMonthlyExemptions, substituteWithOpenTasks, useExemption, type CastleEconomy,
+  balanceCents, claimMission, getMissionProgress, netWorthCents, recentLedgerEntries,
+  remainingMonthlyExemptions, useExemption, type CastleEconomy,
 } from '../../utils/castleEconomy';
-import type { QuickNote, ReflectionEntry } from '../../types';
 import { formatDateKey } from '../../utils/gamification';
 import { GuideTarget } from '../Common/GuideTarget';
 
@@ -18,7 +17,7 @@ const money = (cents: number) => `${cents < 0 ? '−' : ''}$${(Math.abs(cents) /
 type District = BlueprintPart['district'];
 type Category = BlueprintPart['category'] | 'all';
 type CastleDialog = 'store' | 'accountability' | 'ledger';
-export type CastleOperation = (current: CastleEconomy, currentTasks: QuickNote[]) => CastleEconomy;
+export type CastleOperation = (current: CastleEconomy) => CastleEconomy;
 const categories: { id: Category; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'monument', label: 'Monuments' },
   { id: 'fortification', label: 'Fortifications' }, { id: 'decoration', label: 'Decorations' },
@@ -104,32 +103,25 @@ export function CastleStore({ economy, today, onBuy, onSelect }: {
 }
 
 export function CastlePanel({
-  economy, today, tasks = [], currentStreak = 0, onBack, onEarlierGrowth, onChange,
-  onPartialProgress, onReflectCompleted, onDailyReview, treasuryRequest = 0, onTreasuryOpened,
+  economy, today, currentStreak = 0, onBack, onEarlierGrowth, onChange,
+  onDailyReview, treasuryRequest = 0, onTreasuryOpened,
 }: {
   economy: CastleEconomy;
   today: string;
-  tasks?: QuickNote[];
-  reflections?: ReflectionEntry[];
   currentStreak?: number;
   onBack?: () => void;
   onEarlierGrowth?: () => void;
   onChange: (operation: CastleOperation, onFailure: (message: string) => void) => void;
-  onPartialProgress?: (taskId: string) => void;
-  onReflectCompleted?: (taskIds: string[]) => void;
   onDailyReview?: () => void;
   treasuryRequest?: number;
   onTreasuryOpened?: () => void;
 }) {
   const [error, setError] = useState('');
   const [inspection, setInspection] = useState<CastleInspection>();
-  const [selectedTask, setSelectedTask] = useState('');
   const [activeDialog, setActiveDialog] = useState<CastleDialog | null>(null);
   const [exemptionDay, setExemptionDay] = useState<string>();
-  const [replacement, setReplacement] = useState<{ day: string; id: string; taskIds: string[] }>();
   const dialog = useRef<HTMLDialogElement>(null);
   const dialogTitleId = useId();
-  const tasksId = useId();
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (treasuryRequest > 0) {
@@ -151,24 +143,14 @@ export function CastlePanel({
   const todayEntries = economy.ledger.filter(entry => entry.date === today);
   const earned = todayEntries.filter(entry => entry.kind === 'earning').reduce((sum, entry) => sum + entry.amountCents, 0);
   const penalties = todayEntries.filter(entry => penaltyKinds.has(entry.kind)).reduce((sum, entry) => sum - entry.amountCents, 0);
-  const commitments = economy.commitments.filter(item => item.date === today);
-  const candidates = tasks.filter(task => !task.isDone && !task.pendingReflection && !commitments.some(item => item.id === task.id))
-    .map(task => ({ task, preview: previewOpenCommitment(economy, task, today) }));
-  const candidate = candidates.find(({ task }) => task.id === selectedTask)
-    ?? candidates.find(({ preview }) => preview.commitment) ?? candidates[0];
-  const commitmentToAdd = candidate?.preview.commitment;
-  const pending = tasks.filter(task => task.isDone && task.pendingReflection);
   const todayIsOpen = today >= economy.activatedOn && !todayEntries.some(entry => entry.kind === 'goal-shortfall');
   const exempt = economy.exemptDays.includes(today);
   const exemptions = remainingMonthlyExemptions(economy, today);
   const mission = economy.missions.find(item => item.date === today);
   const missionProgress = mission && getMissionProgress(economy, mission);
-  const replacementTasks = candidates.flatMap(({ preview }) => preview.commitment ? [preview.commitment] : []);
-  const replacing = todayIsOpen && replacement?.day === today
-    ? commitments.find(item => item.id === replacement.id && !item.completed && !item.replacementIds) : undefined;
-  const selectedReplacements = replacementTasks.filter(task => replacement?.taskIds.includes(task.id));
-  const replacementTotal = selectedReplacements.reduce((sum, task) => sum + task.estimatedValueCents, 0);
-  const unavailableReplacement = replacement && replacement.taskIds.length !== selectedReplacements.length;
+  const recentLedger = activeDialog === 'ledger'
+    ? recentLedgerEntries(economy, today).slice().reverse().sort((a, b) => b.date.localeCompare(a.date))
+    : [];
 
   useEffect(() => {
     if (activeDialog && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -181,9 +163,9 @@ export function CastlePanel({
   const closeDialog = () => dialog.current?.close();
   const changeToday = (operation: CastleOperation) => {
     setError('');
-    onChange((current, currentTasks) => {
+    onChange(current => {
       if (today !== formatDateKey(new Date())) throw new Error('The day has changed. Please wait for today’s view to update.');
-      return operation(current, currentTasks);
+      return operation(current);
     }, setError);
   };
   const inspect = (assetId: string) => {
@@ -253,7 +235,7 @@ export function CastlePanel({
 
       {activeDialog && (
         <dialog ref={dialog} className="cp-dialog" data-panel={activeDialog} aria-labelledby={dialogTitleId}
-          onClose={() => { setActiveDialog(null); setExemptionDay(undefined); setReplacement(undefined); }}>
+          onClose={() => { setActiveDialog(null); setExemptionDay(undefined); }}>
           <header className="cp-dialog-header">
             <div>
               <h2 id={dialogTitleId}>{activeDialog === 'store' ? 'Construction store' : activeDialog === 'ledger' ? 'Ledger' : 'Accountability'}</h2>
@@ -313,64 +295,12 @@ export function CastlePanel({
                   {!mission.claimed && <button type="button" className="cp-btn cp-btn-emerald cp-work-action" disabled={!todayIsOpen || !missionProgress.ready} onClick={() => changeToday(current => claimMission(current, mission.id, today))}>Claim {money(mission.bonusCents)}</button>}
                 </section>
               )}
-                <section className="cp-card cp-work" aria-labelledby={tasksId}>
-                  <h2 id={tasksId}>Today’s commitments</h2>
-                  <p className="cp-muted">Completed work earns virtual dollars based on actual time. Commit to a task to hold yourself accountable if it is missed.</p>
-                  {candidates.length ? (
-                    <><div className="cp-commit-controls">
-                      <label>Task <select className="cp-select" value={candidate?.task.id ?? ''} onChange={event => setSelectedTask(event.target.value)}>
-                        {candidates.map(({ task, preview }) => <option key={task.id} value={task.id}>{task.text}{preview.commitment ? ` · ${preview.commitment.estimatedMinutes} min` : ' · Ineligible'}</option>)}
-                      </select></label>
-                      <button type="button" className="cp-btn cp-btn-emerald" disabled={!commitmentToAdd || !todayIsOpen} onClick={() => {
-                        if (!commitmentToAdd) return;
-                        changeToday((current, currentTasks) => {
-                          const task = currentTasks.find(item => item.id === commitmentToAdd.id);
-                          if (!task) throw new Error('This task is no longer available.');
-                          return commitOpenTask(current, task, today, commitmentToAdd.estimatedValueCents);
-                        });
-                      }}>Commit for today</button>
-                    </div>
-                    <p className="cp-muted" aria-live="polite">{commitmentToAdd ? exempt ? 'Your exemption waives today’s missed commitment penalties.' : `If missed, this commitment costs ${money(commitmentToAdd.estimatedValueCents)}. Any daily goal shortfall is charged separately.` : candidate?.preview.reason}</p></>
-                  ) : <p className="cp-muted">Open tasks will appear here.</p>}
-                  {commitments.length > 0 && <ul className="cp-work-list">{commitments.map(item => {
-                    const task = tasks.find(candidate => candidate.id === item.id);
-                    const canReplace = todayIsOpen && !item.completed && !item.replacementIds && !task?.isDone && !task?.pendingReflection
-                      && !commitments.some(parent => parent.replacementIds?.includes(item.id)) && replacementTasks.length > 0;
-                    return (
-                      <li key={item.id}><span>{item.title}</span>
-                        {item.completed ? <span>Reflected</span> : item.replacementIds ? <span>Replaced</span>
-                          : task?.isDone ? <span>Awaiting reflection</span>
-                          : task && onPartialProgress && <button type="button" className="cp-btn" onClick={() => { closeDialog(); onPartialProgress(task.id); }}>Reflect on progress</button>}
-                        {canReplace && <button type="button" className="cp-btn" aria-label={`Replace commitment: ${item.title}`} onClick={() => setReplacement({ day: today, id: item.id, taskIds: [] })}>Replace</button>}
-                      </li>
-                    );
-                  })}</ul>}
-                  {replacing && <fieldset className="cp-replacement">
-                    <legend>Replace {replacing.title}</legend>
-                    <p className="cp-muted">Choose tasks with a combined estimate of at least {money(replacing.estimatedValueCents)}. Any remaining shortfall is assessed after reflection unless today is exempt.</p>
-                    {replacementTasks.map(task => <label key={task.id}>
-                      <input type="checkbox" checked={replacement?.taskIds.includes(task.id) ?? false} onChange={event => {
-                        const checked = event.target.checked;
-                        setReplacement(current => current && ({ ...current, taskIds: checked ? [...current.taskIds, task.id] : current.taskIds.filter(id => id !== task.id) }));
-                      }} /> {task.title} · {money(task.estimatedValueCents)}
-                    </label>)}
-                    <p aria-live="polite">{unavailableReplacement ? 'A selected task is no longer available. Cancel and choose again.' : `Selected value ${money(replacementTotal)}`}</p>
-                    <div className="cp-commit-controls">
-                      <button type="button" className="cp-btn cp-btn-emerald" disabled={unavailableReplacement || replacementTotal < replacing.estimatedValueCents} onClick={() => changeToday((current, currentTasks) => substituteWithOpenTasks(current, replacing.id, today, currentTasks, selectedReplacements))}>Confirm replacement</button>
-                      <button type="button" className="cp-btn" onClick={() => setReplacement(undefined)}>Cancel</button>
-                    </div>
-                  </fieldset>}
-                  {pending.length > 0 && onReflectCompleted && (
-                    <button type="button" className="cp-btn" onClick={() => { closeDialog(); onReflectCompleted(pending.map(task => task.id)); }}>Reflect on completed tasks</button>
-                  )}
-                </section>
-
               {onEarlierGrowth && <button type="button" className="cp-btn" onClick={onEarlierGrowth}>View earlier XP progress</button>}
             </>}
             {activeDialog === 'ledger' && <>
-              {economy.ledger.length ? <ul className="cp-work-list">
-                {[...economy.ledger].reverse().map(entry => <li key={entry.id}><time dateTime={entry.date}>{entry.date}</time><span>{ledgerLabels[entry.kind]}</span><strong>{money(entry.amountCents)}</strong></li>)}
-              </ul> : <p className="cp-muted">No entries yet.</p>}
+              {recentLedger.length ? <ul className="cp-work-list">
+                {recentLedger.map(entry => <li key={entry.id}><time dateTime={entry.date}>{entry.date}</time><span>{ledgerLabels[entry.kind]}</span><strong>{money(entry.amountCents)}</strong></li>)}
+              </ul> : <p className="cp-muted">No entries in the past month.</p>}
               {historicalAssets.length > 0 && (
                 <details><summary>Historical assets ({historicalAssets.length})</summary>
                   <ul className="cp-work-list">{historicalAssets.map(asset => {

@@ -4,6 +4,10 @@ import { createCastleMaterials } from './castleTextures';
 
 export type CastleCameraCommand = 'left' | 'right' | 'in' | 'out' | 'reset' | 'pan-up' | 'pan-down' | 'pan-left' | 'pan-right';
 
+const OVERVIEW_YAW = 0;
+const OVERVIEW_PITCH = 0.12;
+const OVERVIEW_TARGET_HEIGHT = 0.161;
+
 /** Move the look target in camera space while keeping it within the castle grounds. */
 export function panCastleTarget(
   target: THREE.Vector3,
@@ -41,7 +45,7 @@ function fitOverview(
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const up = new THREE.Vector3().crossVectors(view, right);
   // Reserve a small edge margin while letting the fortress use more of the full-page viewport.
-  const tanVertical = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.95;
+  const tanVertical = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.925;
   const tanHorizontal = tanVertical * camera.aspect;
   const point = new THREE.Vector3();
   let distance = 1;
@@ -285,10 +289,14 @@ export function mountCastleScene(
     };
     updateOwnership(initialOwnership, false);
 
-    const target = world.center.clone();
+    // Look down the main entrance at a low angle, with room for the skyline.
+    const overviewTarget = world.center.clone();
+    overviewTarget.y = worldBounds.min.y + span.y * OVERVIEW_TARGET_HEIGHT;
+    const target = overviewTarget.clone();
     const desiredTarget = target.clone();
-    let yaw = 0.57;
-    let pitch = 0.42;
+    let yaw = OVERVIEW_YAW;
+    let pitch = OVERVIEW_PITCH;
+    let atOverview = true;
     let distance = 0;
     let desiredDistance = 0;
     let selectedId: string | undefined;
@@ -302,6 +310,7 @@ export function mountCastleScene(
     const inspect = (id: string) => {
       const bounds = boundsById.get(id);
       if (!bounds) return;
+      atOverview = false;
       selectedId = id;
       dirty = true;
       selection.box.copy(bounds).expandByScalar(0.08);
@@ -313,14 +322,16 @@ export function mountCastleScene(
     const reset = () => {
       selectedId = undefined;
       selection.visible = false;
-      yaw = 0.57;
-      pitch = 0.42;
-      desiredTarget.copy(world.center);
-      desiredDistance = fitOverview(boundsById.values(), world.center, yaw, pitch, camera);
+      atOverview = true;
+      yaw = OVERVIEW_YAW;
+      pitch = OVERVIEW_PITCH;
+      desiredTarget.copy(overviewTarget);
+      desiredDistance = fitOverview(boundsById.values(), overviewTarget, yaw, pitch, camera);
       dirty = true;
     };
     const command = (action: CastleCameraCommand) => {
-      if (action === 'reset') reset();
+      if (action === 'reset') return reset();
+      atOverview = false;
       if (action === 'left') yaw -= 0.22;
       if (action === 'right') yaw += 0.22;
       if (action === 'in') desiredDistance = Math.max(2, desiredDistance * 0.85);
@@ -344,11 +355,10 @@ export function mountCastleScene(
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       if (selectedId) inspect(selectedId);
-      else if (firstLayout) reset();
+      else if (firstLayout || atOverview) reset();
       else desiredDistance *= fitDistance(world.radius) / oldFit;
       if (firstLayout) distance = desiredDistance;
     };
-    reset();
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
     releases.push(() => resizeObserver.disconnect());
@@ -372,6 +382,7 @@ export function mountCastleScene(
       if (!pointer || pointer.id !== event.pointerId) return;
       pointer.dragged ||= Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) > 5;
       if (pointer.dragged) {
+        atOverview = false;
         dirty = true;
         yaw -= (event.clientX - pointer.x) * 0.008;
         pitch = THREE.MathUtils.clamp(pitch + (event.clientY - pointer.y) * 0.006, 0.12, 1.35);
@@ -396,6 +407,7 @@ export function mountCastleScene(
     const wheel = (event: WheelEvent) => {
       if (lost || (!event.deltaX && !event.deltaY)) return;
       event.preventDefault();
+      atOverview = false;
       const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
         : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? container.clientHeight : 1;
       const deltaX = event.deltaX * unit;

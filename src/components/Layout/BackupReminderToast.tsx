@@ -16,7 +16,7 @@ export const BackupReminderToast: React.FC<BackupReminderToastProps> = ({
   return (
     <div
       role="alert"
-      className="group fixed bottom-4 left-4 z-[80]"
+      className="group"
     >
       <div className="relative">
         <button

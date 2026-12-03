@@ -1,4 +1,4 @@
-import { purchaseAsset, validateCastleEconomy, type CastleEconomy } from './castleEconomy';
+import { hasLedgerEntry, purchaseAsset, validateCastleEconomy, type CastleEconomy } from './castleEconomy';
 import { BLUEPRINT_PARTS, CASTLE_DISTRICTS, type BlueprintPart, type CastleDistrict } from './castleBlueprintCatalog';
 
 export { BLUEPRINT_PARTS, CASTLE_DISTRICTS };
@@ -45,6 +45,13 @@ function canonicalPart(part: BlueprintPart): BlueprintPart {
 export function getDisciplineDays(economy: CastleEconomy, today: string): number {
   checkDate(today);
   const earnings = new Map<string, bigint>();
+  for (const item of economy.ledgerArchive?.workEarningsByDay ?? []) {
+    checkDate(item.date);
+    if (item.date >= economy.activatedOn && item.date <= today) {
+      if (!Number.isSafeInteger(item.amountCents) || item.amountCents < 0) throw new Error('Invalid work earning');
+      earnings.set(item.date, (earnings.get(item.date) ?? 0n) + BigInt(item.amountCents));
+    }
+  }
   const seen = new Set<string>();
   for (const entry of economy.ledger) {
     if (seen.has(entry.id)) continue;
@@ -95,7 +102,7 @@ export function getBlueprintLockReason(economy: CastleEconomy, part: BlueprintPa
   const owned = getOwnedBlueprintIds(economy);
   if (owned.has(canonical.id)) return undefined;
   if (today < economy.activatedOn) return 'Date precedes activation.';
-  if (economy.ledger.some(entry => entry.id === `shortfall:${today}`)) return 'Day has already settled.';
+  if (hasLedgerEntry(economy, `shortfall:${today}`)) return 'Day has already settled.';
   const missing = missingDistrictPieces(canonical.district, owned);
   if (missing > 0) return `Own ${missing} more ${missing === 1 ? 'asset' : 'assets'} in ${CASTLE_DISTRICTS[canonical.district - 2].label}.`;
   return undefined;

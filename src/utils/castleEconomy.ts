@@ -30,6 +30,19 @@ export interface CastleEconomy {
   assets: CastleAsset[];
   missions: CastleMission[];
   missionDraws: string[];
+  /** Compact all-time accounting retained after old detailed ledger rows are pruned. */
+  ledgerArchive?: EconomyLedgerArchive;
+}
+
+export interface EconomyLedgerArchive {
+  balanceCents: number;
+  /** Tombstones keep retries idempotent after the corresponding detail row is removed. */
+  entryIds: string[];
+  /** Work earnings by date preserve the qualifying-work-day count. */
+  workEarningsByDay: Array<{ date: string; amountCents: number }>;
+  /** Partial-work totals preserve the completion credit calculation. */
+  progressByCommitment: Array<{ date: string; taskId: string; amountCents: number }>;
+  settledThroughDay?: string;
 }
 
 function dateNumber(day: string): number {
@@ -40,12 +53,94 @@ function dateNumber(day: string): number {
 }
 
 function dayIsSettled(state: CastleEconomy, day: string): boolean {
-  return state.ledger.some(entry => entry.id === `shortfall:${day}`);
+  return hasLedgerEntry(state, `shortfall:${day}`);
+}
+
+export function hasLedgerEntry(state: CastleEconomy, id: string): boolean {
+  return state.ledger.some(entry => entry.id === id) || !!state.ledgerArchive?.entryIds.includes(id);
+}
+
+/** The detailed ledger covers the current date and the same date one calendar month earlier. */
+export function ledgerRetentionCutoff(today: string): string {
+  const date = new Date(dateNumber(today));
+  const targetMonth = date.getUTCMonth() - 1;
+  const year = date.getUTCFullYear() + Math.floor(targetMonth / 12);
+  const month = ((targetMonth % 12) + 12) % 12;
+  const day = Math.min(date.getUTCDate(), new Date(Date.UTC(year, month + 1, 0)).getUTCDate());
+  return new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
+}
+
+export function recentLedgerEntries(state: CastleEconomy, today: string): EconomyEntry[] {
+  const cutoff = ledgerRetentionCutoff(today);
+  return state.ledger.filter(entry => entry.date >= cutoff);
+}
+
+function addSafe(left: number, right: number): number {
+  const sum = left + right;
+  if (!Number.isSafeInteger(sum)) throw new Error('Castle economy total exceeds safe whole cents');
+  return sum;
+}
+
+function settledThroughDay(state: CastleEconomy): string | undefined {
+  if (state.ledgerArchive?.settledThroughDay) return state.ledgerArchive.settledThroughDay;
+  let latest: string | undefined;
+  for (let stamp = dateNumber(state.activatedOn); ; stamp += 86400000) {
+    const day = new Date(stamp).toISOString().slice(0, 10);
+    if (!hasLedgerEntry(state, `shortfall:${day}`)) break;
+    latest = day;
+  }
+  return latest;
+}
+
+/** Prune settled detail older than one calendar month while keeping balances and retry guards. */
+export function pruneLedger(state: CastleEconomy, today: string): CastleEconomy {
+  const cutoff = ledgerRetentionCutoff(today);
+  const old = state.ledger.filter(entry => entry.date < cutoff && dayIsSettled(state, entry.date));
+  if (!old.length) return state;
+  const keep = state.ledger.filter(entry => !old.includes(entry));
+  const previous = state.ledgerArchive;
+  const entryIds = new Set(previous?.entryIds ?? []);
+  const workByDay = new Map((previous?.workEarningsByDay ?? []).map(item => [item.date, item.amountCents]));
+  const progressByKey = new Map((previous?.progressByCommitment ?? []).map(item => [`${item.date}\u0000${item.taskId}`, item.amountCents]));
+  let archivedBalance = previous?.balanceCents ?? 0;
+  for (const entry of old) {
+    archivedBalance = addSafe(archivedBalance, entry.amountCents);
+    entryIds.add(entry.id);
+    if (entry.kind !== 'earning') continue;
+    if (/^earning:(?:commitment|task|progress):/.test(entry.id)) {
+      workByDay.set(entry.date, addSafe(workByDay.get(entry.date) ?? 0, entry.amountCents));
+    }
+    const progressCommitment = state.commitments
+      .filter(item => entry.id.startsWith(`earning:progress:${item.date}:${item.id}:`))
+      .sort((a, b) => b.id.length - a.id.length)[0];
+    if (progressCommitment) {
+      const key = `${progressCommitment.date}\u0000${progressCommitment.id}`;
+      progressByKey.set(key, addSafe(progressByKey.get(key) ?? 0, entry.amountCents));
+    }
+  }
+  const progressByCommitment = [...progressByKey].map(([key, amountCents]) => {
+    const [date, taskId] = key.split('\u0000');
+    return { date, taskId, amountCents };
+  });
+  const through = settledThroughDay(state);
+  const ledgerArchive: EconomyLedgerArchive = {
+    balanceCents: archivedBalance,
+    entryIds: [...entryIds],
+    workEarningsByDay: [...workByDay].map(([date, amountCents]) => ({ date, amountCents })),
+    progressByCommitment,
+    ...(through ? { settledThroughDay: through } : {}),
+  };
+  return { ...state, ledger: keep, ledgerArchive };
 }
 
 function taskWasCompleted(state: CastleEconomy, taskId: string): boolean {
+  const exactArchivedEarning = state.ledgerArchive?.entryIds.some(id => {
+    const match = /^earning:task:\d{4}-\d{2}-\d{2}:(.+)$/.exec(id);
+    return match?.[1] === taskId;
+  });
   return state.commitments.some(item => item.id === taskId && item.completed)
-    || state.ledger.some(entry => entry.kind === 'earning' && entry.id === `earning:task:${entry.date}:${taskId}`);
+    || state.ledger.some(entry => entry.kind === 'earning' && entry.id === `earning:task:${entry.date}:${taskId}`)
+    || !!exactArchivedEarning;
 }
 
 export function findReflectionCommitment(state: CastleEconomy, task: Pick<QuickNote, 'id' | 'completedOn'>, throughDay: string): Commitment | undefined {
@@ -92,6 +187,44 @@ export function validateCastleEconomy(value: unknown): CastleEconomy {
       if (!entry.id || ids.has(entry.id) || !Number.isSafeInteger(entry.amountCents)
         || !['goal-shortfall', 'earning', 'missed-commitment', 'replacement-shortfall', 'asset-purchase'].includes(entry.kind)) return fail();
       ids.add(entry.id);
+    }
+    if (data.ledgerArchive !== undefined) {
+      const archive = data.ledgerArchive;
+      if (!archive || !Number.isSafeInteger(archive.balanceCents) || !Array.isArray(archive.entryIds)
+        || !Array.isArray(archive.workEarningsByDay) || !Array.isArray(archive.progressByCommitment)) return fail();
+      const archivedIds = new Set<string>();
+      for (const id of archive.entryIds) {
+        if (typeof id !== 'string' || !id || archivedIds.has(id) || ids.has(id)) return fail();
+        archivedIds.add(id);
+      }
+      const workDays = new Set<string>();
+      for (const item of archive.workEarningsByDay) {
+        dateNumber(item.date);
+        if (workDays.has(item.date) || !Number.isSafeInteger(item.amountCents) || item.amountCents < 0) return fail();
+        workDays.add(item.date);
+      }
+      const progressKeys = new Set<string>();
+      for (const item of archive.progressByCommitment) {
+        dateNumber(item.date);
+        const key = `${item.date}\u0000${item.taskId}`;
+        if (!item.taskId || progressKeys.has(key) || !Number.isSafeInteger(item.amountCents) || item.amountCents < 0) return fail();
+        progressKeys.add(key);
+      }
+      if (archive.settledThroughDay !== undefined) {
+        const through = dateNumber(archive.settledThroughDay);
+        const activated = dateNumber(data.activatedOn);
+        if (through < activated) return fail();
+        const closedDays = new Set<string>();
+        for (const id of [...ids, ...archivedIds]) {
+          const match = /^shortfall:(\d{4}-\d{2}-\d{2})$/.exec(id);
+          if (!match) continue;
+          const shortfallDate = dateNumber(match[1]);
+          if (shortfallDate < activated || shortfallDate > through) return fail();
+          closedDays.add(match[1]);
+        }
+        const expectedClosedDays = Math.floor((through - activated) / 86400000) + 1;
+        if (closedDays.size !== expectedClosedDays) return fail();
+      }
     }
     for (const day of data.exemptDays) dateNumber(day);
     const assetIds = new Set<string>();
@@ -148,7 +281,7 @@ export function activateEconomy(goalCents: number, today: string): CastleEconomy
 }
 
 export function balanceCents(state: CastleEconomy): number {
-  return state.ledger.reduce((total, entry) => total + entry.amountCents, 0);
+  return state.ledger.reduce((total, entry) => total + entry.amountCents, state.ledgerArchive?.balanceCents ?? 0);
 }
 
 export function netWorthCents(state: CastleEconomy): number {
@@ -159,7 +292,7 @@ export function purchaseAsset(state: CastleEconomy, asset: CastleAsset, day: str
   dateNumber(day);
   if (!asset.id || !asset.label.trim() || !Number.isSafeInteger(asset.priceCents) || asset.priceCents <= 0) throw new Error('Invalid castle asset');
   if (state.assets.some(item => item.id === asset.id)) return state;
-  if (state.ledger.some(entry => entry.id === `asset:${asset.id}`)) throw new Error('A purchase record already exists without matching ownership; restore a consistent backup before purchasing this addition.');
+  if (hasLedgerEntry(state, `asset:${asset.id}`)) throw new Error('A purchase record already exists without matching ownership; restore a consistent backup before purchasing this addition.');
   if (day < state.activatedOn || dayIsSettled(state, day)) throw new Error('Day has already settled');
   if (balanceCents(state) < asset.priceCents) throw new Error('Insufficient balance');
   return { ...state, assets: [...state.assets, asset], ledger: [...state.ledger, { id: `asset:${asset.id}`, date: day, amountCents: -asset.priceCents, kind: 'asset-purchase' }] };
@@ -200,8 +333,11 @@ export function getMissionProgress(state: CastleEconomy, mission: CastleMission)
 export function settlePastDays(state: CastleEconomy, today: string): CastleEconomy {
   const end = dateNumber(today);
   const existing = new Set(state.ledger.map(entry => entry.id));
+  for (const id of state.ledgerArchive?.entryIds ?? []) existing.add(id);
   const ledger = [...state.ledger];
-  for (let stamp = dateNumber(state.activatedOn); stamp < end; stamp += 86400000) {
+  const settledThrough = settledThroughDay(state);
+  const start = settledThrough ? dateNumber(settledThrough) + 86400000 : dateNumber(state.activatedOn);
+  for (let stamp = start; stamp < end; stamp += 86400000) {
     const day = new Date(stamp).toISOString().slice(0, 10);
     const id = `shortfall:${day}`;
     if (existing.has(id)) continue;
@@ -226,7 +362,14 @@ export function settlePastDays(state: CastleEconomy, today: string): CastleEcono
       }
     }
   }
-  return ledger.length === state.ledger.length ? state : { ...state, ledger };
+  let settled = ledger.length === state.ledger.length ? state : { ...state, ledger };
+  if (settled.ledgerArchive && end > dateNumber(state.activatedOn)) {
+    const closedThrough = new Date(end - 86400000).toISOString().slice(0, 10);
+    if (settled.ledgerArchive.settledThroughDay !== closedThrough) {
+      settled = { ...settled, ledgerArchive: { ...settled.ledgerArchive, settledThroughDay: closedThrough } };
+    }
+  }
+  return pruneLedger(settled, today);
 }
 
 /** Only the caller's current local day may be exempted. */
@@ -234,7 +377,7 @@ export function useExemption(state: CastleEconomy, day: string, today: string): 
   dateNumber(day);
   dateNumber(today);
   if (day !== today) throw new Error('Exemptions apply only to the current day');
-  if (day < state.activatedOn || state.ledger.some(entry => entry.id === `shortfall:${day}`)) throw new Error('Day has already settled');
+  if (day < state.activatedOn || dayIsSettled(state, day)) throw new Error('Day has already settled');
   if (state.exemptDays.includes(day)) throw new Error('Day is already exempt');
   if (remainingMonthlyExemptions(state, day) === 0) throw new Error('No exemptions remain this month');
   return { ...state, exemptDays: [...state.exemptDays, day] };
@@ -250,7 +393,12 @@ export function changeDailyGoal(state: CastleEconomy, amountCents: number, today
   if (today < state.activatedOn) throw new Error('Date precedes activation');
   const effectiveOn = new Date(stamp + 86400000).toISOString().slice(0, 10);
   dateNumber(effectiveOn);
-  if (state.ledger.some(entry => entry.kind === 'goal-shortfall' && entry.date >= today)) throw new Error('Cannot change settled history');
+  const settledAtOrAfterToday = state.ledger.some(entry => entry.kind === 'goal-shortfall' && entry.date >= today)
+    || !!state.ledgerArchive?.entryIds.some(id => {
+      const match = /^shortfall:(\d{4}-\d{2}-\d{2})$/.exec(id);
+      return !!match && match[1] >= today;
+    });
+  if (settledAtOrAfterToday) throw new Error('Cannot change settled history');
   return { ...state, goalChanges: [...state.goalChanges.filter(change => change.effectiveOn !== effectiveOn), { effectiveOn, amountCents }].sort((a, b) => a.effectiveOn.localeCompare(b.effectiveOn)) };
 }
 
@@ -262,7 +410,7 @@ export function recordEarning(state: CastleEconomy, sourceId: string, day: strin
 
 function appendEarning(state: CastleEconomy, sourceId: string, day: string, amountCents: number): CastleEconomy {
   const id = `earning:${sourceId}`;
-  if (state.ledger.some(entry => entry.id === id)) return state;
+  if (hasLedgerEntry(state, id)) return state;
   if (dayIsSettled(state, day)) throw new Error('Day has already settled');
   return { ...state, ledger: [...state.ledger, { id, date: day, amountCents, kind: 'earning' }] };
 }
@@ -305,7 +453,7 @@ function validateNewCommitment(state: CastleEconomy, task: NewCommitment): void 
   dateNumber(task.date);
   if (!task.id || !task.title.trim() || !Number.isSafeInteger(task.estimatedValueCents) || task.estimatedValueCents <= 0 || task.date < state.activatedOn) throw new Error('Invalid commitment');
   if (task.estimatedMinutes !== undefined && !validTaskMinutes(task.estimatedMinutes)) throw new Error('Invalid time estimate');
-  if (state.ledger.some(entry => entry.id === `shortfall:${task.date}`)) throw new Error('Day has already settled');
+  if (dayIsSettled(state, task.date)) throw new Error('Day has already settled');
   if (taskWasCompleted(state, task.id)) throw new Error('Task is already complete');
   if (state.commitments.some(item => item.id === task.id && item.date === task.date)) throw new Error('Task already committed');
 }
@@ -337,9 +485,10 @@ export function completeCommitment(state: CastleEconomy, taskId: string, day: st
   if (!commitment) throw new Error('Commitment not found');
   if (commitment.replacementIds) throw new Error('Commitment has been replaced');
   if (taskWasCompleted(state, taskId)) return state;
-  const prior = state.ledger.filter(entry => entry.id.startsWith(`earning:progress:${day}:${taskId}:`)).reduce((sum, entry) => sum + entry.amountCents, 0);
+  const prior = (state.ledgerArchive?.progressByCommitment.find(item => item.date === day && item.taskId === taskId)?.amountCents ?? 0)
+    + state.ledger.filter(entry => entry.id.startsWith(`earning:progress:${day}:${taskId}:`)).reduce((sum, entry) => sum + entry.amountCents, 0);
   if (!Number.isSafeInteger(actualValueCents) || actualValueCents < 0 || actualValueCents < prior) throw new Error('Actual value cannot be below previously credited progress');
-  if (state.ledger.some(entry => entry.id === `shortfall:${day}`)) throw new Error('Day has already settled');
+  if (dayIsSettled(state, day)) throw new Error('Day has already settled');
   const remaining = actualValueCents - prior;
   const withEarning = remaining ? recordEarning(state, `commitment:${day}:${taskId}`, day, remaining) : state;
   return { ...withEarning, commitments: state.commitments.map(item => item === commitment ? { ...item, completed: true, actualValueCents } : item) };
@@ -349,7 +498,7 @@ export function completeCommitment(state: CastleEconomy, taskId: string, day: st
 export function substituteCommitment(state: CastleEconomy, taskId: string, day: string, replacements: NewCommitment[]): CastleEconomy {
   const original = state.commitments.find(item => item.id === taskId && item.date === day);
   if (!original || original.completed || original.replacementIds) throw new Error('An unfinished commitment is required');
-  if (state.ledger.some(entry => entry.id === `shortfall:${day}`)) throw new Error('Day has already settled');
+  if (dayIsSettled(state, day)) throw new Error('Day has already settled');
   if (state.commitments.some(item => item.date === day && item.replacementIds?.includes(taskId))) throw new Error('Replacement commitments cannot be substituted again');
   if (!replacements.length || replacements.some(item => item.date !== day) || replacements.reduce((sum, item) => sum + item.estimatedValueCents, 0) < original.estimatedValueCents) throw new Error('Replacement value must meet the original value');
   let next = state;
@@ -372,11 +521,15 @@ export function recordPartialProgress(state: CastleEconomy, taskId: string, day:
 }
 
 function priorProgressCents(state: CastleEconomy, taskId: string): number {
+  const archived = (state.ledgerArchive?.progressByCommitment ?? []).filter(item => item.taskId === taskId)
+    .reduce((sum, item) => sum + item.amountCents, 0);
   return state.ledger.reduce((sum, entry) => {
     if (entry.kind !== 'earning') return sum;
-    const progressKey = /^earning:progress:\d{4}-\d{2}-\d{2}:(.*):[^:]+$/.exec(entry.id);
-    return progressKey?.[1] === taskId ? sum + entry.amountCents : sum;
-  }, 0);
+    const progressCommitment = state.commitments
+      .filter(item => entry.id.startsWith(`earning:progress:${item.date}:${item.id}:`))
+      .sort((a, b) => b.id.length - a.id.length)[0];
+    return progressCommitment?.id === taskId ? sum + entry.amountCents : sum;
+  }, archived);
 }
 
 function uncreditedReflectionCents(state: CastleEconomy, task: QuickNote, totalCents: number, day: string): number {
