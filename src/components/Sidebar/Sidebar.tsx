@@ -44,6 +44,8 @@ export interface SidebarProps {
   onRejectSuggestion?: (candidate: RecommendationCandidate) => void;
   onNextSuggestion?: () => void;
   onManageSources?: () => void;
+  onPrefetchTasks?: () => void;
+  onPrefetchGrowth?: () => void;
   // Legacy props kept optional for backward compatibility
   folders?: Folder[];
   links?: LinkItem[];
@@ -83,6 +85,8 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
   onRejectSuggestion,
   onNextSuggestion,
   onManageSources,
+  onPrefetchTasks,
+  onPrefetchGrowth,
 }) => {
   const GrowthIcon = castleActive ? CastleTurret : Trophy;
   const activeHero = useMemo(() => {
@@ -149,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
   return (
     <>
       <aside
-        className={`relative h-full bg-white/80 dark:bg-serene-surface-dark/95 backdrop-blur-md border-r border-serene-border-light dark:border-serene-border-dark hidden md:flex flex-col shrink-0 transition-all duration-300 select-none ${
+        className={`relative h-full bg-transparent border-r border-serene-border-light dark:border-serene-border-dark hidden md:flex flex-col shrink-0 transition-all duration-300 select-none ${
           isCollapsed ? 'w-[76px]' : 'w-64 lg:w-72'
         }`}
       >
@@ -200,6 +204,8 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
             <button
               type="button"
               onClick={() => onSelectView?.('tasks')}
+              onPointerEnter={onPrefetchTasks}
+              onFocus={onPrefetchTasks}
               title={isCollapsed ? `Tasks (${pendingTasksCount} pending)` : undefined}
               aria-label={`Tasks (${pendingTasksCount} pending)`}
               className={`relative flex items-center transition-all cursor-pointer ${
@@ -250,6 +256,8 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
             <button
               type="button"
               onClick={() => onSelectView?.('growth')}
+              onPointerEnter={onPrefetchGrowth}
+              onFocus={onPrefetchGrowth}
               title={isCollapsed ? (castleActive ? 'Your castle' : `Growth & Mastery (${heroLevelBadge})`) : undefined}
               className={`relative flex items-center transition-all cursor-pointer ${
                 isCollapsed

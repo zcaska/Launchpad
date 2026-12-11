@@ -52,7 +52,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 pointer-events-auto">
           {/* Backdrop */}
           <motion.div
-            className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 z-[100] bg-black/50"
             variants={modalBackdropVariants}
             initial="initial"
             animate="animate"

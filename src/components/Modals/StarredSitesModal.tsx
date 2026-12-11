@@ -21,7 +21,7 @@ interface StarredSitesModalProps {
   onFollowUp?: (item: StarredSuggestion) => void;
 }
 
-export const StarredSitesModal: React.FC<StarredSitesModalProps> = ({
+export const StarredSitesModal: React.FC<StarredSitesModalProps> = React.memo(({
   isOpen,
   items,
   onClose,
@@ -99,7 +99,7 @@ export const StarredSitesModal: React.FC<StarredSitesModalProps> = ({
       {isOpen && (
         <div className="fixed inset-0 z-[100] hidden md:flex items-center justify-center p-6">
           <motion.div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -369,4 +369,4 @@ export const StarredSitesModal: React.FC<StarredSitesModalProps> = ({
       )}
     </AnimatePresence>
   );
-};
+});

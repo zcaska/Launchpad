@@ -279,11 +279,11 @@ const oldDevice = { ...local, settings: { ...local.settings, theme: 'dark' as co
 row = { revision: 'before-upgrade', snapshot: oldDevice };
 const oldRow = await readCloudRecord(client, userId);
 assert(oldRow);
-const deviceSettings = { ...DEFAULT_SEED_DATA.settings, theme: 'light' as const };
+const deviceSettings = { ...DEFAULT_SEED_DATA.settings, theme: 'dark' as const };
 const deviceLocal = { ...local, settings: { ...local.settings, theme: deviceSettings.theme } };
 cache.set(STORAGE_KEY, JSON.stringify(deviceLocal));
 const fresh = initialCloudRecord(oldRow);
-assert.equal(fresh.data.settings.theme, 'light');
+assert.equal(fresh.data.settings.theme, 'dark');
 assert.equal(fresh.data.settings.openRouter.apiKey, deviceSettings.openRouter.apiKey);
 assert.deepEqual(fresh.data.castleEconomy, economy, 'pre-upgrade history is recoverable on first open');
 const phone = { ...fresh.data, settings: { ...deviceSettings, compactView: !deviceSettings.compactView }, scratchpadText: 'Private phone note' };
@@ -314,7 +314,7 @@ assert.deepEqual(copied.quickNotes, local.quickNotes);
 assert.deepEqual(copied.castleEconomy, local.castleEconomy, 'copy local includes castle state, purchases, and ledger');
 assert.equal(copied.scratchpadText, '', 'scratchpad starts fresh on the new cloud account');
 assert.equal(copied.settings.openRouter.apiKey, DEFAULT_SEED_DATA.settings.openRouter.apiKey);
-assert.equal(emptyAccount.data.settings.theme, 'light');
+assert.equal(emptyAccount.data.settings.theme, 'dark');
 assert.equal(emptyAccount.data.castleEconomy, undefined);
 assert.deepEqual(initialCloudRecord(remoteEdit, deviceLocal).data.quickNotes, remoteEdit.data.quickNotes,
   'Guests signing into an existing cloud workspace never replace its tasks');

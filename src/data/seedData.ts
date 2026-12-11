@@ -152,7 +152,7 @@ export const DEFAULT_SEED_DATA: AppData = {
   },
   learnedPreferences: DEFAULT_INITIAL_PREFERENCES,
   settings: {
-    theme: 'system',
+    theme: 'dark',
     clockFormat: '12h',
     showQuotes: true,
     openInNewTab: true,

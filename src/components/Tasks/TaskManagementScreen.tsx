@@ -343,8 +343,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     switch (tab) {
       case 'All':
         return isActive
-          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-semibold shadow-xs'
-          : 'bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700';
+          ? 'bg-serene-primary/15 text-serene-primary-dark border border-serene-primary/30 font-semibold'
+          : 'bg-transparent text-slate-500 dark:text-slate-400 border border-transparent hover:bg-white/5 dark:hover:text-slate-200';
       case 'Urgent':
         return isActive
           ? 'bg-red-600 text-white font-bold shadow-xs ring-2 ring-red-400/40'
@@ -619,7 +619,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   return (
     <div className="w-full flex flex-col h-full bg-serene-bg-light dark:bg-serene-bg-dark text-serene-text-primary dark:text-serene-text-darkPrimary overflow-hidden">
       {/* 1. TOP HEADER & OVERVIEW BAR */}
-      <header className="tasks-toolbar w-full shrink-0 min-w-0 bg-white dark:bg-serene-surface-dark border-b border-serene-border-light dark:border-serene-border-dark px-3 sm:px-6 py-3.5 sm:py-4 shadow-subtle transition-colors">
+      <header className="tasks-toolbar w-full shrink-0 min-w-0 bg-transparent px-3 sm:px-6 py-2.5 sm:py-3">
         <div data-date-range={hasPeriodBudget && period !== "Today" ? true : undefined} className="tasks-toolbar-heading w-full min-w-0 flex items-center justify-between gap-2 sm:gap-4">
           
           {/* Left: Back button + Title */}
@@ -627,7 +627,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
             {onBackToDashboard && (
               <button
                 onClick={onBackToDashboard}
-                className="tasks-back p-1.5 sm:p-2 rounded-xl bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark hover:bg-black/5 dark:hover:bg-white/10 text-serene-text-secondary dark:text-serene-text-darkSecondary border border-serene-border-light dark:border-serene-border-dark transition-all shrink-0"
+                className="tasks-back p-1.5 sm:p-2 rounded-full bg-transparent hover:bg-white/5 text-serene-text-secondary dark:text-serene-text-darkSecondary border border-transparent transition-colors shrink-0"
                 title="Back to Main Dashboard"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -635,7 +635,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
             )}
 
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-              <div className="p-1.5 rounded-lg bg-serene-primary-soft dark:bg-serene-primary/20 text-serene-primary dark:text-serene-primary-dark shrink-0">
+              <div className="text-serene-primary dark:text-serene-primary-dark shrink-0">
                 <ListTodo className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <h1 ref={tasksHeading} tabIndex={-1} className="text-base sm:text-lg lg:text-xl font-bold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary truncate">
@@ -677,7 +677,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                         const input = (e.currentTarget as HTMLElement).querySelector('input[type="date"]') as HTMLInputElement | null;
                         triggerPicker(input);
                       }}
-                      className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs font-semibold dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark focus-within:ring-2 focus-within:ring-serene-primary cursor-pointer"
+                      className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-transparent px-2 text-xs font-semibold dark:border-serene-border-dark focus-within:ring-2 focus-within:ring-serene-primary cursor-pointer"
                     >
                       <Calendar className="mr-1.5 hidden max-md:block" size={15} aria-hidden="true" />
                       {formatDDMMMYY(customRange?.start ?? range.start)}
@@ -697,7 +697,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                         const input = (e.currentTarget as HTMLElement).querySelector('input[type="date"]') as HTMLInputElement | null;
                         triggerPicker(input);
                       }}
-                      className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs font-semibold dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark focus-within:ring-2 focus-within:ring-serene-primary cursor-pointer"
+                      className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-transparent px-2 text-xs font-semibold dark:border-serene-border-dark focus-within:ring-2 focus-within:ring-serene-primary cursor-pointer"
                     >
                       {formatDDMMMYY(customRange?.start ?? range.start)}
                       <input
@@ -714,7 +714,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                         const input = (e.currentTarget as HTMLElement).querySelector('input[type="date"]') as HTMLInputElement | null;
                         triggerPicker(input);
                       }}
-                      className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs font-semibold dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark focus-within:ring-2 focus-within:ring-serene-primary cursor-pointer"
+                      className="relative inline-flex min-h-[34px] sm:min-h-[32px] items-center rounded-lg border border-serene-border-light bg-transparent px-2 text-xs font-semibold dark:border-serene-border-dark focus-within:ring-2 focus-within:ring-serene-primary cursor-pointer"
                     >
                       {formatDDMMMYY(customRange?.end ?? defaultEndInclusive)}
                       <input
@@ -735,7 +735,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                 aria-label="Task time period"
                 value={period}
                 onChange={(event) => setPeriod(event.target.value as TaskPeriod)}
-                className="min-h-[34px] sm:min-h-[32px] min-w-[76px] sm:min-w-[88px] rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs sm:text-sm text-serene-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark dark:text-serene-text-darkPrimary"
+                className="min-h-[34px] sm:min-h-[32px] min-w-[76px] sm:min-w-[88px] rounded-lg border border-serene-border-light bg-transparent px-2 text-xs sm:text-sm text-serene-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:border-serene-border-dark dark:text-serene-text-darkPrimary"
               >
                 {taskPeriods.map((value) => (
                   <option key={value} value={value}>{value}</option>
@@ -748,19 +748,10 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
         {rangeError && <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">{rangeError}</p>}
 
         {/* Tablet Status Metrics 3-Column Symmetrical Grid (on md to lg) */}
-        <div className="hidden md:grid grid-cols-3 gap-2 w-full lg:hidden mt-2.5">
-          <div className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark text-[11px] sm:text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
-            <span className="truncate"><strong>{loadSummary.pendingCount}</strong> pending</span>
-          </div>
-          <div className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/50 dark:border-emerald-900/40 text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-400">
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate"><strong>{totalCompleted}</strong> done</span>
-          </div>
-          <div className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl bg-serene-primary-soft/60 dark:bg-serene-primary/15 border border-serene-primary/20 dark:border-serene-primary/30 text-[11px] sm:text-xs text-serene-primary dark:text-serene-primary-dark font-mono">
-            <Clock className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate"><strong>{loadSummary.formattedPending}</strong> load</span>
-          </div>
+        <div className="hidden md:flex lg:hidden flex-wrap items-center gap-x-4 gap-y-1 w-full mt-2 text-xs text-serene-text-muted">
+          <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" /><strong>{loadSummary.pendingCount}</strong> pending</span>
+          <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><strong>{totalCompleted}</strong> done</span>
+          <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-serene-primary-dark shrink-0" /><strong>{loadSummary.formattedPending}</strong> load</span>
         </div>
 
         {hasPeriodBudget ? (
@@ -787,13 +778,13 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
         ) : null}
 
         {/* 2. SUB-BAR: Filter Tabs & Budget Summary */}
-        <div className="tasks-filter w-full min-w-0 flex flex-col sm:flex-row sm:items-center justify-between lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3 mt-3.5 pt-3 border-t border-serene-border-light/60 dark:border-serene-border-dark/60">
+        <div className="tasks-filter w-full min-w-0 flex flex-col sm:flex-row sm:items-center justify-between lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2.5 mt-2.5 pt-0">
           <label className="tasks-filter-picker flex w-full items-center gap-2 text-sm font-semibold md:hidden">
             <span className="flex items-center gap-2"><FunnelSimple size={16} aria-hidden="true" /> Filters</span>
             <select
               value={activeTab}
               onChange={(event) => setActiveTab(event.target.value as FilterTab)}
-              className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-3 text-base dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark"
+              className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-serene-border-light bg-transparent px-3 text-base dark:border-serene-border-dark"
             >
               {taskFilterTabs.map((tab) => (
                 <option key={tab} value={tab}>{tab} ({taskTabCount(projection, tab)})</option>
@@ -868,7 +859,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           </div>
 
           {hasPeriodBudget && (
-            <div className="hidden lg:flex lg:justify-self-center min-w-0 items-center justify-center gap-3 xl:gap-5 px-2 py-2 text-base xl:text-xl leading-tight" aria-live="polite">
+            <div className="hidden lg:flex lg:justify-self-center min-w-0 items-center justify-center gap-3 xl:gap-5 px-2 py-1 text-sm xl:text-base leading-tight" aria-live="polite">
               <span className="whitespace-nowrap"><strong>{formatPeriodMinutes(range.availableMinutes)}</strong> Available</span>
               <span className="text-serene-text-muted">·</span>
               <span className="whitespace-nowrap"><strong>{formatPeriodMinutes(periodLoad.pendingMinutes)}</strong> Pending</span>
@@ -886,8 +877,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
         {/* Main Task Cards Flow */}
         <main className="tasks-list flex-1 min-w-0 px-2.5 py-3 sm:px-6 sm:py-5 overflow-y-auto space-y-4 @container">
           {remainingTasks.length === 0 && completedTasks.length === 0 ? (
-            <div className="py-20 text-center rounded-2xl border border-dashed border-serene-border-light dark:border-serene-border-dark bg-white/40 dark:bg-serene-surface-dark/40 flex flex-col items-center justify-center p-6">
-              <div className="w-12 h-12 rounded-2xl bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark flex items-center justify-center text-serene-text-muted mb-3">
+            <div className="min-h-[280px] py-12 text-center flex flex-col items-center justify-center p-6">
+              <div className="w-12 h-12 flex items-center justify-center text-serene-text-muted mb-3">
                 <CheckSquare className="w-6 h-6 opacity-60" />
               </div>
               <h3 className="text-base font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">

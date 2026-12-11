@@ -45,7 +45,7 @@ const PRIORITY_OPTIONS: Array<{
   },
 ];
 
-export const QuickAddTaskModal: React.FC<QuickAddTaskModalProps> = ({
+export const QuickAddTaskModal: React.FC<QuickAddTaskModalProps> = React.memo(({
   isOpen,
   onClose,
   onAddTask,
@@ -109,7 +109,7 @@ export const QuickAddTaskModal: React.FC<QuickAddTaskModalProps> = ({
         >
           {/* Backdrop */}
           <motion.div
-            className="fixed inset-0 z-[100] bg-black/60 dark:bg-black/75 backdrop-blur-xs"
+            className="fixed inset-0 z-[100] bg-black/60 dark:bg-black/75"
             variants={modalBackdropVariants}
             initial="initial"
             animate="animate"
@@ -282,4 +282,4 @@ export const QuickAddTaskModal: React.FC<QuickAddTaskModalProps> = ({
     </AnimatePresence>,
     document.body
   );
-};
+});

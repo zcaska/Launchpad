@@ -28,16 +28,6 @@
     --serene-border-dark: 46 46 54;
   }
 
-  .dark.pitch-black {
-    --color-bg-primary: #000000;
-    --color-surface-primary: #000000;
-    --color-border-subtle: #26262c;
-    --serene-bg-dark: 0 0 0;
-    --serene-surface-dark: 0 0 0;
-    --serene-surface-alt-dark: 12 12 14;
-    --serene-border-dark: 38 38 44;
-  }
-
   body {
     font-family: var(--font-launchpad);
     letter-spacing: 0.005em;
@@ -492,14 +482,10 @@
   }
 
   .tasks-dates {
-    display: grid;
+    display: flex;
     grid-column: 1 / -1;
     grid-row: 2;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tasks-toolbar-heading[data-date-range] .tasks-dates {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    justify-content: flex-start;
   }
 
   .tasks-dates label {
@@ -518,25 +504,25 @@
   }
 
   .tasks-budget > div {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 0;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 12px;
+    border: 0;
+    border-radius: 0;
   }
 
   .tasks-budget > div > * {
-    display: grid;
-    align-content: start;
-    gap: 2px;
-    padding: 7px 4px;
-    text-align: center;
-    overflow-wrap: anywhere;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    padding: 0;
+    text-align: left;
   }
 
   .tasks-budget > div > * + * {
-    border-inline-start: 1px solid var(--color-border-subtle);
+    border-inline-start: 0;
   }
 
   .tasks-budget > div > * > :first-child {

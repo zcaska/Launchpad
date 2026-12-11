@@ -23,7 +23,6 @@ import { activateEconomy, changeDailyGoal } from '../../utils/castleEconomy';
 import { formatDateKey } from '../../utils/gamification';
 
 interface SettingsScreenProps {
-  onOpenSparkIdea: () => void;
   onClose: () => void;
   appData: AppData;
   onUpdateAppData: React.Dispatch<React.SetStateAction<AppData>>;
@@ -38,7 +37,6 @@ interface SettingsScreenProps {
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
-  onOpenSparkIdea,
   onClose,
   appData,
   onUpdateAppData,
@@ -163,7 +161,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     onSaveSettings(current => {
       try {
         const settings = { ...current.settings };
-        for (const key of ['theme', 'dailyReviewRequired', 'clockFormat', 'openInNewTab', 'confettiStyle'] as const) {
+        for (const key of ['dailyReviewRequired', 'clockFormat', 'openInNewTab', 'confettiStyle'] as const) {
           if (editedPaths.has(key)) Object.assign(settings, { [key]: settingsDraft[key] });
         }
         for (const key of ['startHour', 'endHour'] as const) {
@@ -226,22 +224,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
             {appData.castleEconomy && <p className="text-xs text-serene-text-muted">Goal changes take effect tomorrow. Accountability began {appData.castleEconomy.activatedOn}.</p>}
             {goalError && <p role="alert" className="text-rose-600">{goalError}</p>}
-          </section>
-          <section aria-labelledby="appearance-heading" className="space-y-3 rounded-xl border border-serene-border-light p-3 sm:p-4 dark:border-serene-border-dark">
-            <h2 id="appearance-heading" className="font-bold">Appearance</h2>
-            <label className="flex flex-wrap items-center justify-between gap-3">
-              Theme
-              <select value={draftSettings.theme} onChange={(event) => updateSetting('theme', event.target.value as AppData['settings']['theme'])}
-                className="rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-3 py-2 dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark">
-                <option value="system">System</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-                <option value="pitch-black">Pitch Black (OLED)</option>
-              </select>
-            </label>
-            <button type="button" onClick={onOpenSparkIdea} className="font-semibold text-serene-primary dark:text-serene-primary-dark md:hidden">
-              Spark an idea
-            </button>
           </section>
           <section aria-labelledby="daily-review-settings-heading" className="space-y-3 rounded-xl border border-serene-border-light p-3 sm:p-4 dark:border-serene-border-dark">
             <h2 id="daily-review-settings-heading" className="font-bold">Daily review</h2>

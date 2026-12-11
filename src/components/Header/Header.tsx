@@ -1,8 +1,5 @@
 import React from 'react';
 import {
-  Sun,
-  Moon,
-  Laptop,
   GearSix as Settings,
   Wallet,
   RocketLaunch as Rocket,
@@ -11,7 +8,6 @@ import {
   Lightbulb,
   Star
 } from '@phosphor-icons/react';
-import { ThemeMode } from '../../types';
 import { GuideTarget } from '../Common/GuideTarget';
 
 interface HeaderProps {
@@ -20,36 +16,29 @@ interface HeaderProps {
   onOpenTreasury?: () => void;
   starredCount?: number;
   onOpenStarredSites?: () => void;
+  onPrefetchStarredSites?: () => void;
   onOpenSparkIdea?: () => void;
   onNewTask: (event: React.MouseEvent<HTMLButtonElement>) => void;
   newTaskButtonRef?: React.Ref<HTMLButtonElement>;
   onOpenScratchpad: () => void;
   onOpenSettings: () => void;
-  theme: ThemeMode;
-  onThemeChange: (theme: ThemeMode) => void;
+  onPrefetchSettings?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({
+export const Header: React.FC<HeaderProps> = React.memo(({
   cashBalanceCents,
   showMobileCash = true,
   onOpenTreasury,
   starredCount = 0,
   onOpenStarredSites,
+  onPrefetchStarredSites,
   onOpenSparkIdea,
   onNewTask,
   newTaskButtonRef,
   onOpenScratchpad,
   onOpenSettings,
-  theme,
-  onThemeChange,
+  onPrefetchSettings,
 }) => {
-
-  const toggleTheme = () => {
-    if (theme === 'light') onThemeChange('dark');
-    else if (theme === 'dark') onThemeChange('pitch-black');
-    else if (theme === 'pitch-black') onThemeChange('system');
-    else onThemeChange('light');
-  };
 
   const cashFormatted = cashBalanceCents !== undefined
     ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(cashBalanceCents) / 100)
@@ -62,7 +51,7 @@ export const Header: React.FC<HeaderProps> = ({
     : 'text-serene-text-primary dark:text-serene-text-darkPrimary';
 
   return (
-    <header className="launchpad-header w-full bg-white/55 dark:bg-black/35 backdrop-blur-xl border-b border-serene-border-light/60 dark:border-white/[0.08] sticky top-0 z-30 transition-colors">
+    <header className="launchpad-header w-full bg-transparent border-b border-serene-border-light dark:border-serene-border-dark sticky top-0 z-30 transition-colors">
       <div className="launchpad-header-inner max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-3.5">
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           
@@ -144,6 +133,8 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onOpenStarredSites}
+                  onPointerEnter={onPrefetchStarredSites}
+                  onFocus={onPrefetchStarredSites}
                   aria-label={starredCount > 0 ? `Starred sites (${starredCount})` : 'Starred sites'}
                   className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-serene-border-light dark:border-serene-border-dark bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary hover:text-serene-text-primary dark:text-serene-text-darkSecondary dark:hover:text-serene-text-darkPrimary hover:scale-105 active:scale-95 transition-all"
                 >
@@ -168,26 +159,13 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </GuideTarget>
 
-            {/* Theme Toggle - Icon First */}
-            <GuideTarget id="header.theme" hoverLabel={`Theme: ${theme}`}>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={`Current theme: ${theme}. Click to change.`}
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark text-serene-text-secondary hover:text-serene-text-primary dark:text-serene-text-darkSecondary dark:hover:text-serene-text-darkPrimary rounded-xl hover:scale-105 active:scale-95 transition-all"
-              >
-                {theme === 'light' && <Sun size={19} className="text-amber-500" />}
-                {theme === 'dark' && <Moon size={19} className="text-sky-400" />}
-                {theme === 'pitch-black' && <Moon size={19} weight="fill" className="text-emerald-400" />}
-                {theme === 'system' && <Laptop size={19} className="text-serene-text-muted" />}
-              </button>
-            </GuideTarget>
-
             {/* Settings Modal Trigger - Icon First */}
             <GuideTarget id="header.settings" hoverLabel="Settings" className="hidden md:inline-flex">
               <button
                 type="button"
                 onClick={onOpenSettings}
+                onPointerEnter={onPrefetchSettings}
+                onFocus={onPrefetchSettings}
                 aria-label="Settings"
                 className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark text-serene-text-secondary hover:text-serene-text-primary dark:text-serene-text-darkSecondary dark:hover:text-serene-text-darkPrimary rounded-xl hover:scale-105 active:scale-95 transition-all"
               >
@@ -199,4 +177,4 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
     </header>
   );
-};
+});

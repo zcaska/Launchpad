@@ -31,7 +31,6 @@
 .budget-tooltip span { display: flex; justify-content: space-between; gap: 1rem; }
 .budget-tooltip strong { font-variant-numeric: tabular-nums; }
 .dark .budget-tooltip { background: #1f2937; color: #e2e8f0; border-color: rgb(148 163 184 / 25%); }
-.pitch-black .budget-tooltip { background: #111113; }
 
 @media (min-width: 768px) {
   .budget-info-trigger,

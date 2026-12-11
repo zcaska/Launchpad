@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { formatMinutesToHours } from '../../utils/timeBudget';
 import { MAX_ESTIMATED_MINUTES, updateEstimatedHours, updateEstimatedMinutes } from '../../utils/estimatedDuration';
 import { DurationDial } from './DurationDial';
@@ -11,10 +11,15 @@ interface EstimatedDurationPickerProps {
 
 export function EstimatedDurationPicker({ minutes, onChange, label = 'Estimated duration' }: EstimatedDurationPickerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const titleId = useId();
   const hours = Math.floor(minutes / 60);
   const minutePart = minutes % 60;
   const maxMinutes = Math.max(MAX_ESTIMATED_MINUTES, minutes);
+
+  useEffect(() => {
+    if (isOpen && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [isOpen]);
 
   return (
     <>
@@ -23,7 +28,7 @@ export function EstimatedDurationPicker({ minutes, onChange, label = 'Estimated 
         <button
           type="button"
           aria-label={`${label}, ${formatMinutesToHours(minutes)}. Change estimate`}
-          onClick={() => dialog.current?.showModal()}
+          onClick={() => setIsOpen(true)}
           className="min-h-10 rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-3 py-1.5 text-sm font-semibold tabular-nums text-serene-primary transition-colors hover:border-serene-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark dark:text-serene-primary-dark dark:focus-visible:outline-serene-primary-dark"
         >
           {formatMinutesToHours(minutes)}
@@ -32,10 +37,12 @@ export function EstimatedDurationPicker({ minutes, onChange, label = 'Estimated 
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        onCancel={event => event.stopPropagation()}
+        onCancel={event => { event.stopPropagation(); setIsOpen(false); }}
+        onClose={() => setIsOpen(false)}
         onClick={event => { if (event.target === dialog.current) dialog.current?.close(); }}
         className="fixed inset-0 m-auto max-h-[90dvh] w-[min(92vw,28rem)] max-w-none rounded-2xl border border-serene-border-light bg-serene-surface-light p-4 text-serene-text-primary shadow-2xl backdrop:bg-stone-950/60 dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary sm:p-5"
       >
+        {isOpen && <>
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 id={titleId} className="text-base font-bold">Estimated duration</h2>
@@ -59,6 +66,7 @@ export function EstimatedDurationPicker({ minutes, onChange, label = 'Estimated 
             onChange={value => onChange(updateEstimatedMinutes(minutes, Math.min(59, Number(value))))}
           />
         </div>
+        </>}
       </dialog>
     </>
   );

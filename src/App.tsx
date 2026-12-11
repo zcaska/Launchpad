@@ -12,8 +12,8 @@ import {
 } from '@phosphor-icons/react';
 import { 
   AppData, 
-  ThemeMode,
   RecommendationCandidate,
+  PersonalSource,
   StarredSuggestion,
   PetSettings,
   QuickNote,
@@ -69,15 +69,17 @@ const castleGuidance = [
   'Small steps move the build forward.',
   'Your effort becomes something lasting.',
 ];
-const TaskManagementScreen = lazy(() =>
-  import('./components/Tasks/TaskManagementScreen').then((m) => ({ default: m.TaskManagementScreen }))
-);
-const SettingsScreen = lazy(() =>
-  import('./components/Modals/SettingsScreen').then((m) => ({ default: m.SettingsScreen }))
-);
-const StarredSitesModal = lazy(() =>
-  import('./components/Modals/StarredSitesModal').then((m) => ({ default: m.StarredSitesModal }))
-);
+const preloadTasks = () => import('./components/Tasks/TaskManagementScreen');
+const preloadSettings = () => import('./components/Modals/SettingsScreen');
+const preloadStarredSites = () => import('./components/Modals/StarredSitesModal');
+const preloadGrowth = () => Promise.all([
+  import('./components/Growth/GrowthMasteryScreen'),
+  import('./components/Growth/CastleScene.css'),
+  import('./components/Growth/CastlePanel.css'),
+]);
+const TaskManagementScreen = lazy(() => preloadTasks().then((m) => ({ default: m.TaskManagementScreen })));
+const SettingsScreen = lazy(() => preloadSettings().then((m) => ({ default: m.SettingsScreen })));
+const StarredSitesModal = lazy(() => preloadStarredSites().then((m) => ({ default: m.StarredSitesModal })));
 const DashboardCastleBackdrop = lazy(() =>
   import('./components/Dashboard/DashboardCastleBackdrop').then((m) => ({ default: m.DashboardCastleBackdrop }))
 );
@@ -149,22 +151,22 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const [treasuryRequest, setTreasuryRequest] = useState(0);
   const [castleSceneActive, setCastleSceneActive] = useState(false);
   const previousView = useRef<'dashboard' | 'tasks' | 'growth'>('dashboard');
-  const openSettings = () => {
+  const openSettings = useCallback(() => {
     if (activeView !== 'settings') previousView.current = activeView;
     setActiveView('settings');
-  };
-  const closeSettings = () => setActiveView(previousView.current);
+  }, [activeView]);
+  const closeSettings = useCallback(() => setActiveView(previousView.current), []);
   const [createTaskRequested, setCreateTaskRequested] = useState(false);
   const taskFormTrigger = useRef<TaskDialogTrigger | null>(null);
   const newTaskButton = useRef<HTMLButtonElement>(null);
-  const openNewTask = (event: React.MouseEvent<HTMLButtonElement>) => {
+  const openNewTask = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     if (activeView === 'tasks') {
       taskFormTrigger.current = event.currentTarget;
       setCreateTaskRequested(true);
     } else {
       setIsQuickAddTaskOpen(true);
     }
-  };
+  }, [activeView]);
   const [isQuickAddTaskOpen, setIsQuickAddTaskOpen] = useState(false);
   const [isQuickNotesOpen, setIsQuickNotesOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
@@ -213,35 +215,6 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   useEffect(() => {
     if (!workspace) saveAppDataDebounced(appData);
   }, [appData, workspace]);
-
-  // Apply dark/light theme classes to <html>
-  useEffect(() => {
-    const root = document.documentElement;
-    const theme = appData.settings.theme;
-    if (theme === 'pitch-black') {
-      root.classList.add('dark', 'pitch-black');
-    } else if (theme === 'dark') {
-      root.classList.add('dark');
-      root.classList.remove('pitch-black');
-    } else if (theme === 'light') {
-      root.classList.remove('dark', 'pitch-black');
-    } else {
-      root.classList.remove('pitch-black');
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      root.classList.toggle('dark', prefersDark);
-    }
-  }, [appData.settings.theme]);
-
-  // Re-check system theme on OS changes when in 'system' mode
-  useEffect(() => {
-    if (appData.settings.theme !== 'system') return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => {
-      document.documentElement.classList.toggle('dark', e.matches);
-    };
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, [appData.settings.theme]);
 
   // --- Focus Timer State -----------------------------------------------
 
@@ -509,6 +482,18 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       starredSuggestions: (prev.starredSuggestions ?? []).filter((item) => item.id !== id),
     }));
   }, []);
+  const handleSavePersonalSource = useCallback((source: PersonalSource) => {
+    setAppData(prev => ({
+      ...prev,
+      personalSources: [...(prev.personalSources ?? []).filter(item => item.id !== source.id), source],
+    }));
+  }, []);
+  const handleDeletePersonalSource = useCallback((id: string) => {
+    setAppData(prev => ({
+      ...prev,
+      personalSources: (prev.personalSources ?? []).filter(item => item.id !== id),
+    }));
+  }, []);
 
   const handleFollowUpStarredSite = useCallback((item: StarredSuggestion) => {
     const newTask: QuickNote = {
@@ -708,13 +693,39 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     setSession(prev => prev.completionSoundTaskId === taskId ? { ...prev, completionSoundTaskId: null } : prev);
   }, [session.completionSoundTaskId]);
 
-  const completeFocusTask = (task: QuickNote) => {
+  const completeFocusTask = useCallback((task: QuickNote) => {
     handleTaskAction(task.id, { kind: 'toggleTask' }, true);
-  };
+  }, [handleTaskAction]);
 
-  const toggleFocusSubtask = (taskId: string, subtaskId: string) => {
+  const toggleFocusSubtask = useCallback((taskId: string, subtaskId: string) => {
     handleTaskAction(taskId, { kind: 'toggleSubtask', subtaskId }, true);
-  };
+  }, [handleTaskAction]);
+
+  const handleOpenTaskEditFromFocus = useCallback((task: QuickNote) => {
+    setTaskDetails(null);
+    taskFormTrigger.current = null;
+    setEditingTaskIdForScreen(task.id);
+    setActiveView('tasks');
+  }, []);
+  const handleOpenTasksView = useCallback(() => setActiveView('tasks'), []);
+  const handleToggleSidebar = useCallback(() => setSidebarCollapsed(value => !value), []);
+  const handleOpenTreasury = useCallback(() => {
+    setTreasuryRequest(value => value + 1);
+    setActiveView('growth');
+  }, []);
+  const handleOpenStarredSites = useCallback(() => setIsStarredSitesOpen(true), []);
+  const handleOpenSparkIdea = useCallback(() => setIsSparkIdeaModalOpen(true), []);
+  const handleOpenSources = useCallback(() => setIsSourcesOpen(true), []);
+  const handleToggleScratchpad = useCallback(() => setIsQuickNotesOpen(open => !open), []);
+  const handleCloseQuickAdd = useCallback(() => setIsQuickAddTaskOpen(false), []);
+  const handleCloseStarredSites = useCallback(() => setIsStarredSitesOpen(false), []);
+  const handleCloseSparkIdea = useCallback(() => setIsSparkIdeaModalOpen(false), []);
+  const handleCloseSources = useCallback(() => setIsSourcesOpen(false), []);
+  const handleOpenFullTasksFromQuickAdd = useCallback(() => {
+    taskFormTrigger.current = null;
+    setCreateTaskRequested(true);
+    setActiveView('tasks');
+  }, []);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -793,7 +804,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     const baseCleared = clearAllLocalData(false);
     const preservedSettings = {
       ...baseCleared.settings,
-      theme: appData.settings.theme,
+      theme: 'dark' as const,
       clockFormat: appData.settings.clockFormat,
       showQuotes: appData.settings.showQuotes,
       openInNewTab: appData.settings.openInNewTab,
@@ -828,13 +839,6 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       throw new Error('The workspace could not be replaced safely. Keep your backup file and reload LaunchPAD before trying again.');
     }
     setAppData(imported);
-  };
-
-  const handleThemeChange = (theme: ThemeMode) => {
-    setAppData((prev) => ({
-      ...prev,
-      settings: { ...prev.settings, theme },
-    }));
   };
 
   const handleQuickBackup = () => {
@@ -901,16 +905,16 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       <Header
         cashBalanceCents={appData.castleEconomy ? balanceCents(appData.castleEconomy) : undefined}
         showMobileCash={activeView !== 'dashboard'}
-        onOpenTreasury={() => { setTreasuryRequest(value => value + 1); setActiveView('growth'); }}
+        onOpenTreasury={handleOpenTreasury}
         starredCount={starredSuggestions.length}
-        onOpenStarredSites={() => setIsStarredSitesOpen(true)}
-        onOpenSparkIdea={() => setIsSparkIdeaModalOpen(true)}
+        onOpenStarredSites={handleOpenStarredSites}
+        onPrefetchStarredSites={preloadStarredSites}
+        onOpenSparkIdea={handleOpenSparkIdea}
         onOpenSettings={openSettings}
-        theme={appData.settings.theme}
-        onThemeChange={handleThemeChange}
+        onPrefetchSettings={preloadSettings}
         onNewTask={openNewTask}
         newTaskButtonRef={newTaskButton}
-        onOpenScratchpad={() => setIsQuickNotesOpen(open => !open)}
+        onOpenScratchpad={handleToggleScratchpad}
       />
 
       {completionNotice && (
@@ -970,7 +974,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         {/* Sidebar */}
         <Sidebar
           isCollapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+          onToggleCollapse={handleToggleSidebar}
           currentView={activeView}
           onSelectView={setActiveView}
           pendingTasksCount={taskView.periodLoad.pendingCount}
@@ -980,7 +984,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           onApproveSuggestion={handleApproveSuggestion}
           onRejectSuggestion={handleRejectSuggestion}
           onNextSuggestion={handleNextSuggestion}
-          onManageSources={() => setIsSourcesOpen(true)}
+          onManageSources={handleOpenSources}
+          onPrefetchTasks={preloadTasks}
+          onPrefetchGrowth={preloadGrowth}
         />
 
         {/* Launchpad Pet */}
@@ -995,7 +1001,6 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               <Suspense fallback={<p className="p-4" role="status">Loading settings…</p>}>
                 <SettingsScreen
                   onClose={closeSettings}
-                  onOpenSparkIdea={() => setIsSparkIdeaModalOpen(true)}
                   appData={appData}
                   onUpdateAppData={setAppData}
                   onSaveSettings={setAppData}
@@ -1135,7 +1140,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                     completedTask={dashboardTodayTasks.find((t) => t.id === completedFocusTask?.id) ?? null}
                     onCompleteTask={completeFocusTask}
                     onToggleSubtask={toggleFocusSubtask}
-                    onOpenTaskEdit={(task) => openTaskEdit(task.id)}
+                    onOpenTaskEdit={handleOpenTaskEditFromFocus}
                     clockFormat={appData.settings.clockFormat}
                     showSuggestion={todayPendingCount === 0}
                     suggestionCandidate={currentSuggestion}
@@ -1156,7 +1161,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                     taskLoad={todayTaskLoad}
                     buffer={todayBuffer}
                     scheduleMinutes={appData.settings.daySchedule.endHour * 60}
-                    onOpenTasks={() => setActiveView('tasks')}
+                    onOpenTasks={handleOpenTasksView}
                   />
                 </div>
                 <div className="min-w-0 @6xl:col-span-12">
@@ -1164,7 +1169,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                     tasks={appData.quickNotes}
                     onSelectTask={setSelectedFocusTaskId}
                     onPreviewTask={openTaskDetails}
-                    onOpenTasks={() => setActiveView('tasks')}
+                    onOpenTasks={handleOpenTasksView}
                   />
                 </div>
               </div>
@@ -1184,7 +1189,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setIsQuickNotesOpen(false)}
-                className="fixed inset-0 bg-black/20 backdrop-blur-2xs z-40 lg:hidden"
+                className="fixed inset-0 bg-black/20 z-40 lg:hidden"
               />
               <motion.aside
                 variants={drawerVariants}
@@ -1202,7 +1207,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
             </>
           )}
         </AnimatePresence>
-      <nav aria-label="Main navigation" className="mobile-navigation relative z-20 grid shrink-0 grid-cols-4 border-t border-serene-border-light bg-white px-2 pb-[env(safe-area-inset-bottom)] dark:border-serene-border-dark dark:bg-serene-surface-dark md:hidden">
+      <nav aria-label="Main navigation" className="mobile-navigation relative z-20 grid shrink-0 grid-cols-4 border-t border-serene-border-light bg-transparent px-2 pb-[env(safe-area-inset-bottom)] dark:border-serene-border-dark md:hidden">
         {([
           ['dashboard', 'Home', House],
           ['tasks', 'Tasks', CheckSquare],
@@ -1248,19 +1253,19 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       {/* On-Demand Spark Focus Idea Modal */}
       {isSourcesOpen && <PersonalSourcesModal
         sources={appData.personalSources ?? []}
-        onClose={() => setIsSourcesOpen(false)}
-        onSave={source => setAppData(prev => ({ ...prev, personalSources: [...(prev.personalSources ?? []).filter(item => item.id !== source.id), source] }))}
-        onDelete={id => setAppData(prev => ({ ...prev, personalSources: (prev.personalSources ?? []).filter(item => item.id !== id) }))}
+        onClose={handleCloseSources}
+        onSave={handleSavePersonalSource}
+        onDelete={handleDeletePersonalSource}
       />}
       <AnimatePresence>
         {isSparkIdeaModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div
-              className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+              className="fixed inset-0 bg-black/50"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setIsSparkIdeaModalOpen(false)}
+              onClick={handleCloseSparkIdea}
             />
             <motion.div
               role="dialog"
@@ -1280,7 +1285,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                   </h3>
                 </div>
                 <button
-                  onClick={() => setIsSparkIdeaModalOpen(false)}
+                  onClick={handleCloseSparkIdea}
                   className="p-1.5 rounded-lg text-serene-text-muted hover:text-serene-text-primary hover:bg-black/5 dark:hover:bg-white/10"
                 >
                   <CloseIcon className="w-4 h-4" />
@@ -1291,7 +1296,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                 candidate={currentSuggestion}
                 onApprove={(c) => {
                   handleApproveSuggestion(c);
-                  setIsSparkIdeaModalOpen(false);
+                  handleCloseSparkIdea();
                 }}
                 onReject={handleRejectSuggestion}
                 onNext={handleNextSuggestion}
@@ -1326,7 +1331,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         <StarredSitesModal
           isOpen={isStarredSitesOpen}
           items={starredSuggestions}
-          onClose={() => setIsStarredSitesOpen(false)}
+          onClose={handleCloseStarredSites}
           onUnstar={handleUnstarSuggestion}
           onFollowUp={handleFollowUpStarredSite}
         />
@@ -1335,13 +1340,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       {/* Quick Add Task Modal */}
       <QuickAddTaskModal
         isOpen={isQuickAddTaskOpen}
-        onClose={() => setIsQuickAddTaskOpen(false)}
+        onClose={handleCloseQuickAdd}
         onAddTask={handleAddQuickTask}
-        onOpenFullTasksView={() => {
-          taskFormTrigger.current = null;
-          setCreateTaskRequested(true);
-          setActiveView('tasks');
-        }}
+        onOpenFullTasksView={handleOpenFullTasksFromQuickAdd}
       />
 
       {pendingTaskCompletion && (

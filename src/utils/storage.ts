@@ -269,6 +269,7 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
   const settings = {
     ...DEFAULT_SEED_DATA.settings,
     ...savedSettings,
+    theme: 'dark' as const,
     daySchedule: {
       ...DEFAULT_SEED_DATA.settings.daySchedule,
       ...(parsed.settings?.daySchedule || {}),
