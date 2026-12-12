@@ -481,14 +481,6 @@ export function projectTasksToRadarCoordinates(
 
       const angleDegrees = ((angle * 180) / Math.PI + 360) % 360;
 
-      // Dynamic node radius based on priority (urgent/high slightly larger)
-      const dynamicNodeSize =
-        item.task.priority === 'urgent'
-          ? nodeRadius + 3
-          : item.task.priority === 'high'
-          ? nodeRadius + 1.5
-          : nodeRadius;
-
       projectedNodes.push({
         task: item.task,
         x: Math.round(x * 10) / 10,
@@ -501,7 +493,7 @@ export function projectTasksToRadarCoordinates(
         ringIndex,
         isSubTrack,
         priorityWeight,
-        nodeSize: dynamicNodeSize,
+        nodeSize: nodeRadius,
       });
     }
   });

@@ -14,7 +14,7 @@ import {
   Check,
   X
 } from '@phosphor-icons/react';
-import { QuickNote } from '../../types';
+import { QuickNote, TaskPriority } from '../../types';
 import { defaultPeriodRange, tasksInPeriod } from '../../utils/taskPeriod';
 import {
   projectTasksToRadarCoordinates,
@@ -45,8 +45,7 @@ type RadarPeriod = 'Today' | 'Weekly' | 'Monthly' | 'All time';
 export interface TierPresentation {
   tier: UrgencyTier;
   legendLabel: string;
-  legendDotColor: string;
-  pulseColor: string;
+  deadlineColor: string;
   badgeBg: string;
   badgeText: string;
 }
@@ -54,53 +53,58 @@ export interface TierPresentation {
 export const TIER_PRESENTATION_MAP: Record<UrgencyTier, TierPresentation> = {
   overdue: {
     tier: 'overdue',
-    legendLabel: 'Critical (< 1 day)',
-    legendDotColor: URGENCY_COLOR_MAP.overdue.radarRing,
-    pulseColor: 'rgba(244, 63, 94, 0.4)',
+    legendLabel: 'Overdue',
+    deadlineColor: URGENCY_COLOR_MAP.overdue.radarPoint,
     badgeBg: 'bg-rose-100 dark:bg-rose-950/60',
     badgeText: 'text-rose-700 dark:text-rose-300',
   },
   due_soon: {
     tier: 'due_soon',
-    legendLabel: 'Critical (< 1 day)',
-    legendDotColor: URGENCY_COLOR_MAP.overdue.radarRing,
-    pulseColor: 'rgba(244, 63, 94, 0.35)',
-    badgeBg: 'bg-rose-100 dark:bg-rose-950/60',
-    badgeText: 'text-rose-700 dark:text-rose-300',
-  },
-  upcoming: {
-    tier: 'upcoming',
-    legendLabel: 'Upcoming (1–3 days)',
-    legendDotColor: '#f97316', // orange-500
-    pulseColor: 'rgba(249, 115, 22, 0.35)',
+    legendLabel: 'Due within 24 hours',
+    deadlineColor: URGENCY_COLOR_MAP.due_soon.radarPoint,
     badgeBg: 'bg-amber-100 dark:bg-amber-950/60',
     badgeText: 'text-amber-800 dark:text-amber-300',
   },
+  upcoming: {
+    tier: 'upcoming',
+    legendLabel: '1–3 days',
+    deadlineColor: URGENCY_COLOR_MAP.upcoming.radarPoint,
+    badgeBg: 'bg-sky-100 dark:bg-sky-950/60',
+    badgeText: 'text-sky-800 dark:text-sky-300',
+  },
   later: {
     tier: 'later',
-    legendLabel: 'Later (> 3 days)',
-    legendDotColor: '#eab308', // yellow-500 / amber-500
-    pulseColor: 'rgba(234, 179, 8, 0.35)',
-    badgeBg: 'bg-yellow-100 dark:bg-yellow-950/60',
-    badgeText: 'text-yellow-800 dark:text-yellow-300',
+    legendLabel: 'More than 3 days',
+    deadlineColor: URGENCY_COLOR_MAP.later.radarPoint,
+    badgeBg: 'bg-indigo-100 dark:bg-indigo-950/60',
+    badgeText: 'text-indigo-800 dark:text-indigo-300',
   },
   long_term: {
     tier: 'long_term',
     legendLabel: 'Long term',
-    legendDotColor: '#10b981', // emerald-500
-    pulseColor: 'rgba(16, 185, 129, 0.3)',
-    badgeBg: 'bg-emerald-100 dark:bg-emerald-950/60',
-    badgeText: 'text-emerald-800 dark:text-emerald-300',
+    deadlineColor: URGENCY_COLOR_MAP.long_term.radarPoint,
+    badgeBg: 'bg-slate-100 dark:bg-slate-800',
+    badgeText: 'text-slate-700 dark:text-slate-300',
   },
   no_deadline: {
     tier: 'no_deadline',
     legendLabel: 'No deadline',
-    legendDotColor: '#64748b', // slate-500
-    pulseColor: 'rgba(100, 116, 139, 0.25)',
-    badgeBg: 'bg-slate-100 dark:bg-slate-800',
-    badgeText: 'text-slate-700 dark:text-slate-300',
+    deadlineColor: URGENCY_COLOR_MAP.no_deadline.radarPoint,
+    badgeBg: 'bg-stone-100 dark:bg-stone-800',
+    badgeText: 'text-stone-600 dark:text-stone-400',
   },
 };
+
+export const PRIORITY_RING_COLOR_MAP: Record<TaskPriority, string> = {
+  urgent: '#f87171',
+  high: '#fb7185',
+  medium: '#fbbf24',
+  low: '#38bdf8',
+};
+
+function getPriorityRingColor(priority?: TaskPriority) {
+  return PRIORITY_RING_COLOR_MAP[priority ?? 'medium'];
+}
 
 /**
  * Truncates task titles gracefully for SVG node callout labels.
@@ -120,12 +124,13 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
   const [viewMode, setViewMode] = useState<RadarViewMode>('radar');
   const [period, setPeriod] = useState<RadarPeriod>('Today');
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
-  const [selectedLegendTier, setSelectedLegendTier] = useState<UrgencyTier | 'critical_all' | null>(null);
+  const [selectedLegendTier, setSelectedLegendTier] = useState<UrgencyTier | null>(null);
   const [showHeaderTooltip, setShowHeaderTooltip] = useState(false);
   const [showCenterCaptionTooltip, setShowCenterCaptionTooltip] = useState(false);
   // Legend starts collapsed so it never covers the radar; opened on demand.
   const [isLegendOpen, setIsLegendOpen] = useState(false);
   const [hoveredTaskId, setHoveredTaskId] = useState<string | null>(null);
+  const [focusedTaskId, setFocusedTaskId] = useState<string | null>(null);
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearHoverTimeout = () => {
@@ -275,17 +280,15 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
     };
   }, [tierCounts, period]);
 
-  // Filtered nodes if a legend tier is selected for interactive focus
+  // Filtered nodes if a deadline tier is selected for interactive focus
   const visibleNodes = useMemo(() => {
     if (!selectedLegendTier) return projectedNodes;
-    if (selectedLegendTier === 'critical_all') {
-      return projectedNodes.filter((n) => n.tier === 'overdue' || n.tier === 'due_soon');
-    }
     return projectedNodes.filter((n) => n.tier === selectedLegendTier);
   }, [projectedNodes, selectedLegendTier]);
 
   // Stable nodes list: keep deterministic order so hover does not cause DOM reordering or jitter
   const sortedNodes = visibleNodes;
+  const isDenseRadar = sortedNodes.length > 6;
 
   function getCalloutBox(node: RadarProjectedNode, width: number, height: number, gap = 12) {
     const isRightHalf = node.x >= RADAR_VIEWBOX.centerX;
@@ -380,8 +383,8 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 role="tooltip"
                 className="radar-heading-tooltip absolute z-30 left-0 top-full mt-1.5 w-64 p-2.5 bg-slate-900/95 dark:bg-slate-800/95 text-white text-[11px] leading-relaxed rounded-xl shadow-modal backdrop-blur-sm border border-slate-700/60 pointer-events-none animate-fadeIn"
               >
-                Visualizes your pending commitments by deadline urgency. Tasks closer to the center
-                require immediate attention, radiating outward to longer horizon tasks.
+                Dot fill shows deadline urgency; the outer ring shows task priority. Closer to the
+                center means the deadline needs attention sooner.
               </div>
             )}
           </div>
@@ -452,18 +455,22 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               title={isLegendOpen ? 'Hide task legend' : 'Show task legend'}
               className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold bg-white/90 dark:bg-serene-surface-dark/90 backdrop-blur-md border border-serene-border-light/80 dark:border-serene-border-dark/80 text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary shadow-subtle transition-colors"
             >
-              <span className="w-2 h-2 rounded-full bg-[#f43f5e] shrink-0" aria-hidden="true" />
+              <span
+                className="size-2.5 shrink-0 rounded-full border-2"
+                style={{ backgroundColor: TIER_PRESENTATION_MAP.upcoming.deadlineColor, borderColor: PRIORITY_RING_COLOR_MAP.urgent }}
+                aria-hidden="true"
+              />
               <span>Legend</span>
               <span className="font-mono text-[10px] text-serene-text-muted">{tierCounts.total}</span>
             </button>
             {isLegendOpen && (
           <div
-            className="bg-white/90 dark:bg-serene-surface-dark/90 backdrop-blur-md border border-serene-border-light/80 dark:border-serene-border-dark/80 rounded-xl p-2.5 sm:p-3 shadow-subtle min-w-[130px] sm:min-w-[145px]"
+            className="bg-white/90 dark:bg-serene-surface-dark/90 backdrop-blur-md border border-serene-border-light/80 dark:border-serene-border-dark/80 rounded-xl p-2.5 shadow-subtle min-w-[190px]"
             role="region"
             aria-label="Task legend"
           >
             <span className="text-[11px] font-bold text-serene-text-primary dark:text-serene-text-darkPrimary block mb-1.5 tracking-tight">
-              Task Legend
+              Fill · deadline
             </span>
             <ul className="space-y-1 text-[11px]">
               {/* Critical (< 1 day) */}
@@ -471,22 +478,43 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 <button
                   type="button"
                   onClick={() =>
-                    setSelectedLegendTier((prev) => (prev === 'critical_all' ? null : 'critical_all'))
+                    setSelectedLegendTier((prev) => (prev === 'overdue' ? null : 'overdue'))
                   }
+                  aria-pressed={selectedLegendTier === 'overdue'}
                   className={`w-full flex items-center justify-between gap-1.5 py-0.5 px-1 rounded transition-colors text-left ${
-                    selectedLegendTier === 'critical_all'
+                    selectedLegendTier === 'overdue'
                       ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-semibold'
                       : 'text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary'
                   }`}
-                  title="Filter Critical tasks due within 24h"
+                  title="Filter overdue commitments"
                 >
                   <span className="flex items-center gap-1.5 truncate">
-                    <span className="w-2 h-2 rounded-full bg-[#f43f5e] shrink-0" />
-                    <span className="truncate">Critical (<span className="text-[10px]">&lt; 1 day</span>)</span>
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.overdue.deadlineColor }} />
+                    <span className="truncate">Overdue</span>
                   </span>
                   <span className="text-[10px] font-mono font-semibold text-rose-600 dark:text-rose-400 shrink-0">
-                    {tierCounts.critical}
+                    {tierCounts.overdue}
                   </span>
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setSelectedLegendTier((prev) => (prev === 'due_soon' ? null : 'due_soon'))}
+                  aria-pressed={selectedLegendTier === 'due_soon'}
+                  className={`w-full flex items-center justify-between gap-1.5 py-0.5 px-1 rounded transition-colors text-left ${
+                    selectedLegendTier === 'due_soon'
+                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-semibold'
+                      : 'text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary'
+                  }`}
+                  title="Filter commitments due within 24 hours"
+                >
+                  <span className="flex items-center gap-1.5 truncate">
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.due_soon.deadlineColor }} />
+                    <span className="truncate">Due within 24 hours</span>
+                  </span>
+                  <span className="shrink-0 text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400">{tierCounts.dueSoon}</span>
                 </button>
               </li>
 
@@ -497,18 +525,19 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                   onClick={() =>
                     setSelectedLegendTier((prev) => (prev === 'upcoming' ? null : 'upcoming'))
                   }
+                  aria-pressed={selectedLegendTier === 'upcoming'}
                   className={`w-full flex items-center justify-between gap-1.5 py-0.5 px-1 rounded transition-colors text-left ${
                     selectedLegendTier === 'upcoming'
-                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-semibold'
+                      ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-semibold'
                       : 'text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary'
                   }`}
-                  title="Filter Upcoming tasks due in 1-3 days"
+                  title="Filter tasks due in 1-3 days"
                 >
                   <span className="flex items-center gap-1.5 truncate">
-                    <span className="w-2 h-2 rounded-full bg-[#f97316] shrink-0" />
-                    <span className="truncate">Upcoming (<span className="text-[10px]">1–3 days</span>)</span>
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.upcoming.deadlineColor }} />
+                    <span className="truncate">1–3 days</span>
                   </span>
-                  <span className="text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                  <span className="text-[10px] font-mono font-semibold text-sky-600 dark:text-sky-400 shrink-0">
                     {tierCounts.upcoming}
                   </span>
                 </button>
@@ -521,18 +550,19 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                   onClick={() =>
                     setSelectedLegendTier((prev) => (prev === 'later' ? null : 'later'))
                   }
+                  aria-pressed={selectedLegendTier === 'later'}
                   className={`w-full flex items-center justify-between gap-1.5 py-0.5 px-1 rounded transition-colors text-left ${
                     selectedLegendTier === 'later'
-                      ? 'bg-yellow-50 dark:bg-yellow-950/40 text-yellow-700 dark:text-yellow-300 font-semibold'
+                    ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold'
                       : 'text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary'
                   }`}
-                  title="Filter Later tasks due in >3 days"
+                  title="Filter tasks due more than 3 days from now"
                 >
                   <span className="flex items-center gap-1.5 truncate">
-                    <span className="w-2 h-2 rounded-full bg-[#eab308] shrink-0" />
-                    <span className="truncate">Later (<span className="text-[10px]">&gt; 3 days</span>)</span>
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.later.deadlineColor }} />
+                    <span className="truncate">More than 3 days</span>
                   </span>
-                  <span className="text-[10px] font-mono font-semibold text-yellow-600 dark:text-yellow-400 shrink-0">
+                  <span className="text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
                     {tierCounts.later}
                   </span>
                 </button>
@@ -545,18 +575,19 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                   onClick={() =>
                     setSelectedLegendTier((prev) => (prev === 'long_term' ? null : 'long_term'))
                   }
+                  aria-pressed={selectedLegendTier === 'long_term'}
                   className={`w-full flex items-center justify-between gap-1.5 py-0.5 px-1 rounded transition-colors text-left ${
                     selectedLegendTier === 'long_term'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold'
+                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'
                       : 'text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary'
                   }`}
                   title="Filter Long term tasks"
                 >
                   <span className="flex items-center gap-1.5 truncate">
-                    <span className="w-2 h-2 rounded-full bg-[#10b981] shrink-0" />
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.long_term.deadlineColor }} />
                     <span className="truncate">Long term</span>
                   </span>
-                  <span className="text-[10px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <span className="text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-400 shrink-0">
                     {tierCounts.longTerm}
                   </span>
                 </button>
@@ -569,23 +600,35 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                   onClick={() =>
                     setSelectedLegendTier((prev) => (prev === 'no_deadline' ? null : 'no_deadline'))
                   }
+                  aria-pressed={selectedLegendTier === 'no_deadline'}
                   className={`w-full flex items-center justify-between gap-1.5 py-0.5 px-1 rounded transition-colors text-left ${
                     selectedLegendTier === 'no_deadline'
-                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'
+                    ? 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-semibold'
                       : 'text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary'
                   }`}
                   title="Filter Open Horizon tasks with no deadline"
                 >
                   <span className="flex items-center gap-1.5 truncate">
-                    <span className="w-2 h-2 rounded-full bg-[#64748b] shrink-0" />
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.no_deadline.deadlineColor }} />
                     <span className="truncate">No deadline</span>
                   </span>
-                  <span className="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                  <span className="text-[10px] font-mono font-semibold text-stone-500 dark:text-stone-400 shrink-0">
                     {tierCounts.noDeadline}
                   </span>
                 </button>
               </li>
             </ul>
+            <div className="mt-2 border-t border-serene-border-light/70 pt-2 dark:border-serene-border-dark/70">
+              <span className="mb-1 block text-[10px] font-bold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary">Ring · priority</span>
+              <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                {(['urgent', 'high', 'medium', 'low'] as TaskPriority[]).map((priority) => (
+                  <span key={priority} className="flex items-center gap-1.5 capitalize">
+                    <span className="size-2.5 shrink-0 rounded-full border-2" style={{ borderColor: PRIORITY_RING_COLOR_MAP[priority] }} aria-hidden="true" />
+                    {priority}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
             )}
           </div>
@@ -629,6 +672,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 <stop offset="0%" stopColor="#264d44" stopOpacity="0.92" className="dark:stop-color-[#163a31]" />
                 <stop offset="100%" stopColor="#1a3b33" stopOpacity="0.98" className="dark:stop-color-[#0b1f1a]" />
               </linearGradient>
+
             </defs>
 
             {/* =============================================================== */}
@@ -730,27 +774,6 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               </text>
             </g>
 
-            {/* 2B-2. Ambient Radar Pulses (separated so interactive task <g> bounding boxes are completely static) */}
-            <g className="radar-ambient-pulses pointer-events-none" aria-hidden="true">
-              {sortedNodes.map((node) => {
-                const tierMeta = TIER_PRESENTATION_MAP[node.tier] || TIER_PRESENTATION_MAP.no_deadline;
-                return (
-                  <circle
-                    key={`pulse-${node.task.id}`}
-                    cx={node.x}
-                    cy={node.y}
-                    r={node.nodeSize + 6}
-                    fill="none"
-                    stroke={tierMeta.legendDotColor}
-                    strokeWidth="1.5"
-                    strokeOpacity="0.4"
-                    className="animate-ping origin-center"
-                    style={{ animationDuration: '3s' }}
-                  />
-                );
-              })}
-            </g>
-
             {/* =============================================================== */}
             {/* 2C. DYNAMIC TASK MARKER DOTS & CALLOUT LABELS                   */}
             {/* =============================================================== */}
@@ -758,8 +781,11 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               {sortedNodes.map((node, index) => {
                 const tierMeta = TIER_PRESENTATION_MAP[node.tier] || TIER_PRESENTATION_MAP.no_deadline;
                 const countdown = formatUrgencyCountdown(node.urgency);
-                const isActive = activeTaskId === node.task.id;
-                const showCallout = sortedNodes.length <= 6 || isActive || index < 5;
+                const isFocused = focusedTaskId === node.task.id;
+                const isActive = activeTaskId === node.task.id || isFocused;
+                const showCallout = !isDenseRadar;
+                const priority = node.task.priority ?? 'medium';
+                const priorityRingColor = getPriorityRingColor(priority);
 
                 const { desktop, mobile } = callouts[index];
                 const { x: labelX, y: labelY, width: boxWidth, height: boxHeight, isRightHalf } = desktop;
@@ -771,9 +797,16 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     onClick={(event) => openTask(node.task.id, event.currentTarget)}
                     onMouseEnter={() => handleTaskMouseEnter(node.task.id)}
                     onMouseLeave={handleTaskMouseLeave}
+                    onFocus={() => {
+                      clearHoverTimeout();
+                      setFocusedTaskId(node.task.id);
+                    }}
+                    onBlur={() => {
+                      setFocusedTaskId((current) => current === node.task.id ? null : current);
+                    }}
                     tabIndex={0}
                     role="button"
-                    aria-label={`${node.task.text}: ${countdown}`}
+                    aria-label={`${node.task.text}: ${countdown}; ${tierMeta.legendLabel} deadline; ${priority} priority`}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
@@ -792,16 +825,6 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                       />
                     )}
 
-                    {/* Ambient Glow Halo */}
-                    <circle
-                      cx={node.x}
-                      cy={node.y}
-                      r={node.nodeSize + 3}
-                      fill={tierMeta.legendDotColor}
-                      fillOpacity={isActive ? 0.4 : 0.2}
-                      className="transition-all duration-200 pointer-events-none"
-                    />
-
                     {/* Generous invisible hit target circle ensuring stable hover boundary */}
                     <circle
                       cx={node.x}
@@ -816,17 +839,17 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                       cx={node.x}
                       cy={node.y}
                       r={isActive ? node.nodeSize + 2 : node.nodeSize}
-                      fill={tierMeta.legendDotColor}
-                      stroke="#ffffff"
-                      strokeWidth="2"
+                      fill={tierMeta.deadlineColor}
+                      stroke={priorityRingColor}
+                      strokeWidth={isFocused ? 3 : 2.5}
                       className="drop-shadow-sm transition-transform duration-200 pointer-events-none"
                     />
 
-                    {mobile && (
+                    {!isDenseRadar && mobile && (
                       <foreignObject x={mobile.x} y={mobile.y} width={mobile.width} height={mobile.height} className="md:hidden">
                         <div className="radar-node-label" aria-hidden="true">
                           <strong>{node.task.text}</strong>
-                          <span className="mobile-metadata" style={{ color: tierMeta.legendDotColor }}>
+                          <span className="mobile-metadata" style={{ color: tierMeta.deadlineColor }}>
                             {countdown.replace(/^Overdue by (.+)$/, '$1 overdue')}
                           </span>
                         </div>
@@ -850,7 +873,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                           ry="7"
                           fill="#ffffff"
                           className="dark:fill-slate-800 drop-shadow-md"
-                          stroke={isActive ? tierMeta.legendDotColor : '#e2e8f0'}
+                          stroke={isActive ? tierMeta.deadlineColor : '#e2e8f0'}
                           strokeWidth={isActive ? '1.5' : '1'}
                         />
 
@@ -871,7 +894,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                           y={labelY + 25}
                           fontSize="10"
                           fontWeight="500"
-                          fill={tierMeta.legendDotColor}
+                          fill={tierMeta.deadlineColor}
                           className="font-sans select-none"
                         >
                           {truncateText(countdown.replace(/^Overdue by (.+)$/, '$1 overdue'), 15)}
@@ -929,13 +952,13 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     <span
                       className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold"
                       style={{
-                        backgroundColor: `${tierMeta.legendDotColor}18`,
-                        color: tierMeta.legendDotColor,
+                        backgroundColor: `${tierMeta.deadlineColor}18`,
+                        color: tierMeta.deadlineColor,
                       }}
                     >
                       <span
                         className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: tierMeta.legendDotColor }}
+                        style={{ backgroundColor: tierMeta.deadlineColor }}
                       />
                       {tierMeta.legendLabel}
                     </span>
@@ -1073,8 +1096,9 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: tierMeta.legendDotColor }}
+                      className="size-3 shrink-0 rounded-full border-2"
+                      style={{ backgroundColor: tierMeta.deadlineColor, borderColor: getPriorityRingColor(node.task.priority) }}
+                      aria-hidden="true"
                     />
                     <span className="min-w-0">
                       <span className="block text-xs font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary truncate group-hover:text-serene-primary dark:group-hover:text-serene-primary-dark transition-colors">
@@ -1125,8 +1149,16 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
             <ul className="radar-summary-list">
               {sortedNodes.map((node) => (
                 <li key={node.task.id}>
-                  <button type="button" onClick={(event) => openTask(node.task.id, event.currentTarget)}>
-                    <span className="radar-task-dot" style={{ backgroundColor: TIER_PRESENTATION_MAP[node.tier].legendDotColor }} aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={(event) => openTask(node.task.id, event.currentTarget)}
+                    aria-label={`${node.task.text}: ${formatUrgencyCountdown(node.urgency)}, ${node.task.priority ?? 'medium'} priority`}
+                  >
+                    <span
+                      className="radar-task-dot"
+                      style={{ backgroundColor: TIER_PRESENTATION_MAP[node.tier].deadlineColor, borderColor: getPriorityRingColor(node.task.priority) }}
+                      aria-hidden="true"
+                    />
                     <span className="radar-task-title">{node.task.text}</span>
                     <span className={"mobile-metadata " + (node.tier === "overdue" ? "text-rose-600 dark:text-rose-400" : "")}>
                       {formatUrgencyCountdown(node.urgency)}
@@ -1228,7 +1260,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           {/* Milestone 2: Upcoming */}
           <div className={`flex flex-col items-center flex-1 min-w-0 ${viewMode === 'radar' ? 'md:flex-row md:items-center md:gap-2 md:flex-none md:py-0.5' : ''}`}>
             <div className={`flex items-center w-full justify-center ${viewMode === 'radar' ? 'md:w-auto md:justify-start' : ''}`}>
-              <span className="w-2.5 h-2.5 rounded-full bg-[#f97316] ring-4 ring-amber-100 dark:ring-amber-950/60 shrink-0" />
+              <span className="w-2.5 h-2.5 rounded-full ring-4 ring-sky-100 dark:ring-sky-950/60 shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.upcoming.deadlineColor }} />
               <span className={`radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1 ${viewMode === 'radar' ? 'md:hidden' : ''}`} />
             </div>
             <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
@@ -1242,7 +1274,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           {/* Milestone 3: Later */}
           <div className={`flex flex-col items-center flex-1 min-w-0 ${viewMode === 'radar' ? 'md:flex-row md:items-center md:gap-2 md:flex-none md:py-0.5' : ''}`}>
             <div className={`flex items-center w-full justify-center ${viewMode === 'radar' ? 'md:w-auto md:justify-start' : ''}`}>
-              <span className="w-2.5 h-2.5 rounded-full bg-[#eab308] ring-4 ring-yellow-100 dark:ring-yellow-950/60 shrink-0" />
+              <span className="w-2.5 h-2.5 rounded-full ring-4 ring-indigo-100 dark:ring-indigo-950/60 shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.later.deadlineColor }} />
               <span className={`radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1 ${viewMode === 'radar' ? 'md:hidden' : ''}`} />
             </div>
             <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
@@ -1256,7 +1288,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           {/* Milestone 4: Long term */}
           <div className={`flex flex-col items-center flex-1 min-w-0 ${viewMode === 'radar' ? 'md:flex-row md:items-center md:gap-2 md:flex-none md:py-0.5' : ''}`}>
             <div className={`flex items-center w-full justify-center ${viewMode === 'radar' ? 'md:w-auto md:justify-start' : ''}`}>
-              <span className="w-2.5 h-2.5 rounded-full bg-[#10b981] ring-4 ring-emerald-100 dark:ring-emerald-950/60 shrink-0" />
+              <span className="w-2.5 h-2.5 rounded-full ring-4 ring-slate-100 dark:ring-slate-800 shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.long_term.deadlineColor }} />
             </div>
             <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
               Long term

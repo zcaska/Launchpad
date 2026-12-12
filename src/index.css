@@ -399,9 +399,11 @@
   }
 
   .radar-task-dot {
-    width: 9px;
-    height: 9px;
+    width: 11px;
+    height: 11px;
     border-radius: 50%;
+    border: 1.5px solid;
+    box-sizing: border-box;
   }
 
   .radar-task-title {

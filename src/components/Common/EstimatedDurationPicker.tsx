@@ -42,13 +42,12 @@ export function EstimatedDurationPicker({ minutes, onChange, label = 'Estimated 
         onClick={event => { if (event.target === dialog.current) dialog.current?.close(); }}
         className="fixed inset-0 m-auto max-h-[90dvh] w-[min(92vw,28rem)] max-w-none rounded-2xl border border-serene-border-light bg-serene-surface-light p-4 text-serene-text-primary shadow-2xl backdrop:bg-stone-950/60 dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary sm:p-5"
       >
-        {isOpen && <>
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 id={titleId} className="text-base font-bold">Estimated duration</h2>
             <p className="mt-1 text-sm text-serene-text-muted dark:text-serene-text-darkMuted">{formatMinutesToHours(minutes)}</p>
           </div>
-          <button type="button" onClick={() => dialog.current?.close()} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-serene-text-secondary hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:text-serene-text-darkSecondary dark:hover:bg-white/10" autoFocus>
+          <button type="button" onClick={() => dialog.current?.close()} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-serene-text-secondary hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:text-serene-text-darkSecondary dark:hover:bg-white/10">
             Done
           </button>
         </div>
@@ -66,7 +65,6 @@ export function EstimatedDurationPicker({ minutes, onChange, label = 'Estimated 
             onChange={value => onChange(updateEstimatedMinutes(minutes, Math.min(59, Number(value))))}
           />
         </div>
-        </>}
       </dialog>
     </>
   );

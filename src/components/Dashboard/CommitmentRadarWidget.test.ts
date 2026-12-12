@@ -4,6 +4,7 @@ import {
   CommitmentRadarWidget,
   CommitmentRadarWidgetProps,
   formatTaskCountdown,
+  PRIORITY_RING_COLOR_MAP,
   TIER_PRESENTATION_MAP,
 } from './CommitmentRadarWidget';
 import { QuickNote } from '../../types';
@@ -166,10 +167,15 @@ projected.forEach((node) => {
 console.log('--- Urgency Token Verification ---');
 assert(URGENCY_COLOR_MAP.overdue.radarPoint !== undefined, 'URGENCY_COLOR_MAP has overdue color');
 assert(URGENCY_COLOR_MAP.due_soon.radarPoint !== undefined, 'URGENCY_COLOR_MAP has due_soon color');
-assert(TIER_PRESENTATION_MAP.due_soon.legendDotColor === '#f43f5e', 'Critical dot color is rose/red (#f43f5e)');
-assert(TIER_PRESENTATION_MAP.upcoming.legendDotColor === '#f97316', 'Upcoming dot color is orange (#f97316)');
-assert(TIER_PRESENTATION_MAP.later.legendDotColor === '#eab308', 'Later dot color is yellow/amber (#eab308)');
-assert(TIER_PRESENTATION_MAP.long_term.legendDotColor === '#10b981', 'Long term dot color is green (#10b981)');
+const deadlineTiers = ['overdue', 'due_soon', 'upcoming', 'later', 'long_term', 'no_deadline'] as const;
+for (const tier of deadlineTiers) {
+  assertEqual(TIER_PRESENTATION_MAP[tier].deadlineColor, URGENCY_COLOR_MAP[tier].radarPoint, `${tier} fill encodes its deadline urgency`);
+}
+assertEqual(new Set(deadlineTiers.map((tier) => TIER_PRESENTATION_MAP[tier].deadlineColor)).size, 6, 'Each deadline tier has a distinct dot fill');
+assertEqual(PRIORITY_RING_COLOR_MAP.urgent, '#f87171', 'Urgent priority uses a red ring');
+assertEqual(PRIORITY_RING_COLOR_MAP.high, '#fb7185', 'High priority uses a rose ring');
+assertEqual(PRIORITY_RING_COLOR_MAP.medium, '#fbbf24', 'Medium priority uses an amber ring');
+assertEqual(PRIORITY_RING_COLOR_MAP.low, '#38bdf8', 'Low priority uses a sky ring');
 
 // 7. Test Props Interface Conformance
 console.log('--- Props Interface Conformance ---');
@@ -246,7 +252,7 @@ try {
 }
 
 for (const task of renderTasks) {
-  assert(markup.includes(`aria-label="${task.text}: 30m left"`), `Radar announces the countdown for ${task.text}`);
+  assert(markup.includes(`aria-label="${task.text}: 30m left; Due within 24 hours deadline; medium priority"`), `Radar announces deadline and priority for ${task.text}`);
 }
 assert(markup.includes('>30m left</span>'), 'Mobile summary shows the countdown');
 assert(markup.includes('12 tasks due within 24 hours.'), 'Status reports all 12 due-soon tasks');
