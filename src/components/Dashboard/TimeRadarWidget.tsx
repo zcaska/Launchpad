@@ -28,7 +28,7 @@ export const TimeRadarWidget = memo(function TimeRadarWidget({
   const tooltipId = useId();
 
   return (
-    <section className="mobile-budget min-w-0 rounded-xl border border-serene-border-light bg-white px-3 py-4 dark:border-serene-border-dark dark:bg-serene-surface-dark sm:p-5">
+    <section className="mobile-budget min-w-0 rounded-2xl border border-serene-border-light bg-white px-3 py-4 dark:border-serene-border-dark dark:bg-serene-surface-dark sm:p-5">
       <div className="md:-mt-2 md:mb-2 flex flex-wrap items-center justify-between gap-x-3">
         <div className="flex items-center gap-1">
           <h2 className="flex items-center gap-2 text-base font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary"><Clock className="budget-icon" aria-hidden="true" /> Time budget</h2>
@@ -44,7 +44,7 @@ export const TimeRadarWidget = memo(function TimeRadarWidget({
 
       <dl className="budget-summary grid grid-cols-3 md:hidden">
         <div>
-          <dt>To spare</dt>
+          <dt>{overloaded ? 'Over budget' : 'To spare'}</dt>
           <dd className={bufferTextColor[state]}>{netFormatted}</dd>
         </div>
         <div>
@@ -57,20 +57,18 @@ export const TimeRadarWidget = memo(function TimeRadarWidget({
         </div>
       </dl>
 
-      <dl className="mt-3 hidden grid-cols-3 gap-3 text-center md:grid">
-        <div className="min-w-0">
-          <dt className="text-sm font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary">Net budget</dt>
-          <dd className={`mt-1.5 text-3xl lg:text-4xl font-bold tracking-tight tabular-nums motion-safe:transition-colors ${bufferTextColor[state]}`}>{netFormatted}</dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-sm font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary">Workload</dt>
-          <dd className="mt-1.5 text-3xl lg:text-4xl font-bold tracking-tight tabular-nums">{taskLoad.formattedPending}</dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-sm font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary">Available time</dt>
-          <dd className="mt-1.5 text-3xl lg:text-4xl font-bold tracking-tight tabular-nums">{timeRemaining.formatted}</dd>
-        </div>
-      </dl>
+      <p className="hidden flex-wrap items-baseline gap-x-2 md:flex">
+        <strong className={`text-3xl font-semibold tracking-tight tabular-nums ${bufferTextColor[state]}`}>{buffer.formatted}</strong>
+        <span className="text-sm text-serene-text-secondary dark:text-serene-text-darkSecondary">{overloaded ? 'over budget' : 'to spare today'}</span>
+      </p>
+      <div aria-hidden="true" className="mt-3 h-1.5 overflow-hidden rounded-full bg-stone-100 dark:bg-white/10 md:h-2">
+        <div className={`h-full rounded-full motion-safe:transition-[width] ${overloaded ? 'bg-rose-500' : tight ? 'bg-amber-500' : 'bg-serene-primary dark:bg-serene-primary-dark'}`}
+          style={{ width: `${Math.min(100, 100 * workload / Math.max(1, available))}%` }} />
+      </div>
+      <div className="mt-2 hidden flex-wrap justify-between gap-2 text-sm tabular-nums text-serene-text-secondary dark:text-serene-text-darkSecondary md:flex">
+        <span>{taskLoad.formattedPending} planned</span>
+        <span>{timeRemaining.formatted} available</span>
+      </div>
       <div className="budget-visual">
       <div id={tooltipId} role="tooltip" className={`budget-tooltip ${detailsOpen ? 'budget-tooltip--visible' : ''}`}>
         <span>Remaining <strong>{timeRemaining.formatted}</strong></span>
@@ -78,11 +76,6 @@ export const TimeRadarWidget = memo(function TimeRadarWidget({
         <span>Net <strong>{netFormatted}</strong></span>
       </div>
 
-      {(overloaded || tight) && (
-        <div className="mt-3 hidden text-xs font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary md:block">
-          {overloaded ? 'Over capacity' : 'Time running low'}
-        </div>
-      )}
       </div>
     </section>
   );

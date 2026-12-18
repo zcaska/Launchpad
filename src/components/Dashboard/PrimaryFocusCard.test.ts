@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PrimaryFocusCard, PrimaryFocusCardProps } from './PrimaryFocusCard';
 import { QuickNote, Subtask } from '../../types';
-import { calculateTaskUrgency, computeSubtaskContainerState } from '../../utils/taskUrgency';
+import { calculateTaskUrgency, computeSubtaskContainerState, orderFocusTasks } from '../../utils/taskUrgency';
 
 let failures = 0;
 
@@ -121,16 +121,7 @@ function resolveActiveTask(tasks: QuickNote[], selectedTaskId?: string | null): 
     const matched = tasks.find((t) => t.id === selectedTaskId);
     if (matched && !matched.isDone) return matched;
   }
-  const pendingTasks = tasks.filter((t) => !t.isDone);
-  if (pendingTasks.length === 0) {
-    return null;
-  }
-  const sorted = [...pendingTasks].sort((a, b) => {
-    const urgA = calculateTaskUrgency(a.deadline).urgencyWeight;
-    const urgB = calculateTaskUrgency(b.deadline).urgencyWeight;
-    return urgB - urgA;
-  });
-  return sorted[0];
+  return orderFocusTasks(tasks, new Date())[0] ?? null;
 }
 
 const pendingTaskA: QuickNote = {
@@ -168,6 +159,15 @@ assertEqual(afterACompleted?.id, 'task-b', 'Completed selected task is ignored, 
 const allCompletedQueue = testQueue.map((t) => ({ ...t, isDone: true }));
 const afterAllCompleted = resolveActiveTask(allCompletedQueue, 'task-b');
 assertEqual(afterAllCompleted, null, 'Resolves to null (Clear Runway) when all tasks are complete');
+
+const quietMarkup = renderToStaticMarkup(createElement(PrimaryFocusCard, {
+  tasks: [pendingTaskB, { ...mockTask, subtasks: mockSubtasks.map((step, i) => ({ ...step, isDone: i === 0 })) }],
+  selectedTaskId: mockTask.id,
+  quiet: true,
+  clockFormat: '24h',
+}));
+assert(quietMarkup.includes('Review meeting details') && quietMarkup.includes('Finish step'), 'Quiet mode presents the selected task’s first unfinished step');
+assert(!quietMarkup.includes('Prepare keynote') && !quietMarkup.includes('Rehearse presentation') && !quietMarkup.includes('Next task'), 'Quiet mode omits adjacent steps and task switching');
 
 const focusMarkup = renderToStaticMarkup(createElement(PrimaryFocusCard, {
   tasks: [pendingTaskA, { ...mockTask, subtasks: mockSubtasks.map((subtask, i) => ({ ...subtask, isDone: i === 1 })) }],

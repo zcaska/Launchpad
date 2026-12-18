@@ -16,6 +16,7 @@ import {
 } from '@phosphor-icons/react';
 import { QuickNote, TaskPriority } from '../../types';
 import { defaultPeriodRange, tasksInPeriod } from '../../utils/taskPeriod';
+import { parseDeadline } from '../../utils/taskDeadline';
 import {
   projectTasksToRadarCoordinates,
   RADAR_VIEWBOX,
@@ -188,6 +189,16 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
     return tasksInPeriod(tasks, period, now, range).filter((t) => !t.isDone);
   }, [tasks, period, now]);
 
+  const nextTask = useMemo(() => {
+    let nearest: { task: QuickNote; due: Date } | null = null;
+    for (const task of tasks) {
+      if (task.isDone) continue;
+      const due = parseDeadline(task.deadline, now);
+      if (due && due > now && (!nearest || due < nearest.due)) nearest = { task, due };
+    }
+    return nearest;
+  }, [tasks, now]);
+
   // 2. Project tasks onto Concentric Radar coordinates
   const projectedNodes = useMemo<RadarProjectedNode[]>(() => {
     return projectTasksToRadarCoordinates(pendingTasks, {
@@ -334,10 +345,10 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
   return (
     <>
       <div
-        className={`commitment-radar ${viewMode === 'radar' ? 'commitment-radar--scenic' : ''} @container w-full h-full bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl p-4 sm:p-5 shadow-subtle hover:shadow-card transition-all flex flex-col justify-between select-none ${className}`}
+        className={`commitment-radar ${viewMode === 'radar' && pendingTasks.length > 0 ? 'commitment-radar--scenic' : ''} @container w-full h-full bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl p-4 sm:p-5 shadow-subtle hover:shadow-card transition-all flex flex-col ${pendingTasks.length > 0 ? 'justify-between' : ''} select-none ${className}`}
         data-testid="commitment-radar-widget"
       >
-      {viewMode === 'radar' && (
+      {viewMode === 'radar' && pendingTasks.length > 0 && (
         <div className="radar-landscape" aria-hidden="true">
           <svg viewBox="0 0 1000 300" preserveAspectRatio="none">
             <circle cx="820" cy="175" r="65" fill="#fed7aa" opacity=".12" />
@@ -442,6 +453,27 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       {/* ===================================================================== */}
       {/* 2. MAIN BODY + FOOTER (side-by-side on desktop radar view)            */}
       {/* ===================================================================== */}
+      {pendingTasks.length === 0 ? (
+        <section aria-label="Empty commitment radar" className="flex flex-col gap-3 py-3 sm:py-4">
+          <div className="flex items-start gap-2.5">
+            <Leaf size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">Clear horizon</p>
+              <p className="text-xs text-serene-text-muted dark:text-serene-text-darkMuted">No pending tasks in this period.</p>
+            </div>
+          </div>
+          {nextTask && (
+            <div className="min-w-0 rounded-xl border border-serene-border-light dark:border-serene-border-dark px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-serene-text-muted dark:text-serene-text-darkMuted">Next deadline</p>
+              <button type="button" onClick={(event) => openTask(nextTask.task.id, event.currentTarget)}
+                className="mt-1 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left text-xs text-serene-text-primary dark:text-serene-text-darkPrimary hover:text-serene-primary dark:hover:text-serene-primary-dark">
+                <span className="min-w-0 break-words font-semibold">{nextTask.task.text}</span>
+                <time dateTime={nextTask.due.toISOString()} className="text-serene-text-muted dark:text-serene-text-darkMuted">{nextTask.due.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time>
+              </button>
+            </div>
+          )}
+        </section>
+      ) : (<>
       <div className={viewMode === 'radar' ? 'radar-scene-body flex-1 flex flex-col md:grid md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] md:items-center md:gap-6 min-w-0' : 'flex-1 flex flex-col min-w-0'}>
       {viewMode === 'radar' ? (
           <div className="radar-chart relative w-full flex-1 flex flex-col justify-center items-center md:items-start my-0 min-h-[290px] overflow-visible">
@@ -1301,6 +1333,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       </div>
       </div>
       </div>
+      </>)}
     </div>
 
     </>

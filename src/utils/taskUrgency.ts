@@ -632,6 +632,21 @@ const PRIORITY_SCORES: Record<TaskPriority, number> = {
   low: 8,
 };
 
+/** Today is already scoped by the dashboard. A date-only deadline and
+ * the editor's 23:59 represent the same minute. Never reshuffle exact ties. */
+export function orderFocusTasks(tasks: QuickNote[], now: Date) {
+  return tasks.filter(task => !task.isDone)
+    .map(task => ({
+      task,
+      minute: Math.floor((parseDeadline(task.deadline, now)?.getTime() ?? Infinity) / 60000),
+      priority: PRIORITY_SCORES[task.priority ?? 'medium'] ?? PRIORITY_SCORES.medium,
+    }))
+    .sort((a, b) => a.minute - b.minute || b.priority - a.priority
+      || (a.task.durationMinutes || Infinity) - (b.task.durationMinutes || Infinity)
+      || a.task.createdAt - b.task.createdAt || a.task.id.localeCompare(b.task.id))
+    .map(({ task }) => task);
+}
+
 /**
  * Calculates the individual score components for a task.
  */

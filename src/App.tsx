@@ -50,7 +50,11 @@ import {
   saveFocusTimer,
 } from './utils/focusTimer';
 import { QuickNotesWidget } from './components/QuickNotes/QuickNotesWidget';
-import { QuickAddTaskModal } from './components/Modals/QuickAddTaskModal';
+import { QuickAddTaskModal, type QuickTaskDraft } from './components/Modals/QuickAddTaskModal';
+import { DayPlan, ViewPlaceholder } from './components/Dashboard/DayPlan';
+import { collectLooseEnds } from './components/Dashboard/focusPlan';
+import { orderFocusTasks } from './utils/taskUrgency';
+import { parsePeriodDeadline } from './utils/taskPeriod';
 import { StorageRecovery } from './components/Modals/StorageRecovery';
 import { FeatureGuideProvider } from './components/Common/FeatureGuideContext';
 
@@ -157,6 +161,16 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   }, [activeView]);
   const closeSettings = useCallback(() => setActiveView(previousView.current), []);
   const [createTaskRequested, setCreateTaskRequested] = useState(false);
+  const [quickDraft, setQuickDraft] = useState<QuickTaskDraft>();
+  const [savedTaskId, setSavedTaskId] = useState<string>();
+  const [quietMode, setQuietMode] = useState(false);
+  const savedTask = savedTaskId ? appData.quickNotes.find(task => task.id === savedTaskId) : undefined;
+  const savedDue = savedTask && parsePeriodDeadline(savedTask.deadline, new Date());
+  useEffect(() => {
+    if (!savedTaskId) return;
+    const timeout = window.setTimeout(() => setSavedTaskId(undefined), 6500);
+    return () => window.clearTimeout(timeout);
+  }, [savedTaskId]);
   const taskFormTrigger = useRef<TaskDialogTrigger | null>(null);
   const newTaskButton = useRef<HTMLButtonElement>(null);
   const openNewTask = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
@@ -312,7 +326,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const previousPetTasks = useRef(appData.quickNotes);
   const pet = usePetController({
     enabled: petEnabled,
-    paused: petPaused,
+    paused: petPaused || quietMode,
     pendingCount: pendingTaskCount,
     uiActive: activeView === 'settings' || isSparkIdeaModalOpen || isQuickNotesOpen || isQuickAddTaskOpen,
   });
@@ -344,10 +358,11 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
   // Dashboard today-only scope: tasks due today (local date), includes done tasks.
   // Derived from actual local `now` so midnight rollover updates via the existing App clock.
-  const dashboardTodayTasks = useMemo(
-    () => tasksDueToday(appData.quickNotes, now),
-    [appData.quickNotes, now]
-  );
+  const localMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const dashboardTodayTasks = useMemo(() => tasksDueToday(appData.quickNotes, new Date(localMidnight)),
+    [appData.quickNotes, localMidnight]);
+  const plan = useMemo(() => collectLooseEnds(appData.quickNotes, new Date(localMidnight)),
+    [appData.quickNotes, localMidnight]);
 
   // Dashboard workload and time buffer calculated strictly from today-scoped tasks.
   const todayTaskLoad = useMemo(
@@ -362,6 +377,10 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     () => dashboardTodayTasks.filter((t) => !t.isDone).length,
     [dashboardTodayTasks]
   );
+  const quiet = quietMode && activeView === 'dashboard' && todayPendingCount > 0;
+  useEffect(() => {
+    if (!todayPendingCount || activeView !== 'dashboard') setQuietMode(false);
+  }, [todayPendingCount, activeView]);
   // Recommender Engine: Candidates & Scored Suggestions
   const [recommender, setRecommender] = useState<typeof import('./utils/recommender')>();
   useEffect(() => {
@@ -404,8 +423,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       document.removeEventListener('visibilitychange', update);
     };
   }, []);
-  const suggestionVisible = isSparkIdeaModalOpen || (activeView === 'dashboard' && todayPendingCount === 0)
-    || (!sidebarCollapsed && suggestionViewport.desktop);
+  const suggestionVisible = isSparkIdeaModalOpen || (!quiet && !sidebarCollapsed && suggestionViewport.desktop);
   useEffect(() => {
     if (!recommender || !currentSuggestion || !suggestionVisible || !suggestionViewport.visible) return;
     if (lastRecordedSuggestion.current === currentSuggestion.id) return;
@@ -707,7 +725,6 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     setEditingTaskIdForScreen(task.id);
     setActiveView('tasks');
   }, []);
-  const handleOpenTasksView = useCallback(() => setActiveView('tasks'), []);
   const handleToggleSidebar = useCallback(() => setSidebarCollapsed(value => !value), []);
   const handleOpenTreasury = useCallback(() => {
     setTreasuryRequest(value => value + 1);
@@ -721,7 +738,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const handleCloseStarredSites = useCallback(() => setIsStarredSitesOpen(false), []);
   const handleCloseSparkIdea = useCallback(() => setIsSparkIdeaModalOpen(false), []);
   const handleCloseSources = useCallback(() => setIsSourcesOpen(false), []);
-  const handleOpenFullTasksFromQuickAdd = useCallback(() => {
+  const handleOpenFullTasksFromQuickAdd = useCallback((draft: QuickTaskDraft) => {
+    setQuickDraft(draft);
     taskFormTrigger.current = null;
     setCreateTaskRequested(true);
     setActiveView('tasks');
@@ -733,7 +751,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isTaskDialogOpen()) return;
       const target = e.target as HTMLElement;
-      const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+      const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable;
 
       // N -> Quick Add Task (when not typing in an input)
       if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'n' || e.key === 'N')) {
@@ -748,6 +766,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         else if (isSparkIdeaModalOpen) setIsSparkIdeaModalOpen(false);
         else if (isQuickNotesOpen) setIsQuickNotesOpen(false);
         else if (activeView === 'settings') closeSettings();
+        else if (!taskDetails && !pendingTaskCompletion) setQuietMode(false);
         return;
       }
 
@@ -765,14 +784,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showReflection, isQuickAddTaskOpen, isSparkIdeaModalOpen, activeView, isQuickNotesOpen, handleNextSuggestion]);
+  }, [showReflection, isQuickAddTaskOpen, isSparkIdeaModalOpen, activeView, isQuickNotesOpen, handleNextSuggestion, taskDetails, pendingTaskCompletion, closeSettings]);
 
-  const handleAddQuickTask = useCallback((taskData: {
-    text: string;
-    durationMinutes: number;
-    priority: 'low' | 'medium' | 'high';
-    deadline?: string;
-  }) => {
+  const handleAddQuickTask = useCallback((taskData: QuickTaskDraft) => {
     const newNote: QuickNote = {
       id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       text: taskData.text.trim(),
@@ -783,13 +797,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       deadline: taskData.deadline || undefined,
     };
     setAppData((prev) => {
-      const updatedNotes = [newNote, ...prev.quickNotes];
-      const updated = {
-        ...prev,
-        quickNotes: updatedNotes,
-      };
-      return updated;
+      return { ...prev, quickNotes: [newNote, ...prev.quickNotes] };
     });
+    setSavedTaskId(newNote.id);
   }, []);
 
   const handleUpdateNotes = useCallback((update: QuickNote[] | ((notes: QuickNote[]) => QuickNote[])) => {
@@ -898,11 +908,11 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         <div className="launchpad-shell relative h-dvh flex flex-col overflow-hidden bg-serene-bg-light dark:bg-serene-bg-dark text-serene-text-primary dark:text-serene-text-darkPrimary">
       {appData.castleEconomy && (
         <Suspense fallback={null}>
-          <DashboardCastleBackdrop active={activeView === 'dashboard'} />
+          <DashboardCastleBackdrop active={activeView === 'dashboard' && !quiet} />
         </Suspense>
       )}
       {/* Streamlined Header */}
-      <Header
+      {!quiet && <Header
         cashBalanceCents={appData.castleEconomy ? balanceCents(appData.castleEconomy) : undefined}
         showMobileCash={activeView !== 'dashboard'}
         onOpenTreasury={handleOpenTreasury}
@@ -915,7 +925,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         onNewTask={openNewTask}
         newTaskButtonRef={newTaskButton}
         onOpenScratchpad={handleToggleScratchpad}
-      />
+      />}
 
       {completionNotice && (
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm">
@@ -952,6 +962,18 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       <div className={`fixed left-4 z-[80] flex flex-col items-start gap-4 md:bottom-4 ${activeView === 'settings'
         ? 'bottom-[calc(8rem+env(safe-area-inset-bottom))]'
         : 'bottom-[calc(4rem+env(safe-area-inset-bottom))]'}`}>
+        {savedTask && !isQuickAddTaskOpen && !taskDetails && !pendingTaskCompletion && (
+          <div className="flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-2xl border border-serene-border-light bg-white py-1 pl-4 pr-1 text-sm shadow-lg dark:border-serene-border-dark dark:bg-serene-surface-dark">
+            <span role="status">{savedDue
+              ? `Task saved · Due ${savedDue.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
+              : 'Saved to Undated'}</span>
+            <button className="min-h-11 px-2 font-semibold text-serene-primary dark:text-serene-primary-dark" onClick={() => {
+              setSavedTaskId(undefined);
+              openTaskDetails(savedTask.id, null);
+            }}>View</button>
+            <button className="grid size-11 place-items-center" aria-label="Dismiss task confirmation" onClick={() => setSavedTaskId(undefined)}><CloseIcon size={16} /></button>
+          </div>
+        )}
         <WorkspaceRecoveryNotice
           workspace={workspace}
           conflict={workspace ? cloudSync.cacheConflict : primarySaveStatus === 'conflict'}
@@ -972,7 +994,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       {/* Main Workspace Layout */}
       <div className="flex-1 flex w-full overflow-hidden relative z-10">
         {/* Sidebar */}
-        <Sidebar
+        {!quiet && <Sidebar
           isCollapsed={sidebarCollapsed}
           onToggleCollapse={handleToggleSidebar}
           currentView={activeView}
@@ -987,18 +1009,17 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           onManageSources={handleOpenSources}
           onPrefetchTasks={preloadTasks}
           onPrefetchGrowth={preloadGrowth}
-        />
+        />}
 
         {/* Launchpad Pet */}
-        {petEnabled && (
+        {petEnabled && !quiet && (
           <div className="hidden md:contents"><LaunchpadPet controller={pet} paused={petPaused} onTogglePaused={handleTogglePetPaused} tier={petTier} evolutionLevel={petLevel} castleMessage={castleSceneActive ? castleGuidance[(Number(dayKey.slice(-2)) - 1) % castleGuidance.length] : undefined} /></div>
         )}
 
         {/* Content Area */}
-        <AnimatePresence mode="wait" initial={false}>
           {activeView === 'settings' ? (
             <main key="settings-view" className="min-w-0 flex-1 overflow-y-auto">
-              <Suspense fallback={<p className="p-4" role="status">Loading settings…</p>}>
+              <Suspense fallback={<ViewPlaceholder label="settings" />}>
                 <SettingsScreen
                   onClose={closeSettings}
                   appData={appData}
@@ -1023,7 +1044,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               exit="exit"
               className="launchpad-print-view flex-1 h-full min-w-0 p-0 overflow-hidden @container"
             >
-              <Suspense fallback={<div className="p-8 text-center text-sm text-serene-text-muted">Loading Growth & Mastery...</div>}>
+              <Suspense fallback={<ViewPlaceholder label="Growth" />}>
                 <GrowthMasteryScreen
                   treasuryRequest={treasuryRequest}
                   onTreasuryOpened={() => setTreasuryRequest(0)}
@@ -1066,12 +1087,14 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               exit="exit"
               className="launchpad-print-view flex-1 h-full min-w-0 p-0 overflow-hidden @container"
             >
-              <Suspense fallback={<div className="p-8 text-center text-sm text-serene-text-muted">Loading Tasks...</div>}>
+              <Suspense fallback={<ViewPlaceholder label="Tasks" />}>
                 <TaskManagementScreen
                   castleActive={!!appData.castleEconomy}
                   createTaskRequested={createTaskRequested}
                   requestedFormTrigger={taskFormTrigger.current}
-                  onCreateTaskOpened={() => setCreateTaskRequested(false)}
+                  initialDraft={quickDraft}
+                  onTaskSaved={setSavedTaskId}
+                  onCreateTaskOpened={() => { setCreateTaskRequested(false); setQuickDraft(undefined); }}
                   notes={appData.quickNotes}
                   view={taskView}
                   now={now}
@@ -1097,10 +1120,10 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               className={`launchpad-print-view relative flex-1 h-full min-w-0 overflow-hidden @container ${appData.castleEconomy ? 'dashboard-with-castle' : ''}`}
             >
               <div className="mobile-home relative z-10 h-full overflow-y-auto px-2 py-3 sm:p-5 lg:p-6">
-              <div className="home-greeting flex items-center justify-between gap-3 md:hidden">
+              <div className={`home-greeting items-center justify-between gap-3 ${quiet ? 'hidden' : 'flex md:hidden'}`}>
                 <div className="min-w-0">
                   <h1>Good {now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'} <span aria-hidden="true">👋</span></h1>
-                  <p>Focus · Execute · Grow</p>
+                  <p>{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
                 </div>
                 {appData.castleEconomy && (() => {
                   const cents = balanceCents(appData.castleEconomy);
@@ -1127,10 +1150,38 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                   );
                 })()}
               </div>
-              <div className="home-widgets grid grid-cols-1 items-start gap-4 sm:gap-5 @6xl:grid-cols-12 motion-safe:animate-fadeIn">
+              {todayPendingCount > 0 && (
+                <div className={`mb-3 flex flex-wrap items-center justify-between gap-x-3 text-sm ${quiet ? 'mx-auto max-w-3xl md:pt-[12vh]' : ''}`}>
+                  <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">{quiet ? 'LaunchPad' : `${todayPendingCount} left today`}</span>
+                  <button type="button" className="min-h-11 rounded-xl px-3 font-semibold text-serene-primary hover:bg-serene-primary/10 dark:text-serene-primary-dark" aria-pressed={quiet} onClick={() => {
+                    if (!quiet) {
+                      const ranked = orderFocusTasks(dashboardTodayTasks, now);
+                      const current = ranked.find(task => task.id === selectedFocusTaskId) ?? ranked[0];
+                      if (current) setSelectedFocusTaskId(current.id);
+                      setSavedTaskId(undefined);
+                    }
+                    setQuietMode(value => !value);
+                  }}>
+                    {quiet ? 'Show dashboard' : 'Just this task'}
+                  </button>
+                </div>
+              )}
+              <div className={`home-widgets grid grid-cols-1 gap-4 sm:gap-5 ${quiet ? 'mx-auto max-w-3xl' : '@6xl:grid-cols-12'}`}>
                 {/* Focus and available time share a row when the workspace is wide. */}
-                <div className="min-w-0 @6xl:col-span-7">
-                  <PrimaryFocusCard
+                <div className={quiet ? 'min-w-0' : 'min-w-0 @6xl:col-span-7'}>
+                  {!todayPendingCount && !completedFocusTask ? (
+                    <DayPlan plan={plan} done={dashboardTodayTasks.length} onOpen={openTaskDetails}
+                      onAdd={() => setIsQuickAddTaskOpen(true)}
+                      onUndated={() => { taskView.setPeriod('Undated'); setActiveView('tasks'); }}
+                      onSchedule={id => {
+                        if (plan.candidate?.deadline) { openTaskEdit(id); return; }
+                        const today = formatDateKey(new Date());
+                        handleUpdateNotes(notes => notes.map(note => note.id === id && !note.isDone && !note.deadline
+                          ? { ...note, deadline: today } : note));
+                        setSavedTaskId(id);
+                      }} />
+                  ) : <PrimaryFocusCard
+                    quiet={quiet}
                     castleActive={!!appData.castleEconomy}
                     tasks={dashboardTodayTasks}
                     now={now}
@@ -1142,42 +1193,40 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                     onToggleSubtask={toggleFocusSubtask}
                     onOpenTaskEdit={handleOpenTaskEditFromFocus}
                     clockFormat={appData.settings.clockFormat}
-                    showSuggestion={todayPendingCount === 0}
-                    suggestionCandidate={currentSuggestion}
-                    onApproveSuggestion={handleApproveSuggestion}
-                    onRejectSuggestion={handleRejectSuggestion}
-                    onNextSuggestion={handleNextSuggestion}
-                    onCompleteSuggestion={handleCompleteSuggestion}
-                    starredSuggestionIds={starredSuggestionIds}
-                    onToggleStarSuggestion={handleToggleStarSuggestion}
-                    approvalsCount={appData.learnedPreferences.approvalsCount}
-                    rejectionsCount={appData.learnedPreferences.rejectionsCount}
-                  />
+                  />}
                 </div>
 
+                {!quiet && <>
                 <div className="min-w-0 @6xl:col-span-5">
                   <TimeRadarWidget
                     timeRemaining={timeRemaining}
                     taskLoad={todayTaskLoad}
                     buffer={todayBuffer}
                     scheduleMinutes={appData.settings.daySchedule.endHour * 60}
-                    onOpenTasks={handleOpenTasksView}
+                    onOpenTasks={() => { taskView.setPeriod('Today'); setActiveView('tasks'); }}
                   />
+                  {!!todayPendingCount && !!plan.undated &&
+                    <button className="min-h-11 px-2 text-sm font-medium text-serene-primary hover:underline dark:text-serene-primary-dark"
+                      onClick={() => { taskView.setPeriod('Undated'); setActiveView('tasks'); }}>View undated ({plan.undated})</button>}
                 </div>
                 <div className="min-w-0 @6xl:col-span-12">
                   <CommitmentRadarWidget
                     tasks={appData.quickNotes}
                     onSelectTask={setSelectedFocusTaskId}
                     onPreviewTask={openTaskDetails}
-                    onOpenTasks={handleOpenTasksView}
+                    onOpenTasks={() => { taskView.setPeriod('All time'); setActiveView('tasks'); }}
                   />
                 </div>
+                {todayPendingCount === 0 && (
+                  <button onClick={handleOpenSparkIdea} className="inline-flex min-h-11 items-center justify-self-center gap-2 px-3 text-sm font-medium text-serene-text-secondary hover:underline dark:text-serene-text-darkSecondary @6xl:col-span-12">
+                    <Lightbulb size={19} className="text-amber-600 dark:text-amber-400" /> Explore a focus idea
+                  </button>
+                )}
+                </>}
               </div>
               </div>
             </motion.main>
           )}
-        </AnimatePresence>
-
       </div>
 
         {/* Slide-out Quick Scratchpad Drawer */}
@@ -1218,6 +1267,11 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
             key={view}
             type="button"
             aria-current={activeView === view ? 'page' : undefined}
+            onPointerDown={() => {
+              if (view === 'tasks') void preloadTasks().catch(() => {});
+              if (view === 'settings') void preloadSettings().catch(() => {});
+              if (view === 'growth') void preloadGrowth().catch(() => {});
+            }}
             onClick={() => {
               if (view === 'settings') openSettings();
               else setActiveView(view);

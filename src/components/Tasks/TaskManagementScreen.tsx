@@ -33,6 +33,8 @@ import { formatLocalYMD, projectDeadlineEditor } from './taskDeadlineEditor';
 import type { TaskDialogTrigger } from './TaskDialog';
 import type { TaskAction } from '../../utils/taskCompletion';
 import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
+import type { QuickTaskDraft } from '../Modals/QuickAddTaskModal';
+import { collectLooseEnds } from '../Dashboard/focusPlan';
 
 export interface TaskManagementScreenProps {
   notes: QuickNote[];
@@ -40,6 +42,8 @@ export interface TaskManagementScreenProps {
   now: Date;
   castleActive?: boolean;
   createTaskRequested: boolean;
+  initialDraft?: QuickTaskDraft;
+  onTaskSaved?: (id: string) => void;
   requestedFormTrigger?: TaskDialogTrigger | null;
   onCreateTaskOpened: () => void;
   onUpdateNotes: (update: (notes: QuickNote[]) => QuickNote[]) => void;
@@ -56,6 +60,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   now,
   castleActive,
   createTaskRequested,
+  initialDraft,
+  onTaskSaved,
   requestedFormTrigger = null,
   onCreateTaskOpened,
   onUpdateNotes,
@@ -67,6 +73,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
 }) => {
   // Filters & State
   const [activeTab, setActiveTab] = useState<FilterTab>('All');
+  const undatedCount = useMemo(() => collectLooseEnds(notes, now).undated, [notes, now]);
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
   const filterMenuRef = useRef<HTMLDivElement>(null);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
@@ -184,14 +191,14 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   const handleDeadlineTimeChange = (time: string) => setFormDeadline(deadlineFields.withTime(time));
 
   // Open Task Creation
-  const handleOpenCreateForm = useCallback((trigger: TaskDialogTrigger | null) => {
+  const handleOpenCreateForm = useCallback((trigger: TaskDialogTrigger | null, draft?: QuickTaskDraft) => {
     formTrigger.current = trigger;
     setEditingTaskId(null);
-    setFormTitle('');
+    setFormTitle(draft?.text ?? '');
     setFormDescription('');
-    setFormDuration(30);
-    setFormPriority('medium');
-    setFormDeadline('');
+    setFormDuration(draft?.durationMinutes ?? 30);
+    setFormPriority(draft?.priority ?? 'medium');
+    setFormDeadline(draft?.deadline ?? '');
     setFormUrls([]);
     setFormSubtasks([]);
     setUrlTitleInput('');
@@ -203,9 +210,9 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
 
   useEffect(() => {
     if (!createTaskRequested) return;
-    handleOpenCreateForm(requestedFormTrigger);
+    handleOpenCreateForm(requestedFormTrigger, initialDraft);
     onCreateTaskOpened();
-  }, [createTaskRequested, handleOpenCreateForm, onCreateTaskOpened, requestedFormTrigger]);
+  }, [createTaskRequested, handleOpenCreateForm, onCreateTaskOpened, requestedFormTrigger, initialDraft]);
 
   // Open Task Edit
   const handleOpenEditForm = (task: QuickNote, trigger: TaskDialogTrigger | null) => {
@@ -303,6 +310,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     };
     if (editingTaskId) {
       onTaskAction(editingTaskId, { kind: 'edit', fields });
+      onTaskSaved?.(editingTaskId);
     } else {
       const newTask: QuickNote = {
         ...fields,
@@ -311,6 +319,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
         createdAt: Date.now(),
       };
       onUpdateNotes(current => [newTask, ...current]);
+      onTaskSaved?.(newTask.id);
     }
 
     setIsFormOpen(false);
@@ -734,17 +743,23 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               <select
                 aria-label="Task time period"
                 value={period}
-                onChange={(event) => setPeriod(event.target.value as TaskPeriod)}
+                onChange={(event) => { setPeriod(event.target.value as TaskPeriod); setActiveTab('All'); }}
                 className="min-h-[34px] sm:min-h-[32px] min-w-[76px] sm:min-w-[88px] rounded-lg border border-serene-border-light bg-transparent px-2 text-xs sm:text-sm text-serene-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:border-serene-border-dark dark:text-serene-text-darkPrimary"
               >
                 {taskPeriods.map((value) => (
-                  <option key={value} value={value}>{value}</option>
+                  <option key={value} value={value}>{value === 'Undated' && undatedCount ? `Undated (${undatedCount})` : value}</option>
                 ))}
               </select>
             </label>
           </div>
         </div>
 
+        {period !== 'Undated' && period !== 'All time' && undatedCount > 0 && (
+          <button type="button" className="flex min-h-11 items-center gap-2 text-sm font-medium text-serene-primary underline-offset-4 hover:underline dark:text-serene-primary-dark"
+            onClick={() => { setPeriod('Undated'); setActiveTab('All'); }}>
+            View {undatedCount} undated {undatedCount === 1 ? 'task' : 'tasks'} <span aria-hidden="true">→</span>
+          </button>
+        )}
         {rangeError && <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">{rangeError}</p>}
 
         {/* Tablet Status Metrics 3-Column Symmetrical Grid (on md to lg) */}

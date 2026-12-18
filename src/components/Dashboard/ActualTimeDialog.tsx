@@ -86,6 +86,9 @@ export function ActualTimeDialog({
             const minutes = Number(fields.minutes);
             const recordedMinutes = (task.partialMinutes ?? 0) + (task.pendingProgress ?? []).reduce((sum, entry) => sum + entry.minutes, 0);
             const minimum = Math.max(1, Math.ceil(recordedMinutes));
+            const estimate = task.durationMinutes;
+            const canUseEstimate = estimate != null && Number.isSafeInteger(estimate)
+              && estimate >= Math.max(minimum, task.actualMinutes ?? 0, value ?? 0) && estimate <= maxMinutes;
             const error = (submitted || maxMinutes < minimum) && durationError(fields, minimum, maxMinutes);
             const select = (unit: DurationUnit, next: string) => setValues(current => ({
               ...current,
@@ -97,21 +100,35 @@ export function ActualTimeDialog({
                 <legend className="max-w-full break-words px-1 text-sm font-semibold">
                   {task.text}{recordedMinutes ? ` (${recordedMinutes} minutes already recorded)` : ''}
                 </legend>
-                <div className="mt-2 flex flex-wrap justify-center gap-3">
-                  <DurationDial unit="hours" value={fields.hours} maximum={Math.floor((maxMinutes - minutes) / 60)} onChange={next => select('hours', next)} />
-                  <DurationDial unit="minutes" value={fields.minutes} maximum={maxMinutes - hours * 60} onChange={next => select('minutes', next)} />
-                </div>
+                {canUseEstimate && (
+                  <div className="mt-2 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setValues(current => ({
+                        ...current,
+                        [task.id]: { hours: String(Math.floor(estimate / 60)), minutes: String(estimate % 60) },
+                      }))}
+                      className="min-h-11 rounded-lg px-3 text-sm font-semibold text-serene-primary dark:text-serene-primary-dark underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      Use estimate · {estimate}m
+                    </button>
+                  </div>
+                )}
                 <output className="mt-2 block text-center text-sm font-semibold tabular-nums">
                   {value === undefined ? 'No duration selected' : `${hours} h ${minutes} min`}
                 </output>
                 {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+                <div className="mt-2 flex flex-wrap justify-center gap-3">
+                  <DurationDial unit="hours" value={fields.hours} maximum={Math.floor((maxMinutes - minutes) / 60)} onChange={next => select('hours', next)} />
+                  <DurationDial unit="minutes" value={fields.minutes} maximum={maxMinutes - hours * 60} onChange={next => select('minutes', next)} />
+                </div>
               </fieldset>
             );
           })}
         </div>
         <div className="mt-6 flex justify-end gap-3">
-          <button type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-sm font-semibold">Cancel</button>
-          <button type="submit" className="rounded-lg bg-serene-primary px-4 py-2 text-sm font-semibold text-white">{submitLabel}</button>
+          <button type="button" onClick={onCancel} className="min-h-11 rounded-lg px-3 py-2 text-sm font-semibold">Cancel</button>
+          <button type="submit" className="min-h-11 rounded-lg bg-serene-primary px-4 py-2 text-sm font-semibold text-white">{submitLabel}</button>
         </div>
       </form>
     </dialog>

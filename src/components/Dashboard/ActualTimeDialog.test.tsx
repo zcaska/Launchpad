@@ -107,3 +107,13 @@ const maximumEstimate = renderToStaticMarkup(<EstimatedDurationPicker minutes={M
 assert.match(maximumEstimate, /aria-label="Set hours to 8760" aria-pressed="true"/);
 assert.match(maximumEstimate, /disabled="" aria-label="Set minutes to 5"/, 'minute marks above the supported maximum are disabled');
 console.log('Actual and estimated time entries render accessible bounded clocks through 8,760 hours.');
+
+const estimateTask = { id: 'estimate', text: 'Estimate task', createdAt: 0, isDone: false, durationMinutes: 30 };
+const renderEstimate = (task: typeof estimateTask & { actualMinutes?: number; partialMinutes?: number }, maxMinutes = 525600) =>
+  renderToStaticMarkup(<ActualTimeDialog tasks={[task]} maxMinutes={maxMinutes} onSave={() => {}} onCancel={() => {}} />);
+assert.match(renderEstimate(estimateTask), /type="button"[^>]*>Use estimate · (?:<!-- -->)?30(?:<!-- -->)?m/, 'estimate is an explicit button');
+assert.match(renderEstimate(estimateTask), /No duration selected/, 'estimate does not prefill or confirm');
+assert.doesNotMatch(renderEstimate({ ...estimateTask, actualMinutes: 45 }), /Use estimate/, 'cannot reduce recorded actual time');
+assert.doesNotMatch(renderEstimate({ ...estimateTask, partialMinutes: 45 }), /Use estimate/, 'cannot reduce partial work');
+assert.doesNotMatch(renderEstimate(estimateTask, 20), /Use estimate/, 'estimate must fit the limit');
+assert.doesNotMatch(renderEstimate({ ...estimateTask, durationMinutes: 0 }), /Use estimate/);

@@ -22,6 +22,7 @@ import { QuickNote, RecommendationCandidate } from '../../types';
 import { formatApproximateDuration } from '../../utils/timeBudget';
 import {
   calculateTaskUrgency,
+  orderFocusTasks,
   computeSubtaskContainerState,
   TaskUrgencyInfo,
 } from '../../utils/taskUrgency';
@@ -32,6 +33,7 @@ import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
 import { SmartSuggestionCard } from './SmartSuggestionCard';
 
 export interface PrimaryFocusCardProps {
+  quiet?: boolean;
   tasks: QuickNote[];
   now?: Date;
   castleActive?: boolean;
@@ -161,6 +163,7 @@ function parseSubtaskContent(rawText: string): { title: string; subtitle?: strin
  */
 export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
   tasks = [],
+  quiet = false,
   now,
   castleActive,
   selectedTaskId,
@@ -218,14 +221,8 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
 
   // `tasks` is already scoped to today by the parent (tasksDueToday). Derive pending
   // ranking for active-task selection; no re-filtering by date here.
-  const pendingTasks = useMemo(() => {
-    const now = new Date();
-    return tasks
-      .filter((task) => !task.isDone)
-      .map((task) => ({ task, urgency: calculateTaskUrgency(task.deadline, now) }))
-      .sort((a, b) => b.urgency.urgencyWeight - a.urgency.urgencyWeight)
-      .map(({ task }) => task);
-  }, [tasks]);
+  const focusDay = now?.toDateString();
+  const pendingTasks = useMemo(() => orderFocusTasks(tasks, now ?? new Date()), [tasks, focusDay]);
 
   const activeTask = completedTask ?? pendingTasks.find((task) => task.id === selectedTaskId) ?? pendingTasks[0];
   const effectiveTodayTasks = useMemo(() => {
@@ -267,10 +264,10 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
 
   // Keyboard navigation between today's tasks (Left/Right arrows when not focused on form fields)
   useEffect(() => {
-    if (completedTask || effectiveTodayTasks.length <= 1) return;
+    if (quiet || completedTask || effectiveTodayTasks.length <= 1) return;
     function handleKeyDown(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
-      if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
+      if (e.defaultPrevented || tag === 'select' || document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
       if (tag === 'input' || tag === 'textarea' || (e.target as HTMLElement)?.isContentEditable) {
         return;
       }
@@ -282,7 +279,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [effectiveTodayTasks, currentTaskIndex, completedTask, onSelectTask]);
+  }, [effectiveTodayTasks, currentTaskIndex, completedTask, onSelectTask, quiet]);
 
   // Pure visual task switcher: Chevrons + dynamic capsule dots (No explanatory text)
   const renderVisualTaskSwitcher = () => {
@@ -372,7 +369,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
     return computeSubtaskContainerState(sortedSubtasks, isSubtasksExpanded, 2);
   }, [sortedSubtasks, isSubtasksExpanded]);
 
-  const durationEstimate = formatEventDuration(activeTask?.durationMinutes || 120);
+  const durationEstimate = formatEventDuration(activeTask?.durationMinutes || 30);
   const cashEstimate = castleActive ? formatTaskCashEstimate(activeTask ?? undefined, now ?? new Date()) : undefined;
   const cashEstimateBadge = castleActive && activeTask && (
     <span title={cashEstimate ? 'Estimated cash value. Earnings use the actual time you report.' : 'Add an estimated duration to see the cash value.'}
@@ -428,6 +425,36 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
           </div>
         )}
       </div>
+    );
+  }
+
+  const tight = urgency.diffMs != null && urgency.diffMs <= (activeTask.durationMinutes || 30) * 60000;
+  const deadlineColor = tight ? 'text-rose-600 dark:text-rose-400' : 'text-serene-primary dark:text-serene-primary-dark';
+  const deadlineFill = tight ? 'bg-rose-600 dark:bg-rose-400' : 'bg-serene-primary dark:bg-serene-primary-dark';
+  if (quiet) {
+    const step = rawSubtasks.find(item => !item.isDone);
+    const lastStep = step && rawSubtasks.filter(item => !item.isDone).length === 1;
+    return (
+      <section inert={!!completedTask} aria-label="Current task" className="rounded-3xl border border-serene-border-light bg-white p-5 dark:border-serene-border-dark dark:bg-serene-surface-dark sm:p-9">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary">
+          <span className="inline-flex items-center gap-2"><Clock size={18} />{durationEstimate} estimated</span>
+          {urgency.deadlineDate && <span className={tight ? deadlineColor : ''}>Due {deadlineTimeLabel}</span>}
+          {cashEstimateBadge}
+        </div>
+        <h2 className="my-6 text-2xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl" aria-live="polite">{activeTask.text}</h2>
+        {step && <div aria-live="polite" className="mb-6 border-l-2 border-serene-primary pl-4 dark:border-serene-primary-dark">
+          <p className="text-sm font-semibold text-serene-primary dark:text-serene-primary-dark">Next step · {subtaskState.completedCount + 1} of {rawSubtasks.length}</p>
+          <p className="mt-1 whitespace-pre-line text-lg [overflow-wrap:anywhere]">{step.text}</p>
+        </div>}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <button type="button" onClick={() => step ? onToggleSubtask?.(activeTask.id, step.id) : onCompleteTask?.(activeTask)}
+            className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-serene-primary px-5 font-semibold text-white hover:bg-serene-primary-hover dark:bg-serene-primary-dark dark:text-stone-950 dark:hover:bg-teal-300">
+            <Check weight="bold" size={19} />{step && !lastStep ? 'Finish step' : 'Complete task'}
+          </button>
+          <button type="button" onClick={event => onPreviewTask?.(activeTask.id, event.currentTarget)}
+            className="min-h-11 px-1 text-sm font-medium hover:underline">View details</button>
+        </div>
+      </section>
     );
   }
 
@@ -521,7 +548,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
         </div>
 
         {/* Task content and deadline */}
-        <div className="bg-[#fff5f5] dark:bg-[#1a0e13] border border-rose-100 dark:border-rose-950/60 rounded-2xl px-5 py-5 lg:p-6 transition-colors">
+        <div className={`border rounded-2xl px-5 py-5 lg:p-6 transition-colors ${tight ? 'bg-[#fff5f5] dark:bg-[#1a0e13] border-rose-100 dark:border-rose-950/60' : 'bg-white dark:bg-serene-surface-dark border-serene-border-light dark:border-serene-border-dark'}`}>
           <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-5 lg:gap-6">
             {/* Left Column: Title with Elevated Icon and Unified Task Details Box */}
             <div className="flex flex-col justify-between gap-3.5 min-w-0 pr-4 lg:pr-5 border-r border-stone-300 dark:border-stone-700">
@@ -631,20 +658,20 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
             >
               <div className="w-full">
                 {/* Deadline Label */}
-                <div className="flex items-center gap-1.5 pr-8 text-rose-500 dark:text-rose-400 font-bold uppercase tracking-wider text-xs">
+                <div className={`flex items-center gap-1.5 pr-8 font-semibold text-sm ${deadlineColor}`}>
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   <span>Deadline</span>
                 </div>
 
                 {/* Date & Time Headline */}
-                <div className="text-xl lg:text-2xl font-bold text-serene-text-primary dark:text-white leading-tight mt-1">
+                <div className="text-lg font-semibold text-serene-text-primary dark:text-white leading-tight mt-1">
                   {activeTask.deadline ? (
                     <>
                       {deadlineDateLabel}
                       {deadlineTimeLabel && (
                         <>
                           <span className="mx-2 text-stone-400 dark:text-stone-500 font-normal">•</span>
-                          <span>{deadlineTimeLabel}</span>
+                          <span className="whitespace-nowrap">{deadlineTimeLabel}</span>
                         </>
                       )}
                     </>
@@ -667,7 +694,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
                     aria-valuetext={deadlineMetrics.countdownText}
                   >
                     <div
-                      className="h-full rounded-lg bg-rose-500 dark:bg-[#ff5370] motion-safe:transition-[width] motion-safe:duration-300"
+                      className={`h-full rounded-lg motion-safe:transition-[width] motion-safe:duration-300 ${deadlineFill}`}
                       style={{ width: `${deadlineMetrics.progressPercent}%` }}
                     />
                   </div>
@@ -894,7 +921,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
         </div>
 
         {/* 2. ACTIVE TASK HIGHLIGHT CARD (ROUNDED PINK/ROSE-TINTED CONTAINER) */}
-        <div className="bg-[#fff5f5] dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/60 rounded-xl p-2.5 space-y-2 transition-colors">
+        <div className={`border rounded-xl p-2.5 space-y-2 transition-colors ${tight ? 'bg-[#fff5f5] dark:bg-rose-950/20 border-rose-100 dark:border-rose-900/60' : 'bg-serene-primary-soft/40 dark:bg-white/[.03] border-serene-border-light dark:border-serene-border-dark'}`}>
           {/* Row 1: Badges (left) and Compact Quick Actions (right) */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-wrap">
@@ -1007,14 +1034,13 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
             </div>
             {urgency.deadlineDate && (
               <>
-                <div className="mb-1 flex items-baseline justify-between gap-2 text-sm font-semibold text-rose-600 dark:text-rose-400">
+                <div className={`mb-1 flex items-baseline justify-between gap-2 text-sm font-semibold ${deadlineColor}`}>
                   <span>{deadlineMetrics.countdownText}</span>
-                  <span className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">~{deadlineMetrics.progressPercent}%</span>
                 </div>
                 {/* Visual Progress Bar */}
                 <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-rose-600 dark:bg-rose-400 rounded-full transition-all duration-300"
+                    className={`h-full rounded-full motion-safe:transition-[width] duration-300 ${deadlineFill}`}
                     style={{ width: `${deadlineMetrics.progressPercent}%` }}
                   />
                 </div>
