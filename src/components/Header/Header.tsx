@@ -66,9 +66,6 @@ export const Header: React.FC<HeaderProps> = React.memo(({
                   <h1 className="launchpad-wordmark text-sm sm:text-base font-bold tracking-tight leading-tight text-serene-text-primary dark:text-serene-text-darkPrimary truncate">
                     LaunchPad
                   </h1>
-                  <span className="hidden sm:inline-block text-[10px] uppercase font-semibold tracking-wider px-1.5 py-0.5 rounded bg-serene-primary-soft dark:bg-serene-primary/20 text-serene-primary dark:text-serene-primary-dark border border-serene-primary/20 dark:border-transparent shrink-0">
-                    Focus Hub
-                  </span>
                 </div>
                 {cashBalanceCents !== undefined && showMobileCash && (
                   <button
@@ -101,15 +98,16 @@ export const Header: React.FC<HeaderProps> = React.memo(({
 
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 md:justify-self-end">
             {/* New Task - Icon First */}
-            <GuideTarget id="header.newTask" hoverLabel="New task (Ctrl+N)">
+            <GuideTarget id="header.newTask" hoverLabel="New task (N)">
               <button
                 ref={newTaskButtonRef}
                 type="button"
                 onClick={onNewTask}
                 aria-label="New task"
-                className="launchpad-new-task flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-serene-primary hover:bg-serene-primary-hover text-white shadow-xs hover:scale-105 active:scale-95 transition-all"
+                className="launchpad-new-task flex h-9 w-9 sm:h-10 sm:w-10 md:w-auto md:px-4 gap-2 text-sm font-semibold items-center justify-center rounded-xl bg-serene-primary hover:bg-serene-primary-hover text-white shadow-xs active:scale-95 transition-colors"
               >
                 <Plus size={19} weight="bold" aria-hidden="true" />
+                <span className="hidden md:inline">New task</span>
               </button>
             </GuideTarget>
 
@@ -120,7 +118,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
                   type="button"
                   onClick={onOpenSparkIdea}
                   aria-label="Spark idea"
-                  className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-400 shadow-xs hover:scale-105 active:scale-95 transition-all"
+                  className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-400 shadow-xs active:scale-95 transition-colors"
                 >
                   <Lightbulb size={19} weight="fill" />
                 </button>
@@ -136,7 +134,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
                   onPointerEnter={onPrefetchStarredSites}
                   onFocus={onPrefetchStarredSites}
                   aria-label={starredCount > 0 ? `Starred sites (${starredCount})` : 'Starred sites'}
-                  className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-serene-border-light dark:border-serene-border-dark bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary hover:text-serene-text-primary dark:text-serene-text-darkSecondary dark:hover:text-serene-text-darkPrimary hover:scale-105 active:scale-95 transition-all"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-serene-border-light dark:border-serene-border-dark bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary hover:text-serene-text-primary dark:text-serene-text-darkSecondary dark:hover:text-serene-text-darkPrimary active:scale-95 transition-colors"
                 >
                   <Star
                     size={19}
@@ -153,7 +151,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
                 type="button"
                 onClick={onOpenScratchpad}
                 aria-label="Scratchpad"
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-serene-border-light dark:border-serene-border-dark bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary hover:text-serene-text-primary dark:text-serene-text-darkSecondary hover:scale-105 active:scale-95 transition-all"
+                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-serene-border-light dark:border-serene-border-dark bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary hover:text-serene-text-primary dark:text-serene-text-darkSecondary active:scale-95 transition-colors"
               >
                 <NotePencil size={19} aria-hidden="true" />
               </button>
@@ -167,7 +165,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
                 onPointerEnter={onPrefetchSettings}
                 onFocus={onPrefetchSettings}
                 aria-label="Settings"
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark text-serene-text-secondary hover:text-serene-text-primary dark:text-serene-text-darkSecondary dark:hover:text-serene-text-darkPrimary rounded-xl hover:scale-105 active:scale-95 transition-all"
+                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark text-serene-text-secondary hover:text-serene-text-primary dark:text-serene-text-darkSecondary dark:hover:text-serene-text-darkPrimary rounded-xl active:scale-95 transition-colors"
               >
                 <Settings size={19} />
               </button>

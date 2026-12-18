@@ -17,6 +17,7 @@ import { petEvolutionMessage, PET_EVOLUTION_REWARDS } from '../../utils/petEvolu
 //   diffuse highlight #FFD6B3, shadow #E05A20, adaptive eyes #1A1A1A, shine #FFFFFF.
 
 export interface LaunchpadPetProps {
+  dockInRail?: boolean;
   evolutionLevel?: number;
   controller: PetController;
   paused: boolean;
@@ -36,6 +37,7 @@ const STATE_QUOTE_CATEGORY_MAP: Partial<Record<PetState, QuoteCategory>> = {
 };
 
 function LaunchpadPetComponent({
+  dockInRail = false,
   controller,
   paused,
   onTogglePaused,
@@ -81,12 +83,17 @@ function LaunchpadPetComponent({
   }, [castleMessage]);
 
   // Motion controller: owns position, dragging, roaming flight, and bubble placement
+  // Keep Today's controls clear until the user explicitly moves the companion.
+  const [moved, setMoved] = useState(false);
+  useEffect(() => { setMoved(false); }, [dockInRail]);
+  const docked = dockInRail && !moved;
   const motion = usePetMotion({
     roaming: state === 'roaming',
     paused,
     reducedMotion,
-    resting: state === 'happy' || state === 'celebration-streak' || state === 'sleeping' || state === 'sad',
+    resting: docked || state === 'happy' || state === 'celebration-streak' || state === 'sleeping' || state === 'sad',
   });
+  useEffect(() => { if (motion.isDragging) setMoved(true); }, [motion.isDragging]);
 
   // Single click: pet reaction, joyful wiggle, heart emote, and thought bubble
   const handlePetClick = useCallback(() => {
@@ -136,7 +143,7 @@ function LaunchpadPetComponent({
   // When pet is on right side of screen -> thought box appears on its left fin side.
   // When pet is on left side of screen -> thought box appears on its right fin side.
   const isRightSideOfScreen =
-    typeof window !== 'undefined' ? motion.pos.x >= window.innerWidth / 2 : true;
+    !docked && (typeof window !== 'undefined' ? motion.pos.x >= window.innerWidth / 2 : true);
   const finSidePlacement: 'left' | 'right' = isRightSideOfScreen ? 'left' : 'right';
 
   const petStatusMessage = useMemo(() => {
@@ -171,9 +178,11 @@ function LaunchpadPetComponent({
     <div
       className="fixed top-0 left-0 z-40 pointer-events-none select-none"
       style={{
-        transform: `translate3d(${motion.pos.x}px, ${motion.pos.y}px, 0)`,
+        transform: docked && !motion.isDragging
+          ? 'translate3d(2px, calc(100dvh - 91px), 0)'
+          : `translate3d(${motion.pos.x}px, ${motion.pos.y}px, 0)`,
         transition:
-          paused || motion.isDragging
+          paused || docked || motion.isDragging || !motion.isFlying
             ? undefined
             : `transform ${motion.durationMs}ms cubic-bezier(0.4, 0, 0.2, 1)`,
       }}

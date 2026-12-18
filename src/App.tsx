@@ -5,10 +5,10 @@ import {
   Lightbulb,
   IconContext,
   House,
+  CastleTurret,
   CheckSquare,
   Trophy,
-  GearSix,
-  Wallet
+  GearSix
 } from '@phosphor-icons/react';
 import { 
   AppData, 
@@ -33,7 +33,9 @@ import { PersonalSourcesModal } from './components/Modals/PersonalSourcesModal';
 import { TaskClearReflection } from './components/Dashboard/TaskClearReflection';
 import { ActualTimeDialog } from './components/Dashboard/ActualTimeDialog';
 import { ConfettiOverlay } from './components/Dashboard/ConfettiOverlay';
-import { PrimaryFocusCard } from './components/Dashboard/PrimaryFocusCard';
+import { Today } from './components/Dashboard/Today';
+import './components/Dashboard/Today.css';
+import { readResume, writeResume } from './components/Dashboard/focusResume';
 import { TaskPreviewPopUp } from './components/Tasks/TaskPreviewPopUp';
 import { isTaskDialogOpen, type TaskDialogTrigger } from './components/Tasks/TaskDialog';
 import { SmartSuggestionCard } from './components/Dashboard/SmartSuggestionCard';
@@ -41,8 +43,6 @@ import LaunchpadPet from './components/Pet/LaunchpadPet';
 import { usePetController } from './components/Pet/usePetController';
 import { petTierForStreak, petTaskChanges } from './utils/petState';
 import { earnedPetLevel } from './utils/petEvolution';
-import { CommitmentRadarWidget } from './components/Dashboard/CommitmentRadarWidget';
-import TimeRadarWidget from './components/Dashboard/TimeRadarWidget';
 import { transitionTask, type TaskAction } from './utils/taskCompletion';
 import { prepareTaskCompletionSound, playTaskCompletionBell } from './utils/taskCompletionSound';
 import {
@@ -51,9 +51,8 @@ import {
 } from './utils/focusTimer';
 import { QuickNotesWidget } from './components/QuickNotes/QuickNotesWidget';
 import { QuickAddTaskModal, type QuickTaskDraft } from './components/Modals/QuickAddTaskModal';
-import { DayPlan, ViewPlaceholder } from './components/Dashboard/DayPlan';
+import { ViewPlaceholder } from './components/Dashboard/DayPlan';
 import { collectLooseEnds } from './components/Dashboard/focusPlan';
-import { orderFocusTasks } from './utils/taskUrgency';
 import { parsePeriodDeadline } from './utils/taskPeriod';
 import { StorageRecovery } from './components/Modals/StorageRecovery';
 import { FeatureGuideProvider } from './components/Common/FeatureGuideContext';
@@ -91,8 +90,7 @@ const DashboardCastleBackdrop = lazy(() =>
 import { 
   calculateTaskLoad, 
   getTimeOfDayBucket,
-  calculateDayTimeRemaining,
-  calculateBuffer
+  calculateDayTimeRemaining
 } from './utils/timeBudget';
 import { tasksDueToday } from './utils/taskPeriod';
 import { applyCompletedTaskReflection, getDailyReviewTasks, getReflectionTasks, resetReflectionTasks, registerCompletedTasks, registerPartialProgress, releasePendingProgress } from './utils/taskReflection';
@@ -123,6 +121,11 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const [primarySaveStatus, setPrimarySaveStatus] = useState(getPrimarySaveStatus);
   useEffect(() => subscribePrimarySaveStatus(setPrimarySaveStatus), []);
   const workspaceScope = workspace ? `${workspace.project.url}:${workspace.userId}` : undefined;
+  const [resume, setResume] = useState(() => readResume(workspaceScope ?? 'local'));
+  const saveResume = useCallback((value: ReturnType<typeof readResume>) => {
+    setResume(value);
+    writeResume(workspaceScope ?? 'local', value);
+  }, [workspaceScope]);
   // Commit task completion and its timer and focus changes together.
   const [session, setSession] = useState(() => ({
     appData: workspace?.initial.data ?? initialLocalData ?? loadAppData(),
@@ -369,10 +372,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     () => calculateTaskLoad(dashboardTodayTasks),
     [dashboardTodayTasks]
   );
-  const todayBuffer = useMemo(
-    () => calculateBuffer(timeRemaining.totalMinutes, todayTaskLoad.pendingMinutes),
-    [timeRemaining, todayTaskLoad]
-  );
+  useEffect(() => {
+    if (resume && !appData.quickNotes.some(task => task.id === resume.id && !task.isDone)) saveResume(null);
+  }, [appData.quickNotes, resume, saveResume]);
   const todayPendingCount = useMemo(
     () => dashboardTodayTasks.filter((t) => !t.isDone).length,
     [dashboardTodayTasks]
@@ -700,6 +702,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
   useEffect(() => {
     if (!completedFocusTask) return;
+    setQuietMode(false);
     const timeout = window.setTimeout(() => setSession(prev => ({ ...prev, completedFocusTask: null })), 420);
     return () => window.clearTimeout(timeout);
   }, [completedFocusTask]);
@@ -766,7 +769,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         else if (isSparkIdeaModalOpen) setIsSparkIdeaModalOpen(false);
         else if (isQuickNotesOpen) setIsQuickNotesOpen(false);
         else if (activeView === 'settings') closeSettings();
-        else if (!taskDetails && !pendingTaskCompletion) setQuietMode(false);
+        else if (!isInput && !taskDetails && !pendingTaskCompletion) setQuietMode(false);
         return;
       }
 
@@ -914,7 +917,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       {/* Streamlined Header */}
       {!quiet && <Header
         cashBalanceCents={appData.castleEconomy ? balanceCents(appData.castleEconomy) : undefined}
-        showMobileCash={activeView !== 'dashboard'}
+        showMobileCash
         onOpenTreasury={handleOpenTreasury}
         starredCount={starredSuggestions.length}
         onOpenStarredSites={handleOpenStarredSites}
@@ -1013,7 +1016,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
         {/* Launchpad Pet */}
         {petEnabled && !quiet && (
-          <div className="hidden md:contents"><LaunchpadPet controller={pet} paused={petPaused} onTogglePaused={handleTogglePetPaused} tier={petTier} evolutionLevel={petLevel} castleMessage={castleSceneActive ? castleGuidance[(Number(dayKey.slice(-2)) - 1) % castleGuidance.length] : undefined} /></div>
+          <div className="hidden md:contents"><LaunchpadPet dockInRail={activeView === 'dashboard' && sidebarCollapsed} controller={pet} paused={petPaused} onTogglePaused={handleTogglePetPaused} tier={petTier} evolutionLevel={petLevel} castleMessage={castleSceneActive ? castleGuidance[(Number(dayKey.slice(-2)) - 1) % castleGuidance.length] : undefined} /></div>
         )}
 
         {/* Content Area */}
@@ -1119,112 +1122,21 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               exit="exit"
               className={`launchpad-print-view relative flex-1 h-full min-w-0 overflow-hidden @container ${appData.castleEconomy ? 'dashboard-with-castle' : ''}`}
             >
-              <div className="mobile-home relative z-10 h-full overflow-y-auto px-2 py-3 sm:p-5 lg:p-6">
-              <div className={`home-greeting items-center justify-between gap-3 ${quiet ? 'hidden' : 'flex md:hidden'}`}>
-                <div className="min-w-0">
-                  <h1>Good {now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'} <span aria-hidden="true">👋</span></h1>
-                  <p>{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-                </div>
-                {appData.castleEconomy && (() => {
-                  const cents = balanceCents(appData.castleEconomy);
-                  const formatted = new Intl.NumberFormat('en-US', {
-                    style: 'currency',
-                    currency: 'USD',
-                    minimumFractionDigits: 0,
-                    maximumFractionDigits: 0,
-                  }).format(Math.abs(cents) / 100);
-                  const isDebt = cents < 0;
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => { setTreasuryRequest(value => value + 1); setActiveView('growth'); }}
-                      title="Open treasury · Virtual dollars"
-                      aria-label={`Open treasury, ${isDebt ? 'debt' : 'cash'} ${formatted} virtual dollars`}
-                      className="inline-flex shrink-0 items-center gap-2 px-1 py-1 text-sm font-semibold tabular-nums transition-transform active:scale-95"
-                    >
-                      <Wallet size={17} className="text-serene-text-secondary dark:text-serene-text-darkSecondary shrink-0" aria-hidden="true" />
-                      <span className={isDebt ? 'text-rose-500 dark:text-rose-400 font-bold' : 'text-serene-text-primary dark:text-serene-text-darkPrimary'}>
-                        {formatted}
-                      </span>
-                    </button>
-                  );
-                })()}
-              </div>
-              {todayPendingCount > 0 && (
-                <div className={`mb-3 flex flex-wrap items-center justify-between gap-x-3 text-sm ${quiet ? 'mx-auto max-w-3xl md:pt-[12vh]' : ''}`}>
-                  <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">{quiet ? 'LaunchPad' : `${todayPendingCount} left today`}</span>
-                  <button type="button" className="min-h-11 rounded-xl px-3 font-semibold text-serene-primary hover:bg-serene-primary/10 dark:text-serene-primary-dark" aria-pressed={quiet} onClick={() => {
-                    if (!quiet) {
-                      const ranked = orderFocusTasks(dashboardTodayTasks, now);
-                      const current = ranked.find(task => task.id === selectedFocusTaskId) ?? ranked[0];
-                      if (current) setSelectedFocusTaskId(current.id);
-                      setSavedTaskId(undefined);
-                    }
-                    setQuietMode(value => !value);
-                  }}>
-                    {quiet ? 'Show dashboard' : 'Just this task'}
-                  </button>
-                </div>
-              )}
-              <div className={`home-widgets grid grid-cols-1 gap-4 sm:gap-5 ${quiet ? 'mx-auto max-w-3xl' : '@6xl:grid-cols-12'}`}>
-                {/* Focus and available time share a row when the workspace is wide. */}
-                <div className={quiet ? 'min-w-0' : 'min-w-0 @6xl:col-span-7'}>
-                  {!todayPendingCount && !completedFocusTask ? (
-                    <DayPlan plan={plan} done={dashboardTodayTasks.length} onOpen={openTaskDetails}
-                      onAdd={() => setIsQuickAddTaskOpen(true)}
-                      onUndated={() => { taskView.setPeriod('Undated'); setActiveView('tasks'); }}
-                      onSchedule={id => {
-                        if (plan.candidate?.deadline) { openTaskEdit(id); return; }
-                        const today = formatDateKey(new Date());
-                        handleUpdateNotes(notes => notes.map(note => note.id === id && !note.isDone && !note.deadline
-                          ? { ...note, deadline: today } : note));
-                        setSavedTaskId(id);
-                      }} />
-                  ) : <PrimaryFocusCard
-                    quiet={quiet}
-                    castleActive={!!appData.castleEconomy}
-                    tasks={dashboardTodayTasks}
-                    now={now}
-                    selectedTaskId={selectedFocusTaskId}
-                    onSelectTask={setSelectedFocusTaskId}
-                    onPreviewTask={openTaskDetails}
-                    completedTask={dashboardTodayTasks.find((t) => t.id === completedFocusTask?.id) ?? null}
-                    onCompleteTask={completeFocusTask}
-                    onToggleSubtask={toggleFocusSubtask}
-                    onOpenTaskEdit={handleOpenTaskEditFromFocus}
-                    clockFormat={appData.settings.clockFormat}
-                  />}
-                </div>
-
-                {!quiet && <>
-                <div className="min-w-0 @6xl:col-span-5">
-                  <TimeRadarWidget
-                    timeRemaining={timeRemaining}
-                    taskLoad={todayTaskLoad}
-                    buffer={todayBuffer}
-                    scheduleMinutes={appData.settings.daySchedule.endHour * 60}
-                    onOpenTasks={() => { taskView.setPeriod('Today'); setActiveView('tasks'); }}
-                  />
-                  {!!todayPendingCount && !!plan.undated &&
-                    <button className="min-h-11 px-2 text-sm font-medium text-serene-primary hover:underline dark:text-serene-primary-dark"
-                      onClick={() => { taskView.setPeriod('Undated'); setActiveView('tasks'); }}>View undated ({plan.undated})</button>}
-                </div>
-                <div className="min-w-0 @6xl:col-span-12">
-                  <CommitmentRadarWidget
-                    tasks={appData.quickNotes}
-                    onSelectTask={setSelectedFocusTaskId}
-                    onPreviewTask={openTaskDetails}
-                    onOpenTasks={() => { taskView.setPeriod('All time'); setActiveView('tasks'); }}
-                  />
-                </div>
-                {todayPendingCount === 0 && (
-                  <button onClick={handleOpenSparkIdea} className="inline-flex min-h-11 items-center justify-self-center gap-2 px-3 text-sm font-medium text-serene-text-secondary hover:underline dark:text-serene-text-darkSecondary @6xl:col-span-12">
-                    <Lightbulb size={19} className="text-amber-600 dark:text-amber-400" /> Explore a focus idea
-                  </button>
-                )}
-                </>}
-              </div>
-              </div>
+              <Today today={dashboardTodayTasks} all={appData.quickNotes} plan={plan} time={timeRemaining}
+                load={todayTaskLoad} now={now} clock={appData.settings.clockFormat} castle={!!appData.castleEconomy}
+                selected={selectedFocusTaskId} quiet={quiet} onFocus={setQuietMode} resume={resume} onResume={saveResume}
+                onSelect={setSelectedFocusTaskId} onOpen={openTaskDetails} onEdit={handleOpenTaskEditFromFocus}
+                onTasks={period => { taskView.setPeriod(period); setActiveView('tasks'); }}
+                onAdd={() => setIsQuickAddTaskOpen(true)}
+                onToday={text => handleAddQuickTask({ text, deadline: formatDateKey(new Date()), durationMinutes: 30, priority: 'medium' })}
+                onSchedule={id => {
+                  const today = formatDateKey(new Date());
+                  handleUpdateNotes(notes => notes.map(note => note.id === id && !note.isDone && !note.deadline
+                    ? { ...note, deadline: today } : note));
+                  setSavedTaskId(id);
+                }}
+                onComplete={completeFocusTask} onStep={toggleFocusSubtask} onIdea={handleOpenSparkIdea}
+              />
             </motion.main>
           )}
       </div>
@@ -1256,11 +1168,11 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
             </>
           )}
         </AnimatePresence>
-      <nav aria-label="Main navigation" className="mobile-navigation relative z-20 grid shrink-0 grid-cols-4 border-t border-serene-border-light bg-transparent px-2 pb-[env(safe-area-inset-bottom)] dark:border-serene-border-dark md:hidden">
+      {!quiet && <nav aria-label="Main navigation" className="mobile-navigation relative z-20 grid shrink-0 grid-cols-4 border-t border-serene-border-light bg-transparent px-2 pb-[env(safe-area-inset-bottom)] dark:border-serene-border-dark md:hidden">
         {([
-          ['dashboard', 'Home', House],
+          ['dashboard', 'Today', House],
           ['tasks', 'Tasks', CheckSquare],
-          ['growth', 'Growth', Trophy],
+          ['growth', appData.castleEconomy ? 'Castle' : 'Growth', appData.castleEconomy ? CastleTurret : Trophy],
           ['settings', 'Settings', GearSix],
         ] as const).map(([view, label, Icon]) => (
           <button
@@ -1282,7 +1194,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
             {label}
           </button>
         ))}
-      </nav>
+      </nav>}
 
       {taskDetails && viewingTask && (
         <TaskPreviewPopUp

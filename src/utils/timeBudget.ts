@@ -106,7 +106,7 @@ export function calculateDayTimeRemaining(
     };
   }
 
-  const remaining = Math.max(0, endMinutes - currentMinutes);
+  const remaining = Math.max(0, endMinutes - Math.max(startMinutes, currentMinutes));
   const percentage = Math.min(100, Math.max(0, Math.round((remaining / totalActiveDayMinutes) * 100)));
 
   return {

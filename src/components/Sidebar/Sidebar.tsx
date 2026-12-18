@@ -154,7 +154,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
     <>
       <aside
         className={`relative h-full bg-transparent border-r border-serene-border-light dark:border-serene-border-dark hidden md:flex flex-col shrink-0 transition-all duration-300 select-none ${
-          isCollapsed ? 'w-[76px]' : 'w-64 lg:w-72'
+          isCollapsed ? 'w-[88px]' : 'w-64 lg:w-72'
         }`}
       >
         {/* Floating Border Collapse/Expand Trigger Button */}
@@ -172,14 +172,15 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
         <div className="p-3 flex-1 flex flex-col gap-2 overflow-y-auto">
           {/* Primary Navigation Items */}
           <div className="space-y-1.5">
-            {/* Overview / Focus Dashboard */}
+            {/* Overview / Today */}
             <button
               type="button"
               onClick={() => onSelectView?.('dashboard')}
-              title={isCollapsed ? 'Focus Dashboard' : undefined}
+              aria-current={currentView === 'dashboard' ? 'page' : undefined}
+              title={isCollapsed ? 'Today' : undefined}
               className={`relative flex items-center transition-all cursor-pointer ${
                 isCollapsed
-                  ? 'w-12 h-12 mx-auto justify-center rounded-xl'
+                  ? 'w-full h-16 flex-col gap-1 mx-auto justify-center rounded-xl text-xs font-medium'
                   : 'w-full gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold'
               } ${
                 currentView === 'dashboard'
@@ -197,20 +198,21 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                   currentView === 'dashboard' ? 'text-white' : 'text-serene-primary dark:text-serene-primary-dark'
                 }`}
               />
-              {!isCollapsed && <span className="flex-1 text-left truncate">Overview</span>}
+              <span className={isCollapsed ? undefined : "flex-1 text-left truncate"}>Today</span>
             </button>
 
             {/* Tasks & Action Items */}
             <button
               type="button"
               onClick={() => onSelectView?.('tasks')}
+              aria-current={currentView === 'tasks' ? 'page' : undefined}
               onPointerEnter={onPrefetchTasks}
               onFocus={onPrefetchTasks}
               title={isCollapsed ? `Tasks (${pendingTasksCount} pending)` : undefined}
               aria-label={`Tasks (${pendingTasksCount} pending)`}
               className={`relative flex items-center transition-all cursor-pointer ${
                 isCollapsed
-                  ? 'w-12 h-12 mx-auto justify-center rounded-xl'
+                  ? 'w-full h-16 flex-col gap-1 mx-auto justify-center rounded-xl text-xs font-medium'
                   : 'w-full gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold'
               } ${
                 currentView === 'tasks'
@@ -228,6 +230,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                   currentView === 'tasks' ? 'text-white' : 'text-teal-600 dark:text-teal-400'
                 }`}
               />
+              {isCollapsed && <span>Tasks</span>}
               {!isCollapsed ? (
                 <>
                   <span className="flex-1 text-left truncate">Tasks & Queue</span>
@@ -245,7 +248,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                 </>
               ) : (
                 pendingTasksCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white font-mono font-bold text-[10px] flex items-center justify-center shadow-xs">
+                  <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-teal-100 text-teal-900 font-mono font-bold text-[10px] flex items-center justify-center shadow-xs">
                     {pendingTasksCount > 99 ? '99+' : pendingTasksCount}
                   </span>
                 )
@@ -256,12 +259,13 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
             <button
               type="button"
               onClick={() => onSelectView?.('growth')}
+              aria-current={currentView === 'growth' ? 'page' : undefined}
               onPointerEnter={onPrefetchGrowth}
               onFocus={onPrefetchGrowth}
               title={isCollapsed ? (castleActive ? 'Your castle' : `Growth & Mastery (${heroLevelBadge})`) : undefined}
               className={`relative flex items-center transition-all cursor-pointer ${
                 isCollapsed
-                  ? 'w-12 h-12 mx-auto justify-center rounded-xl'
+                  ? 'w-full h-16 flex-col gap-1 mx-auto justify-center rounded-xl text-xs font-medium'
                   : 'w-full gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold'
               } ${
                 currentView === 'growth'
@@ -279,6 +283,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                   currentView === 'growth' ? 'text-white' : 'text-amber-500 dark:text-amber-400'
                 }`}
               />
+              {isCollapsed && <span>{castleActive ? 'Castle' : 'Growth'}</span>}
               {!isCollapsed && (
                 <>
                   <span className="flex-1 text-left truncate">{castleActive ? 'Your castle' : 'Growth & Mastery'}</span>
@@ -400,9 +405,10 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                   type="button"
                   onClick={onManageSources}
                   title="Manage your Focus Spark sources"
-                  className="w-12 h-12 mx-auto rounded-xl bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-500 hover:text-amber-600 dark:hover:text-amber-400 hover:scale-105 transition-all shadow-2xs cursor-pointer group"
+                  className="w-full h-16 flex flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary hover:bg-teal-500/10"
                 >
-                  <Lightbulb className="w-6 h-6 transition-transform group-hover:rotate-12" />
+                  <BookOpenText size={23} />
+                  <span aria-hidden="true">Sources</span>
                   <span className="sr-only">Manage Focus Spark sources</span>
                 </button>
               )

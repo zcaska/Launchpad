@@ -323,7 +323,9 @@ export function usePetMotion({
 
     activePointerIdRef.current = e.pointerId;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
-    posStartRef.current = { x: posRef.current.x, y: posRef.current.y };
+    // Start from the rendered position, including a dock or an in-progress glide.
+    const rect = e.currentTarget.getBoundingClientRect();
+    posStartRef.current = { x: rect.left, y: rect.top };
     hasMovedPastThresholdRef.current = false;
     setJustDragged(false);
 
