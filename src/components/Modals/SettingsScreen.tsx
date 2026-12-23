@@ -164,7 +164,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         for (const key of ['dailyReviewRequired', 'clockFormat', 'openInNewTab', 'confettiStyle'] as const) {
           if (editedPaths.has(key)) Object.assign(settings, { [key]: settingsDraft[key] });
         }
-        for (const key of ['startHour', 'endHour'] as const) {
+        for (const key of ['startHour', 'endHour', 'workDays'] as const) {
           if (editedPaths.has(`daySchedule.${key}`)) settings.daySchedule = { ...settings.daySchedule, [key]: settingsDraft.daySchedule[key] };
         }
         for (const key of ['enabled', 'apiKey', 'model', 'dailyLimit'] as const) {
@@ -203,7 +203,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   return (
     <>
-      <div className="mobile-settings mx-auto w-full max-w-3xl px-2 py-4 sm:px-6">
+      <div className="preferences-settings mobile-settings mx-auto w-full max-w-3xl px-2 py-4 sm:px-6">
         <div className="settings-heading mb-4 flex items-center justify-between gap-3">
           <h1 className="text-xl font-bold">Settings</h1>
           <button type="button" onClick={onClose} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-serene-primary dark:text-serene-primary-dark">
@@ -269,29 +269,53 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div className="space-y-3">
             <h3 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-serene-primary dark:text-serene-primary-dark" />
-              <span>Active Day Schedule (Time Radar)</span>
+              <span>Work schedule</span>
             </h3>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold">Workdays</legend>
+              <div className="grid grid-cols-7 gap-1">
+                {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((name, index) => {
+                  const day = (index + 1) % 7;
+                  const days = draftSettings.daySchedule.workDays ?? [0, 1, 2, 3, 4, 5, 6];
+                  const selected = days.includes(day);
+                  return (
+                    <button key={name} type="button" aria-label={name} aria-pressed={selected}
+                      onClick={() => updateDaySchedule('workDays', selected ? days.filter(d => d !== day) : [...days, day])}
+                      className={`min-h-11 rounded-lg border text-xs font-semibold ${selected
+                        ? 'border-teal-500 bg-teal-500/15 text-teal-800 dark:text-teal-200'
+                        : 'border-serene-border-light dark:border-serene-border-dark'}`}>
+                      {name.slice(0, 2)}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                Only selected days add time to your budget. Tasks still appear on their due dates.
+              </p>
+            </fieldset>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-3 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-1.5">
-                <label className="block text-[11px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                <label htmlFor="schedule-start" className="block text-[11px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
                   Day Start Hour (Wake/Work)
                 </label>
                 <select
+                  id="schedule-start"
                   value={draftSettings.daySchedule.startHour}
                   onChange={(e) => updateDaySchedule('startHour', parseInt(e.target.value, 10))}
                   className="w-full px-2.5 py-1.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono text-xs"
                 >
                   {[6, 7, 8, 9, 10, 11, 12].map((h) => (
-                    <option key={h} value={h}>{h}:00 AM</option>
+                    <option key={h} value={h}>{h}:00 {h === 12 ? 'PM' : 'AM'}</option>
                   ))}
                 </select>
               </div>
 
               <div className="p-3 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-1.5">
-                <label className="block text-[11px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                <label htmlFor="schedule-end" className="block text-[11px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
                   Day Cutoff Hour (Bedtime / End of Day)
                 </label>
                 <select
+                  id="schedule-end"
                   value={draftSettings.daySchedule.endHour}
                   onChange={(e) => updateDaySchedule('endHour', parseInt(e.target.value, 10))}
                   className="w-full px-2.5 py-1.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono text-xs"
@@ -674,17 +698,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <span>Keyboard Shortcuts</span>
             </h3>
 
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
               <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
-                <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Focus Search</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[10px]">Ctrl+K</kbd>
+                <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">New task</span>
+                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[10px]">N</kbd>
               </div>
               <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
-                <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Quick Add Link</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[10px]">Ctrl+N</kbd>
+                <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Close dialog or settings</span>
+                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[10px]">Esc</kbd>
               </div>
               <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
-                <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Reject / Show Next</span>
+                <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Next visible suggestion</span>
                 <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[10px]">Ctrl+R</kbd>
               </div>
               <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">

@@ -1,5 +1,5 @@
 import { useId, type RefObject } from 'react';
-import { CheckCircle, Circle, PencilSimple, X } from '@phosphor-icons/react';
+import { CheckCircle, Circle, PencilSimple, NoteBlank, X } from '@phosphor-icons/react';
 import type { QuickNote } from '../../types';
 import { formatElapsed } from '../../utils/focusTimer';
 import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
@@ -43,24 +43,24 @@ export function TaskPreviewPopUp({
       returnFocus={returnFocus}
       fallbackFocus={fallbackFocus}
       onClose={onClose}
-      className="fixed inset-0 m-auto w-[calc(100%_-_1.5rem)] max-w-lg overflow-hidden rounded-2xl border border-serene-border-light bg-white text-serene-text-primary shadow-modal dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary"
+      className="task-preview fixed inset-0 m-auto w-[calc(100%_-_1.5rem)] max-w-lg overflow-hidden rounded-2xl border shadow-modal"
     >
-      <div className="flex max-h-[min(86dvh,48rem)] flex-col">
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-serene-border-light py-1.5 pl-4 pr-2 dark:border-serene-border-dark sm:pl-5">
-          <h2 id={titleId} className="text-base font-bold">Task details</h2>
+      <div className="task-preview__layout flex max-h-[min(86dvh,48rem)] flex-col">
+        <header className="task-preview__header flex shrink-0 items-center justify-between gap-3 py-1.5 pl-4 pr-2 sm:pl-5">
+          <h2 id={titleId} className="flex items-center gap-2 text-sm font-semibold"><NoteBlank size={18} aria-hidden="true" />Task details</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close task details"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-serene-text-muted hover:bg-black/5 dark:text-serene-text-darkMuted dark:hover:bg-white/10"
+            className="task-preview__close grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </header>
 
-        <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
-          <h3 className="text-lg font-bold leading-snug [overflow-wrap:anywhere] sm:text-xl">{task.text}</h3>
-          <dl className="grid grid-cols-2 gap-3 rounded-xl border border-serene-border-light bg-serene-surfaceAlt-light p-3 text-sm dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark">
+        <div className="task-preview__body min-h-0 space-y-4 overflow-y-auto overscroll-contain">
+          <h3 data-priority={task.priority} className="task-preview__title text-xl font-semibold leading-snug [overflow-wrap:anywhere] sm:text-2xl">{task.text}</h3>
+          <dl className="grid grid-cols-2 border-y text-sm">
             <div>
               <dt className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">Status</dt>
               <dd className="font-semibold">{task.isDone ? 'Completed' : 'Pending'}</dd>
@@ -144,7 +144,7 @@ export function TaskPreviewPopUp({
           )}
         </div>
 
-        <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-serene-border-light p-2.5 dark:border-serene-border-dark sm:px-5">
+        <footer className="task-preview__footer flex shrink-0 flex-wrap justify-end gap-2 p-2.5 sm:px-5">
           {onCommitToday && <button type="button" onClick={onCommitToday} className="mr-auto min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Commit for today</button>}
           {onReflectProgress && <button type="button" onClick={onReflectProgress} className="mr-auto min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Reflect on progress</button>}
           <button type="button" onClick={onClose} className="min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Close</button>

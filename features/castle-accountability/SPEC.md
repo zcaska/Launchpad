@@ -2,6 +2,16 @@
 
 Status: local implementation and verification are recorded in YEAR-LONG-3D-VERIFICATION.md. Work is uncommitted and not deployed. This specification records product requirements and provisional rates.
 
+## Celestial Heights expansion, December 2026
+
+## Visual realism & shadow mystery direction, December 2026
+
+The 3D castle scene renders as an aspirational blue-hour architectural fortress rising from a sculpted cliff headland over a reflective alpine lake and distant mountain ridges, using weathered limestone, dark charcoal-slate shingles, antique brushed brass with procedural twilight IBL reflections, mullioned candlelit windows, and alpine spruce trees. Unbuilt pieces appear exclusively as a unified dark shadow silhouette with a whisper-soft contour rim so the user can see the scale of what remains without revealing internal beauty until unlocked. The full-castle preview button is removed; colored Store thumbnails remain so users can inspect what they are buying. All 140 piece IDs, prices, and ownership remain unchanged.
+
+The first four districts retain their 120 purchase IDs, costs and separate stronghold milestone. The fifth district adds 20 permanent purchases and opens after 18 pieces in Royal Sanctuary & Spires. The provisional new prices add 120 starting daily goals to the original 365, for 485 across all 140 pieces. Historic costs, balances and earning rules stay intact. As in the existing purchase logic, qualifying days are tracked separately and do not block purchases. The earlier calendar gate below is historical.
+
+Selecting a store thumbnail locates the piece whether built or planned (unbuilt pieces remain shrouded in shadow in the 3D scene). The store remains the only place to spend virtual cash.
+
 ## Decisions
 - User direction (2026-11-26): expand the castle's scale and architectural detail substantially, while preserving the contrast between the subdued unbuilt preview and the finished pieces.
 - User correction (2026-11-26): store items should have different prices reflecting their relative worth. Preserve existing purchase and ledger values; the differentiated prices are provisional builder choices.

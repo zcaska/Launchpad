@@ -167,22 +167,22 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
       <div
         ref={trapRef}
         tabIndex={-1}
-        className="relative w-full max-w-2xl max-h-[92vh] flex flex-col bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden text-slate-100 outline-none focus:outline-none"
+        className="relative w-full max-w-2xl max-h-[92vh] flex flex-col bg-serene-surface-dark border border-serene-border-dark/80 rounded-2xl shadow-2xl overflow-hidden text-serene-text-darkPrimary outline-none focus:outline-none"
       >
         {/* Header */}
-        <header className="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-900/90">
+        <header className="flex items-center justify-between px-5 py-4 border-b border-serene-border-dark bg-serene-surface-dark/90">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+            <div className="p-2 rounded-lg bg-teal-500/10 text-serene-primary-dark border border-teal-500/20">
               <CalendarCheck size={22} weight="duotone" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-100 flex items-center gap-2">
+              <h2 className="text-base font-semibold text-serene-text-darkPrimary flex items-center gap-2">
                 Daily Review
-                <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-serene-surfaceAlt-dark text-slate-300 border border-serene-border-dark">
                   {dayKey}
                 </span>
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-serene-text-darkMuted">
                 Manual local-only review • drafts and submissions saved on this device
               </p>
             </div>
@@ -191,7 +191,7 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close daily review"
-            className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors"
+            className="p-1.5 text-serene-text-darkMuted hover:text-slate-200 hover:bg-serene-surfaceAlt-dark rounded-lg transition-colors"
           >
             <X size={20} />
           </button>
@@ -199,8 +199,8 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
 
         <div className="flex-1 overflow-hidden">
           {phase === 'loading' && (
-            <div className="h-full flex flex-col items-center justify-center gap-2 text-slate-400 text-sm">
-              <ArrowClockwise size={22} className="animate-spin text-indigo-400" />
+            <div className="h-full flex flex-col items-center justify-center gap-2 text-serene-text-darkMuted text-sm">
+              <ArrowClockwise size={22} className="animate-spin text-serene-primary-dark" />
               Loading your saved review…
             </div>
           )}
@@ -209,13 +209,13 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
             <div className="h-full flex flex-col items-center justify-center gap-3 p-6 text-center">
               <WarningCircle size={30} className="text-rose-400" />
               <p className="text-sm text-slate-300">{loadError}</p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-serene-text-darkMuted">
                 Nothing was modified. Your unsaved work from this session is not affected.
               </p>
               <button
                 type="button"
                 onClick={retryLoad}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition-colors"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-serene-primary hover:bg-serene-primary-hover text-white text-xs font-semibold shadow-sm transition-colors"
               >
                 <ArrowClockwise size={14} />
                 Retry
@@ -236,38 +236,38 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
               </div>
 
               {/* Committed (kept) content */}
-              <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 space-y-2">
+              <div className="p-3 rounded-lg bg-serene-bg-dark/80 border border-serene-border-dark space-y-2">
                 <div className="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
                   <Lock size={14} />
                   Saved submission ({new Date(conflict.committedSubmittedAt).toLocaleString()})
                 </div>
                 {REVIEW_QUESTIONS.map((q, idx) => (
                   <div key={q.key} className="text-[11px]">
-                    <span className="text-slate-400 font-medium">{idx + 1}. {q.title}</span>
-                    <p className="text-slate-400 whitespace-pre-wrap">{conflict.committedAnswers[idx]?.trim() || '[Not answered]'}</p>
+                    <span className="text-serene-text-darkMuted font-medium">{idx + 1}. {q.title}</span>
+                    <p className="text-serene-text-darkMuted whitespace-pre-wrap">{conflict.committedAnswers[idx]?.trim() || '[Not answered]'}</p>
                   </div>
                 ))}
               </div>
 
               {/* Attempted (not submitted) content */}
-              <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 space-y-2">
+              <div className="p-3 rounded-lg bg-serene-bg-dark/80 border border-serene-border-dark space-y-2">
                 <div className="text-xs font-semibold text-amber-300">Your attempted answers (not saved — different content)</div>
                 {REVIEW_QUESTIONS.map((q, idx) => (
                   <div key={q.key} className="text-[11px]">
-                    <span className="text-slate-400 font-medium">{idx + 1}. {q.title}</span>
-                    <p className="text-slate-400 whitespace-pre-wrap">{conflict.attempted.answers[idx]?.trim() || '[Not answered]'}</p>
+                    <span className="text-serene-text-darkMuted font-medium">{idx + 1}. {q.title}</span>
+                    <p className="text-serene-text-darkMuted whitespace-pre-wrap">{conflict.attempted.answers[idx]?.trim() || '[Not answered]'}</p>
                   </div>
                 ))}
               </div>
 
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-serene-text-darkMuted">
                 To keep your attempted answers, copy them elsewhere now — the day stays permanently saved with the existing submission.
               </p>
 
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-sm transition-colors"
+                className="w-full py-2.5 rounded-xl bg-serene-primary hover:bg-serene-primary-hover text-white text-sm font-semibold shadow-sm transition-colors"
               >
                 Close
               </button>
@@ -287,26 +287,26 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
               </div>
 
               {completedTasks.length === 0 ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-serene-text-darkMuted">
                   No tasks were marked completed at submission-reopen time. (Marked-complete items carry no timestamp proof of today's completion.)
                 </p>
               ) : null}
 
               <div className="space-y-2.5">
                 {REVIEW_QUESTIONS.map((q, idx) => (
-                  <div key={q.key} className="p-3 rounded-lg bg-slate-950/80 border border-slate-800">
+                  <div key={q.key} className="p-3 rounded-lg bg-serene-bg-dark/80 border border-serene-border-dark">
                     <div className="text-xs font-medium text-slate-300 mb-1">
                       {idx + 1}. {q.title}
                     </div>
-                    <p className="text-xs text-slate-400 whitespace-pre-wrap">
-                      {reflection.answers[idx]?.trim() || <span className="italic text-slate-500">[Not answered]</span>}
+                    <p className="text-xs text-serene-text-darkMuted whitespace-pre-wrap">
+                      {reflection.answers[idx]?.trim() || <span className="italic text-serene-text-darkMuted">[Not answered]</span>}
                     </p>
                   </div>
                 ))}
               </div>
 
-              <div className="p-3 rounded-lg bg-slate-950/40 border border-slate-800/80 text-[11px] text-slate-400 flex items-start gap-2">
-                <Lock size={16} className="text-slate-500 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-lg bg-serene-bg-dark/40 border border-serene-border-dark/80 text-[11px] text-serene-text-darkMuted flex items-start gap-2">
+                <Lock size={16} className="text-serene-text-darkMuted shrink-0 mt-0.5" />
                 <p>
                   These answers are stored permanently in the local review database. Reopening the review for {dayKey} will always show this saved submission.
                 </p>
@@ -315,7 +315,7 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-sm transition-colors"
+                className="w-full py-2.5 rounded-xl bg-serene-primary hover:bg-serene-primary-hover text-white text-sm font-semibold shadow-sm transition-colors"
               >
                 Close
               </button>

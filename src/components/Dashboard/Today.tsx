@@ -44,6 +44,7 @@ function Capacity({ time, load, onTasks }: Pick<TodayProps, 'time' | 'load' | 'o
   const fraction = Math.min(1, load.pendingMinutes / Math.max(time.totalMinutes, 1));
   return <section className="lp-capacity" aria-label="Time budget">
     <h3><Clock size={20} />Time budget</h3>
+    {time.isDayOff && <p className="text-xs">Today is a day off. You can change workdays in Settings.</p>}
     <div className="lp-net"><strong>{formatMinutesToHours(Math.abs(free))}</strong> {free < 0 ? 'over budget' : 'to spare'}</div>
     <div className="lp-meter" aria-hidden="true"><span style={{width: (100 * fraction) + '%'}} data-over={free < 0}/></div>
     <dl>
@@ -143,7 +144,8 @@ export function Today(p: TodayProps) {
           </div>}
       </div>
       {!quiet && radar ? <Suspense fallback={<ViewPlaceholder label="Radar"/>}>
-        <Radar tasks={all} onPreviewTask={onOpen} onSelectTask={onSelect} onOpenTasks={() => onTasks('All time')}/>
+        <Radar tasks={all} todayBufferMinutes={p.time.totalMinutes - load.pendingMinutes}
+          onPreviewTask={onOpen} onSelectTask={onSelect} onOpenTasks={() => onTasks('All time')}/>
       </Suspense> : <>
         <section className="lp-hero" aria-label="Current focus">
           <div className="lp-sky" aria-hidden="true"/>

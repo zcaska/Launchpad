@@ -112,7 +112,7 @@ export const StarredSitesModal: React.FC<StarredSitesModalProps> = React.memo(({
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            className="relative w-full max-w-3xl max-h-[82vh] flex flex-col bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl shadow-modal overflow-hidden z-[101]"
+            className="preferences-directory relative w-full max-w-3xl max-h-[82vh] flex flex-col bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl shadow-modal overflow-hidden z-[101]"
           >
             {/* Header */}
             <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-serene-border-light/70 dark:border-serene-border-dark/70 shrink-0">

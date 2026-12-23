@@ -18,7 +18,7 @@ export const FEATURE_GUIDES: Record<string, FeatureGuideItem> = {
     title: 'New Task',
     category: 'Focus',
     summary: 'Quickly create a prioritized action item with duration estimates and optional deadline.',
-    shortcut: 'Ctrl+N',
+    shortcut: 'N',
   },
   'header.sparkIdea': {
     id: 'header.sparkIdea',

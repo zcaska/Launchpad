@@ -13,14 +13,6 @@ const fixtureTask = (id: string, text: string, durationMinutes: number): QuickNo
 });
 const replaceableTask = fixtureTask('replaceable', 'Original commitment', 60);
 const completedMissionTasks = ['one', 'two'].map(id => fixtureTask(`mission-${id}`, `Mission task ${id}`, 180));
-const fixtureTasks = scenario === 'accountability' ? [
-  replaceableTask,
-  fixtureTask('short-task', 'Short task', 15),
-  fixtureTask('replacement-one', 'First replacement', 30),
-  fixtureTask('replacement-two', 'Second replacement', 30),
-  ...completedMissionTasks.map(task => ({ ...task, isDone: true })),
-] : [];
-
 function fixtureEconomy() {
   const base = activateEconomy(5000, today);
   if (scenario === 'accountability') {
@@ -29,9 +21,10 @@ function fixtureEconomy() {
     return economy;
   }
   if (scenario === 'empty' || !scenario) return base;
-  let economy = recordEarning(base, 'fixture-grant', today, 2_000_000);
+  let economy = recordEarning(base, 'fixture-grant', today, 4_000_000);
   const first = BLUEPRINT_PARTS.filter(part => part.district === 1);
   const owned = scenario === 'complete' ? BLUEPRINT_PARTS
+    : scenario === 'original' ? BLUEPRINT_PARTS.slice(0, 120)
     : scenario === '17' ? first.slice(0, 17)
     : scenario === '18' ? first.slice(0, 18)
     : scenario === 'companion' ? first.filter(part => part.category === 'companion')
@@ -42,9 +35,9 @@ function fixtureEconomy() {
 
 function Fixture() {
   const [economy, setEconomy] = React.useState(fixtureEconomy);
-  return <CastlePanel economy={economy} today={today} tasks={fixtureTasks} reflections={[]} currentStreak={0} onBack={() => {}} onEarlierGrowth={() => {}} onPartialProgress={() => {}} onChange={(operation, onFailure) => {
+  return <CastlePanel economy={economy} today={today} currentStreak={0} onBack={() => {}} onDailyReview={() => {}} onEarlierGrowth={() => {}} onChange={(operation, onFailure) => {
     setEconomy(current => {
-      try { return operation(current, fixtureTasks); }
+      try { return operation(current); }
       catch (error) { queueMicrotask(() => onFailure(String(error))); return current; }
     });
   }} />;
@@ -53,3 +46,6 @@ createRoot(document.getElementById('root')!).render(<Fixture />);
 import '../src/components/Growth/CastleScene.css';
 import '../src/components/Growth/CastlePanel.css';
 import '@fontsource/poppins/400.css';
+import '@fontsource/poppins/500.css';
+import '@fontsource/poppins/600.css';
+import '@fontsource/poppins/700.css';

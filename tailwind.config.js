@@ -10,7 +10,7 @@ export default {
       colors: {
         serene: {
           bg: {
-            light: '#faf9fb',
+            light: '#f4f7f6',
             dark: 'rgb(var(--serene-bg-dark) / <alpha-value>)',
           },
           surface: {
@@ -18,19 +18,19 @@ export default {
             dark: 'rgb(var(--serene-surface-dark) / <alpha-value>)',
           },
           surfaceAlt: {
-            light: '#f3f2f5',
+            light: '#eaf1f0',
             dark: 'rgb(var(--serene-surface-alt-dark) / <alpha-value>)',
           },
           border: {
-            light: '#e2e0e5',
+            light: '#d8e1e0',
             dark: 'rgb(var(--serene-border-dark) / <alpha-value>)',
           },
           primary: {
-            DEFAULT: '#264d44',
-            hover: '#1d3c35',
+            DEFAULT: '#176958',
+            hover: '#125347',
             light: '#3e655b',
             soft: '#e6f3ef',
-            dark: '#34d399',
+            dark: '#87e0c6',
             darkHover: '#6ee7b7',
           },
           secondary: {
@@ -39,12 +39,12 @@ export default {
             dark: '#38bdf8',
           },
           text: {
-            primary: '#1b1c1e',
-            secondary: '#5f6764',
-            muted: '#54625e',
-            darkPrimary: '#ffffff',
-            darkSecondary: '#d4d4dc',
-            darkMuted: '#a1a1aa',
+            primary: '#162b32',
+            secondary: '#51646c',
+            muted: '#51646c',
+            darkPrimary: '#eff6f5',
+            darkSecondary: '#c7d7d8',
+            darkMuted: '#aababe',
           },
           accent: {
             amber: '#d97706',

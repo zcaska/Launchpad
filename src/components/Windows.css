@@ -1,0 +1,29 @@
+.lp-ideas {
+  max-height:92dvh;
+  overflow-y:auto;
+  background-image:radial-gradient(ellipse at top left, #efb75214, transparent 55%);
+}
+.lp-notebook textarea {
+  font-size:16px;
+  line-height:30px;
+  border:0;
+  color:var(--lp-ink);
+  background:repeating-linear-gradient(transparent 0 29px,var(--lp-rule) 29px 30px) local;
+  background-position:0 12px;
+  border-radius:0;
+}
+.lp-notebook button { min-height:44px; min-width:44px; }
+.lp-notebook textarea::placeholder { color:var(--lp-sub); }
+.lp-time-entry output, .lp-estimate h2 + p {
+  color:var(--lp-link);
+  font-size:22px;
+  font-weight:600;
+  letter-spacing:-.025em;
+}
+.lp-time-entry form { max-height:80dvh; display:flex; flex-direction:column; }
+.lp-time-entry form > div:first-of-type { min-height:0; overscroll-behavior:contain; }
+.lp-time-entry form > div:last-child { margin-top:14px; flex-shrink:0; }
+#reflection-answer { font-size:16px; line-height:1.75; background:var(--lp-bg); }
+@media (min-width:768px) {
+  .mobile-growth .growth-content { max-width:1180px; padding:clamp(18px,3vw,42px) clamp(20px,4vw,52px); }
+}

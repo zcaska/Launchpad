@@ -10,17 +10,15 @@ import {
   Clock,
   CheckCircle as CheckCircle2,
   Link as LinkIcon,
-  ListChecks as ListTodo,
   X,
   ArrowLeft,
-  Warning as AlertTriangle,
   CaretDown,
   FunnelSimple,
   CaretUp,
   Money,
 } from '@phosphor-icons/react';
 import { QuickNote, TaskPriority, TaskUrl, Subtask } from '../../types';
-import { bufferTextColor, formatMinutesToHours } from '../../utils/timeBudget';
+import { formatMinutesToHours } from '../../utils/timeBudget';
 import { taskPeriods, formatPeriodMinutes, addMonthsInclusive, type TaskPeriod } from '../../utils/taskPeriod';
 import type { TaskViewState } from './useTaskView';
 import { projectTaskList, selectTaskRows, taskDeadlineBadge, taskFilterTabs, taskTabCount, type FilterTab, type TaskRow } from './taskListProjection';
@@ -74,8 +72,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   // Filters & State
   const [activeTab, setActiveTab] = useState<FilterTab>('All');
   const undatedCount = useMemo(() => collectLooseEnds(notes, now).undated, [notes, now]);
-  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
-  const filterMenuRef = useRef<HTMLDivElement>(null);
+  const [openFilter, setOpenFilter] = useState(false);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
   const [showCompletedInAll, setShowCompletedInAll] = useState(true);
   const [expandedChecklists, setExpandedChecklists] = useState<Record<string, boolean>>({});
@@ -88,23 +85,28 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   const tasksHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (!isFilterMenuOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!filterMenuRef.current?.contains(event.target as Node)) setIsFilterMenuOpen(false);
+    if (!openFilter) return;
+    const closeOutsideFilter = (event: Event) => {
+      if (!filterTriggerRef.current?.parentElement?.contains(event.target as Node)) setOpenFilter(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsFilterMenuOpen(false);
+        setOpenFilter(false);
         filterTriggerRef.current?.focus();
       }
     };
-    document.addEventListener('pointerdown', onPointerDown);
+    const closeOnResize = () => setOpenFilter(false);
+    window.addEventListener('resize', closeOnResize);
+    document.addEventListener('focusin', closeOutsideFilter);
+    document.addEventListener('pointerdown', closeOutsideFilter);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('resize', closeOnResize);
+      document.removeEventListener('focusin', closeOutsideFilter);
+      document.removeEventListener('pointerdown', closeOutsideFilter);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [isFilterMenuOpen]);
+  }, [openFilter]);
 
   // Form Fields
   const [formTitle, setFormTitle] = useState('');
@@ -337,72 +339,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   );
   const tabTasks = activeTab === 'Completed' ? completedTasks : remainingTasks;
 
-  const filterTextColors: Record<FilterTab, string> = {
-    'All': 'text-slate-700 dark:text-slate-300',
-    'Urgent': 'text-red-700 dark:text-red-300',
-    'High Priority': 'text-rose-700 dark:text-rose-300',
-    'Medium': 'text-amber-800 dark:text-amber-300',
-    'Low': 'text-sky-700 dark:text-sky-300',
-    'Due Soon': 'text-purple-700 dark:text-purple-300',
-    'Completed': 'text-emerald-700 dark:text-emerald-300',
-  };
 
-  // Tab Badge Style reflecting nature
-  const getTabBadgeStyle = (tab: FilterTab, isActive: boolean) => {
-    switch (tab) {
-      case 'All':
-        return isActive
-          ? 'bg-serene-primary/15 text-serene-primary-dark border border-serene-primary/30 font-semibold'
-          : 'bg-transparent text-slate-500 dark:text-slate-400 border border-transparent hover:bg-white/5 dark:hover:text-slate-200';
-      case 'Urgent':
-        return isActive
-          ? 'bg-red-600 text-white font-bold shadow-xs ring-2 ring-red-400/40'
-          : 'bg-red-50/90 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/60 hover:bg-red-100 dark:hover:bg-red-900/60';
-      case 'High Priority':
-        return isActive
-          ? 'bg-rose-500 text-white font-semibold shadow-xs ring-2 ring-rose-400/30'
-          : 'bg-rose-50/90 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-100 dark:hover:bg-rose-900/60';
-      case 'Medium':
-        return isActive
-          ? 'bg-amber-500 text-white font-semibold shadow-xs ring-2 ring-amber-400/30'
-          : 'bg-amber-50/90 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60 hover:bg-amber-100 dark:hover:bg-amber-900/60';
-      case 'Low':
-        return isActive
-          ? 'bg-sky-500 text-white font-semibold shadow-xs ring-2 ring-sky-400/30'
-          : 'bg-sky-50/90 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-900/60 hover:bg-sky-100 dark:hover:bg-sky-900/60';
-      case 'Due Soon':
-        return isActive
-          ? 'bg-purple-600 text-white font-semibold shadow-xs ring-2 ring-purple-400/30'
-          : 'bg-purple-50/90 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-900/60 hover:bg-purple-100 dark:hover:bg-purple-900/60';
-      case 'Completed':
-        return isActive
-          ? 'bg-emerald-600 text-white font-semibold shadow-xs ring-2 ring-emerald-400/30'
-          : 'bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60';
-      default:
-        return '';
-    }
-  };
-
-  // Priority Card Background
-  const getTaskCardBackground = (task: QuickNote) => {
-    if (task.isDone) {
-      return 'bg-emerald-50/30 dark:bg-emerald-950/20 border-emerald-200/50 dark:border-emerald-900/40 opacity-75';
-    }
-    switch (task.priority) {
-      case 'urgent':
-        return 'task-card-brushed task-card-brushed--urgent border-red-300/90 dark:border-red-800/70 shadow-xs hover:shadow-card hover:border-red-400 dark:hover:border-red-700';
-      case 'high':
-        return 'task-card-brushed task-card-brushed--high border-rose-200/90 dark:border-rose-900/60 shadow-subtle hover:shadow-card hover:border-rose-300 dark:hover:border-rose-800';
-      case 'medium':
-        return 'task-card-brushed task-card-brushed--medium border-amber-200/90 dark:border-amber-900/60 shadow-subtle hover:shadow-card hover:border-amber-300 dark:hover:border-amber-800';
-      case 'low':
-        return 'task-card-brushed task-card-brushed--low border-sky-200/90 dark:border-sky-900/60 shadow-subtle hover:shadow-card hover:border-sky-300 dark:hover:border-sky-800';
-      default:
-        return 'task-card-brushed border-serene-border-light dark:border-serene-border-dark shadow-subtle hover:shadow-card';
-    }
-  };
-
-  const renderTaskCard = (row: TaskRow) => {
+  const renderTaskRow = (row: TaskRow) => {
     const { task } = row;
     const deadlineInfo = taskDeadlineBadge(row, projection.clock);
     const cashEstimate = castleActive ? formatTaskCashEstimate(task, now) : undefined;
@@ -420,11 +358,11 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           if (window.getSelection()?.isCollapsed === false) return;
           onViewTask(task.id, event.currentTarget.querySelector<HTMLButtonElement>('h3 button'));
         }}
-        className={`mobile-task-card group cursor-pointer rounded-xl md:rounded-2xl border p-3 sm:p-4 transition-all duration-200 flex flex-col justify-between ${getTaskCardBackground(task)}`}
+        className="task-line group cursor-pointer" data-priority={task.priority} data-done={task.isDone}
       >
-        <div className="space-y-2.5">
+        <div className="task-line-body">
           {/* Top Row: Checkbox, Title & Actions */}
-          <div className="flex items-start justify-between gap-2.5">
+          <div className="task-line-head">
             <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0">
               <button
                 type="button"
@@ -468,7 +406,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
             </div>
 
             {/* Edit & Delete Actions: Always neatly pinned at top-right of card */}
-            <div className="task-card-actions flex items-center gap-0.5 shrink-0 opacity-70 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+            <div className="task-card-actions flex items-center">
               <button
                 type="button"
                 onClick={(event) => handleOpenEditForm(task, event.currentTarget)}
@@ -493,28 +431,9 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           {/* Badges & Links Row: Unified, compact, wrapping cleanly */}
           {hasMetadata && (
             <div className="task-card-metadata flex flex-wrap items-center gap-1.5 text-xs">
-              {/* Priority Badge */}
-              {task.priority === 'urgent' && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold text-[11px] bg-red-600 text-white shadow-2xs">
-                  <span>Urgent</span>
-                </span>
+              {task.priority && (
+                <span className="task-priority">{task.priority === 'high' ? 'High priority' : task.priority}</span>
               )}
-              {task.priority === 'high' && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md font-semibold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50">
-                  High Priority
-                </span>
-              )}
-              {task.priority === 'medium' && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50">
-                  Medium
-                </span>
-              )}
-              {task.priority === 'low' && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md font-semibold bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-900/50">
-                  Low
-                </span>
-              )}
-
               {/* Estimated Time Badge */}
               {task.durationMinutes && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono font-medium bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border border-serene-border-light dark:border-serene-border-dark">
@@ -625,10 +544,54 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     );
   };
 
+  const renderFilter = () => {
+    const expanded = openFilter;
+    const id = 'task-filter-menu';
+    const count = taskTabCount(projection, activeTab);
+    return (
+      <div className="tasks-filter-picker relative min-w-0 md:hidden">
+        <button
+          type="button"
+          aria-label={`Filters: ${activeTab} (${count})`}
+          aria-expanded={expanded}
+          aria-controls={expanded ? id : undefined}
+          onClick={(event) => {
+            filterTriggerRef.current = event.currentTarget;
+            setOpenFilter(!expanded);
+          }}
+          className="tasks-mobile-filter-trigger"
+        >
+          <FunnelSimple size={15} aria-hidden="true" />
+          <span>{activeTab === 'High Priority' ? 'High' : activeTab}</span>
+          <span>({count})</span>
+          <CaretDown size={13} aria-hidden="true" className={expanded ? 'rotate-180' : ''} />
+        </button>
+        {expanded && (
+          <div id={id} role="group" aria-label="Filter tasks"
+            className="task-options absolute top-full right-0 z-[80] mt-1 w-44 max-h-[60dvh] overflow-y-auto rounded-xl border p-1 shadow-xl">
+            {taskFilterTabs.map(tab => (
+              <button key={tab} type="button" aria-pressed={activeTab === tab}
+                aria-label={`${tab} (${taskTabCount(projection, tab)})`}
+                onClick={() => {
+                  setActiveTab(tab);
+                  setOpenFilter(false);
+                  filterTriggerRef.current?.focus({ preventScroll: true });
+                }}
+                className={`flex min-h-11 lg:min-h-9 w-full items-center justify-between rounded-lg px-3 text-sm lg:text-xs font-medium ${activeTab === tab ? 'bg-teal-500/15 text-teal-600 dark:text-teal-300' : 'hover:bg-black/5 dark:hover:bg-white/5'}`}>
+                <span>{tab}</span>
+                <span className="tabular-nums">{taskTabCount(projection, tab)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="w-full flex flex-col h-full bg-serene-bg-light dark:bg-serene-bg-dark text-serene-text-primary dark:text-serene-text-darkPrimary overflow-hidden">
-      {/* 1. TOP HEADER & OVERVIEW BAR */}
-      <header className="tasks-toolbar w-full shrink-0 min-w-0 bg-transparent px-3 sm:px-6 py-2.5 sm:py-3">
+    <div className="task-workspace w-full h-full overflow-y-auto">
+      <div className="task-inner">
+      <header className="tasks-toolbar">
         <div data-date-range={hasPeriodBudget && period !== "Today" ? true : undefined} className="tasks-toolbar-heading w-full min-w-0 flex items-center justify-between gap-2 sm:gap-4">
           
           {/* Left: Back button + Title */}
@@ -643,40 +606,27 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               </button>
             )}
 
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-              <div className="text-serene-primary dark:text-serene-primary-dark shrink-0">
-                <ListTodo className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <h1 ref={tasksHeading} tabIndex={-1} className="text-base sm:text-lg lg:text-xl font-bold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary truncate">
+            <h1 ref={tasksHeading} tabIndex={-1}>
                 Tasks
               </h1>
-            </div>
 
-            {/* Desktop Status metrics row */}
-            <div className="hidden lg:flex flex-col items-center lg:ml-2 shrink-0">
-              <div className="flex items-center gap-3 text-sm lg:text-base">
-              <span className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-                <strong className="font-bold">
-                  {loadSummary.pendingCount}
-                </strong>{' '}
-                pending
-              </span>
-              <span className="text-serene-text-muted">•</span>
-              <span className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <strong>{totalCompleted}</strong> done
-              </span>
-              <span className="text-serene-text-muted">•</span>
-              <span className="flex items-center gap-1 font-mono font-medium text-slate-600 dark:text-slate-300">
-                <Clock className="w-3.5 h-3.5" />
-                <strong>{loadSummary.formattedPending}</strong> load
-              </span>
-              </div>
-            </div>
           </div>
 
-          {/* Right: Date trigger & Period dropdown (shifted up to row 1 on mobile) */}
+          {renderFilter()}
           <div className="tasks-period flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+            <label className="tasks-period-picker md:order-last flex shrink-0 items-center gap-1 sm:gap-2 text-xs sm:text-sm font-semibold">
+              <span className="hidden md:inline"><Calendar size={18} aria-hidden="true" /></span>
+              <select
+                aria-label="Task time period"
+                value={period}
+                onChange={(event) => { setPeriod(event.target.value as TaskPeriod); setActiveTab('All'); }}
+                className="min-h-[34px] sm:min-h-[32px] min-w-[76px] sm:min-w-[88px] rounded-lg border border-serene-border-light bg-transparent px-2 text-xs sm:text-sm text-serene-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:border-serene-border-dark dark:text-serene-text-darkPrimary"
+              >
+                {taskPeriods.map((value) => (
+                  <option key={value} value={value}>{value === 'Undated' && undatedCount ? `Undated (${undatedCount})` : value}</option>
+                ))}
+              </select>
+            </label>
             {hasPeriodBudget && (
               <div className="tasks-dates flex items-center gap-1.5 sm:gap-2">
                 {period === 'Today' ? (
@@ -738,159 +688,55 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                 )}
               </div>
             )}
-            <label className="tasks-period-picker flex shrink-0 items-center gap-1 sm:gap-2 text-xs sm:text-sm font-semibold">
-              <span className="hidden md:inline">View</span>
-              <select
-                aria-label="Task time period"
-                value={period}
-                onChange={(event) => { setPeriod(event.target.value as TaskPeriod); setActiveTab('All'); }}
-                className="min-h-[34px] sm:min-h-[32px] min-w-[76px] sm:min-w-[88px] rounded-lg border border-serene-border-light bg-transparent px-2 text-xs sm:text-sm text-serene-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:border-serene-border-dark dark:text-serene-text-darkPrimary"
-              >
-                {taskPeriods.map((value) => (
-                  <option key={value} value={value}>{value === 'Undated' && undatedCount ? `Undated (${undatedCount})` : value}</option>
-                ))}
-              </select>
-            </label>
           </div>
         </div>
 
         {period !== 'Undated' && period !== 'All time' && undatedCount > 0 && (
-          <button type="button" className="flex min-h-11 items-center gap-2 text-sm font-medium text-serene-primary underline-offset-4 hover:underline dark:text-serene-primary-dark"
+          <button type="button" className="tasks-undated-link flex min-h-11 items-center gap-2 text-sm font-medium text-serene-primary underline-offset-4 hover:underline dark:text-serene-primary-dark"
             onClick={() => { setPeriod('Undated'); setActiveTab('All'); }}>
             View {undatedCount} undated {undatedCount === 1 ? 'task' : 'tasks'} <span aria-hidden="true">→</span>
           </button>
         )}
         {rangeError && <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">{rangeError}</p>}
 
-        {/* Tablet Status Metrics 3-Column Symmetrical Grid (on md to lg) */}
-        <div className="hidden md:flex lg:hidden flex-wrap items-center gap-x-4 gap-y-1 w-full mt-2 text-xs text-serene-text-muted">
-          <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" /><strong>{loadSummary.pendingCount}</strong> pending</span>
-          <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><strong>{totalCompleted}</strong> done</span>
-          <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-serene-primary-dark shrink-0" /><strong>{loadSummary.formattedPending}</strong> load</span>
-        </div>
-
-        {hasPeriodBudget ? (
-          <div className="tasks-budget mt-2 text-xs sm:text-sm lg:hidden" aria-live="polite">
-            <div className="flex flex-wrap items-baseline gap-x-3 sm:gap-x-4 gap-y-1">
-              <span>
-                <strong>{formatPeriodMinutes(range.availableMinutes)}</strong>{' '}
-                <span>available</span>
-              </span>
-              <span>
-                <strong>{formatPeriodMinutes(periodLoad.pendingMinutes)}</strong>{' '}
-                <span>pending</span>
-              </span>
-              <strong className={bufferTextColor[periodBuffer.status]}>
-                <span>{formatPeriodMinutes(Math.abs(periodBuffer.bufferMinutes))}</span>{' '}
-                <span>{periodBuffer.bufferMinutes < 0 ? 'over capacity' : periodBuffer.status === 'tight' ? 'left · tight' : 'to spare'}</span>
-              </strong>
+        <section className="task-outlook" aria-label={hasPeriodBudget ? 'Time budget' : 'Task summary'} aria-live="polite">
+          <div className="task-summary">
+            <div className="task-summary-label">
+              <Clock size={18} /> {hasPeriodBudget ? 'Time budget' : 'Work planned'}
             </div>
-          </div>
-        ) : period === 'Undated' ? (
-          <p className="mt-2 text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
-            Tasks without a valid due date. Add a deadline to include them in a period budget.
-          </p>
-        ) : null}
-
-        {/* 2. SUB-BAR: Filter Tabs & Budget Summary */}
-        <div className="tasks-filter w-full min-w-0 flex flex-col sm:flex-row sm:items-center justify-between lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2.5 mt-2.5 pt-0">
-          <label className="tasks-filter-picker flex w-full items-center gap-2 text-sm font-semibold md:hidden">
-            <span className="flex items-center gap-2"><FunnelSimple size={16} aria-hidden="true" /> Filters</span>
-            <select
-              value={activeTab}
-              onChange={(event) => setActiveTab(event.target.value as FilterTab)}
-              className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-serene-border-light bg-transparent px-3 text-base dark:border-serene-border-dark"
-            >
-              {taskFilterTabs.map((tab) => (
-                <option key={tab} value={tab}>{tab} ({taskTabCount(projection, tab)})</option>
-              ))}
-            </select>
-          </label>
-          {/* Desktop filter tabs */}
-          <div className="hidden md:flex lg:hidden items-center gap-1.5 overflow-x-auto pb-0.5 text-xs no-scrollbar min-w-0 flex-1">
-          {taskFilterTabs.map(
-            (tab) => {
-              const isActive = activeTab === tab;
-              const count = taskTabCount(projection, tab);
-              return (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`px-3 py-1.5 rounded-xl font-medium shrink-0 transition-all flex items-center gap-1.5 ${getTabBadgeStyle(tab, isActive)}`}
-                >
-                  {tab === 'Urgent' && <AlertTriangle className="w-3 h-3 shrink-0" />}
-                  <span>{tab}</span>
-                  <span
-                    className={`ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold leading-tight ${
-                      isActive
-                        ? 'bg-white/25 text-inherit'
-                        : 'bg-black/10 dark:bg-white/10 text-inherit'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            }
-          )}
-          </div>
-
-          {/* Desktop filter menu */}
-          <div ref={filterMenuRef} className="relative hidden lg:block lg:justify-self-start shrink-0">
-            <button
-              ref={filterTriggerRef}
-              type="button"
-              aria-haspopup="true"
-              aria-expanded={isFilterMenuOpen}
-              aria-controls="task-filter-menu"
-              onClick={() => setIsFilterMenuOpen((open) => !open)}
-              className={`inline-flex min-h-9 items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary ${getTabBadgeStyle(activeTab, true)}`}
-            >
-              <FunnelSimple size={14} aria-hidden="true" />
-              <span>{activeTab}</span>
-              <span className="rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold leading-none">{taskTabCount(projection, activeTab)}</span>
-              <CaretDown size={12} aria-hidden="true" className={`transition-transform ${isFilterMenuOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {isFilterMenuOpen && (
-              <div id="task-filter-menu" role="group" aria-label="Filter tasks" className="absolute left-0 top-full z-[80] mt-2 w-56 overflow-hidden rounded-xl border border-serene-border-light bg-white p-1.5 shadow-xl dark:border-serene-border-dark dark:bg-serene-surface-dark">
-                {taskFilterTabs.map((tab) => {
-                  const isActive = activeTab === tab;
-                  const count = taskTabCount(projection, tab);
-                  return (
-                    <button
-                      key={tab}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => { setActiveTab(tab); setIsFilterMenuOpen(false); }}
-                      className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary ${filterTextColors[tab]} ${isActive ? 'bg-serene-primary/10' : 'hover:bg-serene-surfaceAlt-light dark:hover:bg-serene-surfaceAlt-dark'}`}
-                    >
-                      <span>{tab}</span>
-                      <span className="min-w-6 rounded-full bg-black/5 px-1.5 py-0.5 text-center text-[10px] font-bold dark:bg-white/10">{count}</span>
-                    </button>
-                  );
-                })}
+            <div className="task-balance" data-over={hasPeriodBudget && periodBuffer.bufferMinutes < 0}>
+              <strong>{hasPeriodBudget ? formatPeriodMinutes(Math.abs(periodBuffer.bufferMinutes)) : loadSummary.formattedPending}</strong>
+              {hasPeriodBudget ? periodBuffer.bufferMinutes < 0 ? 'over budget' : 'to spare' : 'pending'}
+            </div>
+            {hasPeriodBudget && (
+              <div className="task-meter" aria-hidden="true">
+                <span style={{width: Math.min(100, 100 * periodLoad.pendingMinutes / Math.max(1, range.availableMinutes)) + '%'}} />
               </div>
             )}
-          </div>
-
-          {hasPeriodBudget && (
-            <div className="hidden lg:flex lg:justify-self-center min-w-0 items-center justify-center gap-3 xl:gap-5 px-2 py-1 text-sm xl:text-base leading-tight" aria-live="polite">
-              <span className="whitespace-nowrap"><strong>{formatPeriodMinutes(range.availableMinutes)}</strong> Available</span>
-              <span className="text-serene-text-muted">·</span>
-              <span className="whitespace-nowrap"><strong>{formatPeriodMinutes(periodLoad.pendingMinutes)}</strong> Pending</span>
-              <span className="text-serene-text-muted">·</span>
-              <strong className={`whitespace-nowrap ${bufferTextColor[periodBuffer.status]}`}>
-                {formatPeriodMinutes(Math.abs(periodBuffer.bufferMinutes))} {periodBuffer.bufferMinutes < 0 ? 'Over' : periodBuffer.status === 'tight' ? 'Left · Tight' : 'Spare'}
-              </strong>
+            <div className="task-figures">
+              {hasPeriodBudget ? <>
+                <span><b>{formatPeriodMinutes(periodLoad.pendingMinutes)}</b> planned</span>
+                <span><b>{formatPeriodMinutes(range.availableMinutes)}</b> available</span>
+              </> : <>
+                <span><b>{loadSummary.pendingCount}</b> remaining</span>
+                <span><b>{totalCompleted}</b> completed</span>
+              </>}
             </div>
-          )}
+          </div>
+        </section>
+        {period === 'Undated' && <p className="text-sm mt-2">Add a due date to include these tasks in your time budget.</p>}
+        <div className="task-tabs hidden md:flex" role="group" aria-label="Filter tasks">
+          {taskFilterTabs.map(tab => (
+            <button type="button" key={tab} aria-pressed={activeTab === tab}
+              aria-label={`${tab} (${taskTabCount(projection, tab)})`}
+              onClick={() => setActiveTab(tab)}>
+              {tab === 'High Priority' ? 'High' : tab} <span>{taskTabCount(projection, tab)}</span>
+            </button>
+          ))}
         </div>
       </header>
 
-      {/* 2. BODY CONTENT: Task list and schedule */}
-      <div className="flex-1 flex overflow-hidden relative">
-        {/* Main Task Cards Flow */}
-        <main className="tasks-list flex-1 min-w-0 px-2.5 py-3 sm:px-6 sm:py-5 overflow-y-auto space-y-4 @container">
+      <div className="tasks-list">
           {remainingTasks.length === 0 && completedTasks.length === 0 ? (
             <div className="min-h-[280px] py-12 text-center flex flex-col items-center justify-center p-6">
               <div className="w-12 h-12 flex items-center justify-center text-serene-text-muted mb-3">
@@ -901,16 +747,18 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               </h3>
               <p className="text-xs text-serene-text-muted mt-1 max-w-sm">
                 {activeTab !== 'All'
-                  ? `No tasks currently inside filter "${activeTab}".`
+                ? `No tasks match the ${activeTab} filter.`
                   : hasPeriodBudget ? 'No tasks are due in the selected dates.' : 'No tasks in this view.'}
               </p>
-              <button
+            {activeTab !== 'All' ? (
+              <button className="task-add" onClick={() => setActiveTab('All')}>Clear filter</button>
+            ) : <button
                 onClick={(event) => handleOpenCreateForm(event.currentTarget)}
                 className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 bg-serene-primary hover:bg-serene-primary-hover text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Create a task</span>
-              </button>
+            </button>}
             </div>
           ) : activeTab === 'All' ? (
             <div className="space-y-6">
@@ -924,12 +772,12 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     </span>
                   </h2>
                   <motion.div
-                    className="grid grid-cols-1 @xl:grid-cols-2 @5xl:grid-cols-3 gap-3 sm:gap-4 items-start"
+                    className="task-rows"
                     variants={staggerContainerVariants}
                     initial="initial"
                     animate="animate"
                   >
-                    {remainingTasks.map(renderTaskCard)}
+                    {remainingTasks.map(renderTaskRow)}
                   </motion.div>
                 </section>
               )}
@@ -940,7 +788,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowCompletedInAll((prev) => !prev)}
-                    className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary dark:hover:text-serene-text-darkPrimary transition-colors group"
+                    aria-expanded={showCompletedInAll} className="task-completed flex items-center gap-2"
                   >
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <span>Completed</span>
@@ -952,18 +800,16 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     ) : (
                       <CaretDown className="w-3.5 h-3.5 text-serene-text-muted ml-0.5" />
                     )}
-                    <span className="text-xs font-normal normal-case text-serene-text-muted group-hover:underline ml-1">
-                      {showCompletedInAll ? '(Click to collapse)' : '(Click to expand)'}
-                    </span>
+
                   </button>
                   {showCompletedInAll && (
                     <motion.div
-                      className="grid grid-cols-1 @xl:grid-cols-2 @5xl:grid-cols-3 gap-3 sm:gap-4 items-start"
+                    className="task-rows"
                       variants={staggerContainerVariants}
                       initial="initial"
                       animate="animate"
                     >
-                      {completedTasks.map(renderTaskCard)}
+                      {completedTasks.map(renderTaskRow)}
                     </motion.div>
                   )}
                 </section>
@@ -981,17 +827,21 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                 </h2>
               </div>
               <motion.div
-                className="grid grid-cols-1 @xl:grid-cols-2 @5xl:grid-cols-3 gap-3 sm:gap-4 items-start"
+                    className="task-rows"
                 variants={staggerContainerVariants}
                 initial="initial"
                 animate="animate"
               >
-                {tabTasks.map(renderTaskCard)}
+                {tabTasks.map(renderTaskRow)}
               </motion.div>
             </section>
           )}
-        </main>
-
+        {(remainingTasks.length > 0 || completedTasks.length > 0) && (
+          <button type="button" className="task-add" onClick={event => handleOpenCreateForm(event.currentTarget)}>
+            <Plus size={18} /> Add task
+          </button>
+        )}
+      </div>
       </div>
 
       {/* 3. MODAL: TASK CREATION & EDITING */}
@@ -1006,86 +856,29 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           onSubmit={handleSaveTask}
         >
               {/* Description input */}
-              <div>
-                <label className="block text-xs font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1.5">
-                  Description / Agenda Notes <span className="text-[11px] font-normal text-serene-text-muted">(optional)</span>
-                </label>
-                <textarea
-                  rows={2}
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="Additional context, meeting notes, agenda, or location..."
-                  className="w-full px-3.5 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary placeholder:text-serene-text-muted focus:outline-none focus:ring-2 focus:ring-serene-primary/40 focus:border-serene-primary resize-y"
-                />
+              <div className="composer-notes">
+                <label htmlFor="task-notes">Notes <span>(optional)</span></label>
+                <textarea id="task-notes" rows={2} value={formDescription}
+                  onChange={event => setFormDescription(event.target.value)}
+                  placeholder="Add context, reminders or meeting notes" />
               </div>
-
-              {/* Priority & Duration Selectors */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Priority Selector */}
-                <div>
-                  <label className="block text-xs font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1.5">
-                    Priority Level
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setFormPriority('urgent')}
-                      className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-all ${
-                        formPriority === 'urgent'
-                          ? 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-400 dark:border-red-700 shadow-2xs'
-                          : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted border-serene-border-light dark:border-serene-border-dark hover:text-serene-text-primary'
-                      }`}
-                    >
-                      Urgent
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormPriority('high')}
-                      className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-all ${
-                        formPriority === 'high'
-                          ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-400 dark:border-rose-700 shadow-2xs'
-                          : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted border-serene-border-light dark:border-serene-border-dark hover:text-serene-text-primary'
-                      }`}
-                    >
-                      High
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormPriority('medium')}
-                      className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-all ${
-                        formPriority === 'medium'
-                          ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-400 dark:border-amber-700 shadow-2xs'
-                          : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted border-serene-border-light dark:border-serene-border-dark hover:text-serene-text-primary'
-                      }`}
-                    >
-                      Medium
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormPriority('low')}
-                      className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-all ${
-                        formPriority === 'low'
-                          ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-400 dark:border-sky-700 shadow-2xs'
-                          : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted border-serene-border-light dark:border-serene-border-dark hover:text-serene-text-primary'
-                      }`}
-                    >
-                      Low
-                    </button>
+              <div className="composer-plan">
+                <fieldset>
+                  <legend>Priority</legend>
+                  <div className="composer-priorities">
+                    {(['urgent', 'high', 'medium', 'low'] as const).map(priority => (
+                      <button type="button" key={priority} data-priority={priority}
+                        aria-pressed={formPriority === priority} onClick={() => setFormPriority(priority)}>
+                        {priority}
+                      </button>
+                    ))}
                   </div>
-                </div>
-
-                {/* Estimated Time Selector */}
-                <div>
-                  <EstimatedDurationPicker minutes={formDuration} onChange={setFormDuration} label="Estimated Time Budget" />
-                </div>
+                </fieldset>
+                <EstimatedDurationPicker minutes={formDuration} onChange={setFormDuration} label="Estimate" />
               </div>
-
-              {/* Deadline Selector with Date Picker and Tomorrow Button */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
-                    Target Deadline
-                  </label>
+              <div className="composer-deadline">
+                <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
+                  <span>Deadline</span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -1120,7 +913,6 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     )}
                   </div>
                 </div>
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div
                     onClick={(e) => {
@@ -1132,7 +924,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     <Calendar className="w-3.5 h-3.5 absolute left-3 text-serene-text-muted pointer-events-none" />
                     <input
                       type="date"
-                      value={deadlineFields.date}
+                      aria-label="Due date" value={deadlineFields.date}
                       onChange={(e) => handleDeadlineDateChange(e.target.value)}
                       className="w-full pl-8 pr-3 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-serene-primary/40 focus:border-serene-primary [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
                     />
@@ -1147,7 +939,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     <Clock className="w-3.5 h-3.5 absolute left-3 text-serene-text-muted pointer-events-none" />
                     <input
                       type="time"
-                      value={deadlineFields.time}
+                      aria-label="Due time" value={deadlineFields.time}
                       onChange={(e) => handleDeadlineTimeChange(e.target.value)}
                       placeholder="Optional time"
                       className="w-full pl-8 pr-3 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-serene-primary/40 focus:border-serene-primary [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
@@ -1155,12 +947,9 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                   </div>
                 </div>
               </div>
-
               {/* Attached URLs Section */}
-              <div className="p-3.5 rounded-xl bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 border border-serene-border-light dark:border-serene-border-dark space-y-2.5">
-                <label className="block text-xs font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                  Attached Reference URLs
-                </label>
+              <details className="composer-extra">
+                <summary><LinkIcon size={17} /> Reference links ({formUrls.length}) <CaretDown /></summary>
                 
                 {formUrls.length > 0 && (
                   <div className="space-y-1.5 mb-2">
@@ -1177,7 +966,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                         </div>
                         <button
                           type="button"
-                          onClick={() => handleRemoveUrl(u.id)}
+                          aria-label={`Remove link ${u.title || u.url}`} onClick={() => handleRemoveUrl(u.id)}
                           className="text-serene-text-muted hover:text-rose-500 shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -1186,19 +975,18 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     ))}
                   </div>
                 )}
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="text"
-                    value={urlTitleInput}
+                    aria-label="Link title" value={urlTitleInput}
                     onChange={(e) => setUrlTitleInput(e.target.value)}
-                    placeholder="Link Title (optional)"
+                    placeholder="Link title (optional)"
                     className="px-3 py-1.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary placeholder:text-serene-text-muted focus:outline-none"
                   />
                   <div className="flex items-center gap-1.5">
                     <input
                       type="text"
-                      value={urlAddressInput}
+                      aria-label="Link address" value={urlAddressInput}
                       onChange={(e) => {
                         setUrlAddressInput(e.target.value);
                         if (urlError) setUrlError('');
@@ -1216,14 +1004,10 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                   </div>
                 </div>
                 {urlError && <p className="text-[11px] text-rose-500">{urlError}</p>}
-              </div>
-
+              </details>
               {/* Subtasks Builder */}
-              <div className="p-3.5 rounded-xl bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 border border-serene-border-light dark:border-serene-border-dark space-y-2.5">
-                <label className="block text-xs font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                  Checklist & Subtasks
-                </label>
-
+              <details className="composer-extra">
+                <summary><CheckSquare size={17} /> Checklist ({formSubtasks.length}) <CaretDown /></summary>
                 {formSubtasks.length > 0 && (
                   <div className="space-y-1.5 mb-2">
                     {formSubtasks.map((st) => (
@@ -1236,7 +1020,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleRemoveSubtask(st.id)}
+                          aria-label={`Remove item ${st.text}`} onClick={() => handleRemoveSubtask(st.id)}
                           className="text-serene-text-muted hover:text-rose-500 shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -1245,11 +1029,10 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     ))}
                   </div>
                 )}
-
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
-                    value={subtaskInput}
+                    aria-label="New checklist item" value={subtaskInput}
                     onChange={(e) => setSubtaskInput(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
@@ -1257,7 +1040,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                         handleAddSubtask();
                       }
                     }}
-                    placeholder="Add step or subtask (press Enter)"
+                    placeholder="Add a step"
                     className="flex-1 px-3 py-1.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary placeholder:text-serene-text-muted focus:outline-none"
                   />
                   <button
@@ -1268,8 +1051,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     Add
                   </button>
                 </div>
-              </div>
-
+              </details>
         </TaskEditorDialog>
       )}
     </div>

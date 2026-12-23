@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, ShoppingBag, Wallet, X } from '@phosphor-icons/react';
+import { ArrowLeft, BookOpen, ShoppingBag, Wallet, X, CastleTurret, CheckCircle, MapPin, LockSimple, Coins } from '@phosphor-icons/react';
 import { CastleScene, type CastleInspection } from './CastleScene';
 import { CastlePartPreview } from './CastlePartPreview';
 import {
@@ -23,6 +23,9 @@ const categories: { id: Category; label: string }[] = [
   { id: 'fortification', label: 'Fortifications' }, { id: 'decoration', label: 'Decorations' },
   { id: 'companion', label: 'Companions' },
 ];
+const districtSizes = new Map(CASTLE_DISTRICTS.map(({number}) =>
+  [number, BLUEPRINT_PARTS.filter(asset => asset.district === number).length]));
+const fullCost = BLUEPRINT_PARTS.reduce((units, asset) => units + asset.goalUnits, 0);
 const penaltyKinds = new Set(['goal-shortfall', 'missed-commitment', 'replacement-shortfall']);
 const ledgerLabels = {
   'goal-shortfall': 'Daily goal shortfall',
@@ -32,15 +35,23 @@ const ledgerLabels = {
   'asset-purchase': 'Castle purchase',
 };
 
-export function CastleStore({ economy, today, onBuy, onSelect }: {
+export function CastleStore({ economy, today, onBuy, onSelect, initialPiece }: {
   economy: CastleEconomy;
   today: string;
+  initialPiece?: string;
   onBuy: (assetId: string) => void;
   onSelect: (assetId: string) => void;
 }) {
-  const [district, setDistrict] = useState<District>(1);
+  const [district, setDistrict] = useState<District>(() => BLUEPRINT_PARTS.find(part => part.id === initialPiece)?.district ?? 1);
   const [category, setCategory] = useState<Category>('all');
+  const [scope, setScope] = useState<'all' | 'available' | 'owned'>('all');
   const storeId = useId();
+  const previousPiece = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!initialPiece) return;
+    const frame = requestAnimationFrame(() => previousPiece.current?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(frame);
+  }, [initialPiece]);
   const owned = getOwnedBlueprintIds(economy);
   const balance = balanceCents(economy);
   const catalog = BLUEPRINT_PARTS.map(asset => {
@@ -51,52 +62,83 @@ export function CastleStore({ economy, today, onBuy, onSelect }: {
     return { asset, built, lock, price, state };
   });
   const districtCounts = CASTLE_DISTRICTS.map(({ number }) => catalog.filter(item => item.asset.district === number && item.built).length);
-  const items = catalog.filter(({ asset }) => asset.district === district && (category === 'all' || asset.category === category));
+  const items = catalog.filter(({ asset, state }) => asset.district === district &&
+    (category === 'all' || asset.category === category) && (scope === 'all' || scope === state));
+  const changeDistrict = (value: District) => {
+    setDistrict(value);
+    setCategory('all');
+    setScope('all');
+  };
+  const districtLock = catalog.find(item => item.asset.district === district && item.lock)?.lock;
 
   return (
-    <section aria-label="Castle materials">
-      <div className="cp-store-tabs" role="tablist" aria-label="Castle districts">
+    <section className="cp-catalog" aria-label="Castle materials">
+      <div className="cp-store-tabs" role="tablist" aria-orientation="vertical" aria-label="Castle districts">
         {CASTLE_DISTRICTS.map(({ number, label }, index) => (
           <button key={number} id={`${storeId}-district-${number}`} role="tab" type="button"
             aria-selected={district === number} aria-controls={`${storeId}-panel`} tabIndex={district === number ? 0 : -1}
-            className="cp-tab" onClick={() => setDistrict(number)} onKeyDown={event => {
+            className="cp-tab" onClick={() => changeDistrict(number)} onKeyDown={event => {
               const count = CASTLE_DISTRICTS.length;
-              const target = event.key === 'ArrowRight' ? (index + 1) % count
-                : event.key === 'ArrowLeft' ? (index + count - 1) % count
+              const target = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? (index + 1) % count
+                : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? (index + count - 1) % count
                 : event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : undefined;
               if (target === undefined) return;
               event.preventDefault();
-              setDistrict(CASTLE_DISTRICTS[target].number);
+              changeDistrict(CASTLE_DISTRICTS[target].number);
               event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[target]?.focus();
             }}>
-            <span>{label}</span><small>{districtCounts[index]}/30</small>
+            <span className="cp-chapter" aria-hidden="true">{['I','II','III','IV','V'][index]}</span>
+            <span>{label}</span><small>{districtCounts[index]}/{districtSizes.get(number)}</small>
           </button>
         ))}
       </div>
-      <div className="cp-category-filter" role="group" aria-label="Asset categories">
-        {categories.map(item => (
-          <button key={item.id} type="button" className="cp-tab" aria-pressed={category === item.id} onClick={() => setCategory(item.id)}>{item.label}</button>
-        ))}
-      </div>
-      <div className="cp-store-grid" id={`${storeId}-panel`} role="tabpanel" aria-labelledby={`${storeId}-district-${district}`}>
-        {items.map(({ asset, built, lock, price, state }) => {
-          const companion = asset.category === 'companion';
-          const action = built ? 'Select' : lock ? 'Locked'
-            : state === 'unaffordable' ? `Need ${money(price - balance)}` : companion ? 'Adopt' : 'Buy';
-          return (
-            <article key={asset.id} data-state={state} data-asset={asset.id} className="cp-item-card">
-              <div className="cp-item-icon"><CastlePartPreview assetId={asset.id} label={asset.label} /></div>
-              <h3 className="cp-item-name">{asset.label}</h3>
-              {!built && <div className="cp-item-price">{money(price)}</div>}
-              {!built && lock && <p className="cp-item-requirement">{lock}</p>}
-              <div className="cp-item-actions">
-                <button type="button" className="cp-btn cp-btn-emerald" disabled={!built && state !== 'available'}
-                  aria-label={`${action} · ${asset.label}`} onClick={() => built ? onSelect(asset.id) : onBuy(asset.id)}>{action}</button>
-              </div>
-            </article>
-          );
-        })}
-        {!items.length && <p className="cp-muted">No assets in this category.</p>}
+      <div className="cp-stock">
+        <div className="cp-stock-head">
+          <h3>{CASTLE_DISTRICTS[district-1].label}</h3>
+          <select className="cp-mobile-district" aria-label="Castle district" value={district} onChange={event => changeDistrict(Number(event.target.value) as District)}>
+            {CASTLE_DISTRICTS.map(({number, label}, index) => (
+              <option key={number} value={number}>{number}. {label} ({districtCounts[index]}/{districtSizes.get(number)})</option>
+            ))}
+          </select>
+          <select className="cp-mobile-category" aria-label="Piece category" value={category} onChange={event => setCategory(event.target.value as Category)}>
+            {categories.map(item => <option key={item.id} value={item.id}>{item.id === 'all' ? 'All types' : item.label}</option>)}
+          </select>
+          <select aria-label="Filter by availability" value={scope} onChange={event => setScope(event.target.value as typeof scope)}>
+            <option value="all">All pieces</option>
+            <option value="available">Can build now</option>
+            <option value="owned">Owned</option>
+          </select>
+        </div>
+        {districtLock && <p className="cp-lock"><LockSimple size={16} />{districtLock}</p>}
+        <div className="cp-category-filter" role="group" aria-label="Asset categories">
+          {categories.map(item => (
+            <button key={item.id} type="button" className="cp-tab" aria-pressed={category === item.id} onClick={() => setCategory(item.id)}>{item.label}</button>
+          ))}
+        </div>
+        <div className="cp-store-grid" key={district + category + scope} id={`${storeId}-panel`} role="tabpanel" aria-labelledby={`${storeId}-district-${district}`}>
+          {items.map(({ asset, built, lock, price, state }) => {
+            const companion = asset.category === 'companion';
+            const action = built ? 'Select' : lock ? 'Locked'
+              : state === 'unaffordable' ? `Need ${money(price - balance)}` : companion ? 'Adopt' : 'Buy';
+            return (
+              <article key={asset.id} data-state={state} data-asset={asset.id} className="cp-item-card"
+                ref={asset.id === initialPiece ? previousPiece : undefined} data-located={asset.id === initialPiece || undefined}>
+                <button type="button" className="cp-item-icon" aria-label={`Locate ${asset.label} on the castle`} title="Locate on castle" onClick={() => onSelect(asset.id)}>
+                  <CastlePartPreview assetId={asset.id} label={asset.label} />
+                  <MapPin size={16} aria-hidden="true"/>
+                </button>
+                <h3 className="cp-item-name">{asset.label}</h3>
+                <p className="cp-item-lore">{asset.lore}</p>
+                <div className="cp-item-price">{built ? <><CheckCircle size={16}/> Built</> : <><Coins size={16}/>{money(price)}</>}</div>
+                <div className="cp-item-actions">
+                  <button type="button" className="cp-btn cp-btn-emerald" disabled={!built && state !== 'available'}
+                    aria-label={`${action} · ${asset.label}`} onClick={() => built ? onSelect(asset.id) : onBuy(asset.id)}>{action}</button>
+                </div>
+              </article>
+            );
+          })}
+          {!items.length && <p className="cp-empty">No matching pieces in this district. <button type="button" onClick={() => changeDistrict(district)}>Clear filters</button></p>}
+        </div>
       </div>
     </section>
   );
@@ -117,6 +159,7 @@ export function CastlePanel({
   onTreasuryOpened?: () => void;
 }) {
   const [error, setError] = useState('');
+  const [selectedPiece, setSelectedPiece] = useState<string>();
   const [inspection, setInspection] = useState<CastleInspection>();
   const [activeDialog, setActiveDialog] = useState<CastleDialog | null>(null);
   const [exemptionDay, setExemptionDay] = useState<string>();
@@ -134,6 +177,7 @@ export function CastlePanel({
   const ownedIds = useMemo(() => [...owned], [owned]);
   const progress = getBlueprintProgress(economy, today);
   const total = BLUEPRINT_PARTS.length;
+  const originalComplete = BLUEPRINT_PARTS.every(part => part.district === 5 || owned.has(part.id));
   const completion = Math.round(progress.ownedCount / total * 100);
   const balance = balanceCents(economy);
   const castleValue = economy.assets.reduce((sum, asset) => sum + asset.priceCents, 0);
@@ -204,7 +248,13 @@ export function CastlePanel({
               </button>
             </GuideTarget>
           )}
-          <h1 className="cp-title">My Castle</h1>
+          <div className="cp-title-group">
+            <h1 className="cp-title">My Castle</h1>
+            <div className="cp-build-count" aria-live="polite">
+              <span>{progress.ownedCount} of {total} built</span>
+              <span className="cp-mini-meter"><span style={{width:`${completion}%`}} /></span>
+            </div>
+          </div>
           <GuideTarget id="castle.store" className="cp-store-mobile" hoverLabel="Construction store">
             {storeButton}
           </GuideTarget>
@@ -229,7 +279,7 @@ export function CastlePanel({
 
       <div className="cp-hero-scene" ref={sceneRef} tabIndex={-1} role="region" aria-label="Castle view">
         <GuideTarget id="castle.hero" className="cp-scene-target">
-          <CastleScene ownedIds={ownedIds} inspection={inspection} />
+          <CastleScene ownedIds={ownedIds} inspection={inspection} onSelection={setSelectedPiece} />
         </GuideTarget>
       </div>
 
@@ -238,15 +288,16 @@ export function CastlePanel({
           onClose={() => { setActiveDialog(null); setExemptionDay(undefined); }}>
           <header className="cp-dialog-header">
             <div>
-              <h2 id={dialogTitleId}>{activeDialog === 'store' ? 'Construction store' : activeDialog === 'ledger' ? 'Ledger' : 'Accountability'}</h2>
-              {activeDialog === 'store' && <p className="cp-muted">Cash <strong className="cp-money-cash">{money(balance)}</strong></p>}
+              <h2 id={dialogTitleId}>
+                {activeDialog === 'store' ? <CastleTurret /> : activeDialog === 'ledger' ? <BookOpen /> : <Wallet />}{activeDialog === 'store' ? 'Construction store' : activeDialog === 'ledger' ? 'Ledger' : 'Accountability'}</h2>
+              {activeDialog === 'store' && <p className="cp-muted">Available <strong className="cp-money-cash">{money(balance)}</strong> &middot; {progress.ownedCount} of {total} built</p>}
             </div>
             <button type="button" className="cp-btn cp-close" onClick={closeDialog} aria-label="Close window"><X size={20} /></button>
           </header>
           {error && <p role="alert" className="cp-error">{error}</p>}
           <div className="cp-dialog-body">
             {activeDialog === 'store' && (
-              <CastleStore economy={economy} today={today} onBuy={buy} onSelect={inspect} />
+              <CastleStore economy={economy} today={today} initialPiece={selectedPiece} onBuy={buy} onSelect={inspect} />
             )}
             {activeDialog === 'accountability' && <>
               <div className="cp-metrics-bar">
@@ -269,12 +320,13 @@ export function CastlePanel({
               </div>
               <section className="cp-card cp-blueprint-progress" aria-label="Castle progress details">
                 <h3>{progress.complete ? 'Castle Complete' : 'Castle Progress'}</h3>
+                {originalComplete && <p className="cp-founders"><CastleTurret size={20}/> Original stronghold complete &middot; 120 pieces</p>}
                 <div className="cp-journey-counts"><strong>{progress.qualifyingDays} discipline days</strong><strong>{progress.ownedCount}/{total} elements</strong></div>
                 <div className="cp-progress-bar" role="progressbar" aria-label="Castle progress" aria-valuemax={total} aria-valuenow={progress.ownedCount}><span style={{ width: `${completion}%` }} /></div>
                 <details className="cp-progress-details">
                   <summary>How progress works</summary>
                   <p>Build in any order within an open district. Owning 18 assets in a district opens the next one.</p>
-                  <p>The full blueprint costs {money(economy.goalCents * 365)}, or 365 times your starting daily goal of {money(economy.goalCents)}.</p>
+                  <p>The full blueprint costs {money(economy.goalCents * fullCost)}, or {fullCost} times your starting daily goal of {money(economy.goalCents)}.</p>
                 </details>
               </section>
               <section className="cp-card cp-work" aria-label="Daily exemptions">
@@ -298,8 +350,12 @@ export function CastlePanel({
               {onEarlierGrowth && <button type="button" className="cp-btn" onClick={onEarlierGrowth}>View earlier XP progress</button>}
             </>}
             {activeDialog === 'ledger' && <>
-              {recentLedger.length ? <ul className="cp-work-list">
-                {recentLedger.map(entry => <li key={entry.id}><time dateTime={entry.date}>{entry.date}</time><span>{ledgerLabels[entry.kind]}</span><strong>{money(entry.amountCents)}</strong></li>)}
+              <div className="cp-balance"><span>Current balance</span><strong>{money(balance)}</strong></div>
+              <h3 className="cp-ledger-heading">Last 30 days</h3>
+              {recentLedger.length ? <ul className="cp-work-list cp-ledger">
+                {recentLedger.map(entry => <li key={entry.id}><time dateTime={entry.date}>{entry.date}</time><span>{entry.kind === 'asset-purchase'
+                  ? economy.assets.find(asset => entry.id === 'asset:' + asset.id)?.label ?? ledgerLabels[entry.kind]
+                  : ledgerLabels[entry.kind]}</span><strong className={entry.amountCents < 0 ? 'cp-red' : 'cp-green'}>{money(entry.amountCents)}</strong></li>)}
               </ul> : <p className="cp-muted">No entries in the past month.</p>}
               {historicalAssets.length > 0 && (
                 <details><summary>Historical assets ({historicalAssets.length})</summary>

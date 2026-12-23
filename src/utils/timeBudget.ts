@@ -81,6 +81,7 @@ export function formatMinutesToHours(totalMinutes: number): string {
 }
 
 export interface DayTimeRemaining {
+  isDayOff?: boolean;
   totalMinutes: number;
   formatted: string;
   isPastCutoff: boolean;
@@ -90,29 +91,21 @@ export interface DayTimeRemaining {
 export function calculateDayTimeRemaining(
   now: Date = new Date(),
   startHour: number = 9,
-  endHour: number = 22
+  endHour: number = 22,
+  workDays?: readonly number[]
 ): DayTimeRemaining {
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-  const startMinutes = startHour * 60;
-  const endMinutes = endHour * 60;
-  const totalActiveDayMinutes = Math.max(60, endMinutes - startMinutes);
-
-  if (currentMinutes >= endMinutes) {
-    return {
-      totalMinutes: 0,
-      formatted: '0m',
-      isPastCutoff: true,
-      percentageRemaining: 0,
-    };
-  }
-
-  const remaining = Math.max(0, endMinutes - Math.max(startMinutes, currentMinutes));
+  const start = new Date(now).setHours(startHour, 0, 0, 0);
+  const end = new Date(now).setHours(endHour, 0, 0, 0);
+  const totalActiveDayMinutes = Math.max(1, (end - start) / 60000);
+  const isDayOff = !!workDays && !workDays.includes(now.getDay());
+  const remaining = isDayOff ? 0 : Math.max(0, Math.floor((end - Math.max(start, now.getTime())) / 60000));
   const percentage = Math.min(100, Math.max(0, Math.round((remaining / totalActiveDayMinutes) * 100)));
 
   return {
     totalMinutes: remaining,
     formatted: formatMinutesToHours(remaining),
-    isPastCutoff: false,
+    isPastCutoff: now.getTime() >= end,
+    isDayOff,
     percentageRemaining: percentage,
   };
 }

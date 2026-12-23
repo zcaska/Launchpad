@@ -40,7 +40,7 @@ export function EstimatedDurationPicker({ minutes, onChange, label = 'Estimated 
         onCancel={event => { event.stopPropagation(); setIsOpen(false); }}
         onClose={() => setIsOpen(false)}
         onClick={event => { if (event.target === dialog.current) dialog.current?.close(); }}
-        className="fixed inset-0 m-auto max-h-[90dvh] w-[min(92vw,28rem)] max-w-none rounded-2xl border border-serene-border-light bg-serene-surface-light p-4 text-serene-text-primary shadow-2xl backdrop:bg-stone-950/60 dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary sm:p-5"
+        className="lp-estimate fixed inset-0 m-auto max-h-[90dvh] w-[min(92vw,28rem)] max-w-none rounded-2xl border border-serene-border-light bg-serene-surface-light p-4 text-serene-text-primary shadow-2xl backdrop:bg-stone-950/60 dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary sm:p-5"
       >
         <div className="flex items-center justify-between gap-3">
           <div>

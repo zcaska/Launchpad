@@ -1,14 +1,12 @@
 /* Home has a single illustrated focal point. Progress and capacity use direct labels. */
-.lp-today {
-  --ink:#162b32; --sub:#51646c; --rule:#d8e1e0; --paper:#fff;
-  --link:#126554; --accent:#247c70; --muted:#e4edec;
+.lp-today, .task-workspace {
+  --ink:var(--lp-ink); --sub:var(--lp-sub); --rule:var(--lp-rule); --paper:var(--lp-paper);
+  --link:var(--lp-link); --accent:#247c70; --muted:#e4edec;
   height:100%; overflow:auto; position:relative; z-index:1;
-  color:var(--ink); background:#f4f7f6; container: today / inline-size;
+  color:var(--ink); background:var(--lp-bg); container: today / inline-size;
 }
-.dark .lp-today {
-  --ink:#eff6f5; --sub:#aababe; --rule:#2b383d; --paper:#132126;
-  --link:#87e0c6; --accent:#79d5bd; --muted:#293b40;
-  background:#0c151a;
+.dark .lp-today, .dark .task-workspace {
+  --accent:#79d5bd; --muted:var(--lp-control);
 }
 .dashboard-with-castle .lp-today {background:transparent}
 .launchpad-shell:has(.lp-today) aside:has([aria-current="page"]) {padding-bottom:90px}

@@ -62,19 +62,19 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-white dark:bg-[#1a1f26] border border-stone-200 dark:border-stone-800 rounded-2xl shadow-2xl overflow-hidden select-text text-stone-800 dark:text-stone-100 animate-in zoom-in-95 duration-200"
+        className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-white dark:bg-serene-surface-dark border border-stone-200 dark:border-serene-border-dark rounded-2xl shadow-2xl overflow-hidden select-text text-stone-800 dark:text-serene-text-darkPrimary animate-in zoom-in-95 duration-200"
         role="dialog" aria-modal="true" aria-label="Mascot showcase"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Tab Navigation */}
-        <div className="flex items-center border-b border-stone-200 bg-white dark:border-stone-800 dark:bg-[#1a1f26]">
+        <div className="flex items-center border-b border-stone-200 bg-white dark:border-serene-border-dark dark:bg-serene-surface-dark">
           <nav aria-label="Mascot showcase sections" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-3 py-2.5 text-xs font-semibold scrollbar-none sm:px-6">
             <button
               onClick={() => setActiveTab('sheet')}
               className={`px-3 py-1.5 rounded-lg transition-all ${
                 activeTab === 'sheet'
                   ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+                  : 'text-stone-600 dark:text-serene-text-darkMuted hover:bg-stone-100 dark:hover:bg-stone-800'
               }`}
             >
               Mascot Model Sheet (All 10 Expressions)
@@ -84,7 +84,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
               className={`px-3 py-1.5 rounded-lg transition-all ${
                 activeTab === 'interactive'
                   ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+                  : 'text-stone-600 dark:text-serene-text-darkMuted hover:bg-stone-100 dark:hover:bg-stone-800'
               }`}
             >
               Interactive Rig & Fin Sandbox
@@ -94,7 +94,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
               className={`px-3 py-1.5 rounded-lg transition-all ${
                 activeTab === 'sizes'
                   ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+                  : 'text-stone-600 dark:text-serene-text-darkMuted hover:bg-stone-100 dark:hover:bg-stone-800'
               }`}
             >
               Theme & Sizing Matrix (24px to 120px)
@@ -104,7 +104,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
               className={`px-3 py-1.5 rounded-lg transition-all ${
                 activeTab === 'contract'
                   ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+                  : 'text-stone-600 dark:text-serene-text-darkMuted hover:bg-stone-100 dark:hover:bg-stone-800'
               }`}
             >
               Animation Contract & SVG Manifest
@@ -130,20 +130,20 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
                   <h3 className="text-base font-bold text-stone-900 dark:text-white">
                     Canonical Neutral Character Illustration
                   </h3>
-                  <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
+                  <p className="text-xs text-stone-600 dark:text-serene-text-darkSecondary leading-relaxed">
                     A tiny, friendly alien companion with an original floating-pebble silhouette. Compact, softly asymmetrical, organic, and instantly recognizable at small sizes. Warm coral-orange (<code className="px-1 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-orange-500 font-mono text-[11px]">#FF7A3C</code>) with soft matte shading, diffused highlights, and lighter coral side fins (<code className="px-1 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-orange-400 font-mono text-[11px]">#FF9A6B</code>).
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-serene-text-darkSecondary font-medium">
                       Zero Limbs (No legs/arms)
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-serene-text-darkSecondary font-medium">
                       Adaptive Minimal Eyes
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-serene-text-darkSecondary font-medium">
                       Controllable Fins
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-serene-text-darkSecondary font-medium">
                       Pure Character (No accessories)
                     </span>
                   </div>
@@ -152,7 +152,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
 
               {/* All 10 Expressions Grid */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-serene-text-darkMuted mb-3">
                   10 Standard Expressions (Reference Sheet Parity)
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -161,15 +161,15 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
                     return (
                       <div
                         key={exprId}
-                        className="p-3.5 rounded-xl bg-stone-50 dark:bg-[#13171d] border border-stone-200 dark:border-stone-800 flex flex-col items-center text-center gap-2 hover:border-orange-500/40 transition-colors"
+                        className="p-3.5 rounded-xl bg-stone-50 dark:bg-serene-bg-dark border border-stone-200 dark:border-serene-border-dark flex flex-col items-center text-center gap-2 hover:border-orange-500/40 transition-colors"
                       >
                         <div className="h-20 w-20 flex items-center justify-center">
                           <Mascot size={72} expression={exprId} glow={false} />
                         </div>
-                        <div className="font-bold text-xs capitalize text-stone-900 dark:text-stone-100">
+                        <div className="font-bold text-xs capitalize text-stone-900 dark:text-serene-text-darkPrimary">
                           {cfg.label}
                         </div>
-                        <div className="text-[10px] text-stone-500 dark:text-stone-400 line-clamp-2">
+                        <div className="text-[10px] text-stone-500 dark:text-serene-text-darkMuted line-clamp-2">
                           {cfg.description}
                         </div>
                       </div>
@@ -180,7 +180,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
 
               {/* 4 State / Pose References */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-serene-text-darkMuted mb-3">
                   Key Context-Aware State Poses
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -189,15 +189,15 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
                     return (
                       <div
                         key={poseId}
-                        className="p-3.5 rounded-xl bg-stone-50 dark:bg-[#13171d] border border-stone-200 dark:border-stone-800 flex flex-col items-center text-center gap-2"
+                        className="p-3.5 rounded-xl bg-stone-50 dark:bg-serene-bg-dark border border-stone-200 dark:border-serene-border-dark flex flex-col items-center text-center gap-2"
                       >
                         <div className="h-20 w-20 flex items-center justify-center">
                           <Mascot size={72} pose={poseId} />
                         </div>
-                        <div className="font-bold text-xs text-stone-900 dark:text-stone-100">
+                        <div className="font-bold text-xs text-stone-900 dark:text-serene-text-darkPrimary">
                           {pose.label}
                         </div>
-                        <div className="text-[10px] text-stone-500 dark:text-stone-400">
+                        <div className="text-[10px] text-stone-500 dark:text-serene-text-darkMuted">
                           {pose.description}
                         </div>
                       </div>
@@ -226,12 +226,12 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
               </div>
 
               <div className="md:col-span-6 space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-serene-text-darkMuted">
                   Animation Agent Live Control Sliders
                 </h4>
 
                 <div>
-                  <label className="text-xs font-semibold block text-stone-700 dark:text-stone-300 mb-1">
+                  <label className="text-xs font-semibold block text-stone-700 dark:text-serene-text-darkSecondary mb-1">
                     Select Base Expression
                   </label>
                   <select
@@ -253,7 +253,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
                 </div>
 
                 <div>
-                  <div className="flex justify-between text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                  <div className="flex justify-between text-xs font-semibold text-stone-700 dark:text-serene-text-darkSecondary mb-1">
                     <span>Left Fin Angle (Degrees)</span>
                     <span className="font-mono text-orange-500">{leftFin}°</span>
                   </div>
@@ -273,7 +273,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
                 </div>
 
                 <div>
-                  <div className="flex justify-between text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                  <div className="flex justify-between text-xs font-semibold text-stone-700 dark:text-serene-text-darkSecondary mb-1">
                     <span>Right Fin Angle (Degrees)</span>
                     <span className="font-mono text-orange-500">{rightFin}°</span>
                   </div>
@@ -320,17 +320,17 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
           {activeTab === 'sizes' && (
             <div className="space-y-6">
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-serene-text-darkMuted mb-3">
                   Sizing Legibility Audit (Micro to Hero)
                 </h4>
-                <div className="p-4 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#13171d]">
+                <div className="p-4 rounded-xl border border-stone-200 dark:border-serene-border-dark bg-stone-50 dark:bg-serene-bg-dark">
                   <div className="flex flex-wrap items-end gap-6 justify-around">
                     {Object.entries(MASCOT_SIZING.sizes).map(([key, item]) => (
                       <div key={key} className="flex flex-col items-center gap-2">
                         <div className="flex items-center justify-center p-2 rounded-xl bg-white/5 border border-white/10">
                           <Mascot size={item.size} expression="welcoming" glow={item.size >= 64} />
                         </div>
-                        <span className="text-[10px] font-mono text-stone-500 dark:text-stone-400 text-center">
+                        <span className="text-[10px] font-mono text-stone-500 dark:text-serene-text-darkMuted text-center">
                           {item.label}
                         </span>
                       </div>
@@ -341,7 +341,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
 
               {/* Dark vs Light Theme Comparison */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-serene-text-darkMuted mb-3">
                   Theme Contrast & Edge Clarity
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -371,36 +371,36 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
 
               {/* Exact Palette Values */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-serene-text-darkMuted mb-3">
                   Verified Palette Values
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center text-xs">
-                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/50">
+                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-serene-border-dark bg-stone-50 dark:bg-stone-900/50">
                     <div className="w-8 h-8 mx-auto rounded-full mb-1.5 shadow" style={{ background: MASCOT_PALETTE.baseOrange }} />
                     <div className="font-bold text-[11px]">Base Orange</div>
                     <div className="font-mono text-[10px] text-stone-500">{MASCOT_PALETTE.baseOrange}</div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/50">
+                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-serene-border-dark bg-stone-50 dark:bg-stone-900/50">
                     <div className="w-8 h-8 mx-auto rounded-full mb-1.5 shadow" style={{ background: MASCOT_PALETTE.finOrange }} />
                     <div className="font-bold text-[11px]">Fin Orange</div>
                     <div className="font-mono text-[10px] text-stone-500">{MASCOT_PALETTE.finOrange}</div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/50">
+                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-serene-border-dark bg-stone-50 dark:bg-stone-900/50">
                     <div className="w-8 h-8 mx-auto rounded-full mb-1.5 shadow" style={{ background: MASCOT_PALETTE.highlight }} />
                     <div className="font-bold text-[11px]">Highlight</div>
                     <div className="font-mono text-[10px] text-stone-500">{MASCOT_PALETTE.highlight}</div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/50">
+                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-serene-border-dark bg-stone-50 dark:bg-stone-900/50">
                     <div className="w-8 h-8 mx-auto rounded-full mb-1.5 shadow" style={{ background: MASCOT_PALETTE.shadow }} />
                     <div className="font-bold text-[11px]">Shadow</div>
                     <div className="font-mono text-[10px] text-stone-500">{MASCOT_PALETTE.shadow}</div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/50">
+                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-serene-border-dark bg-stone-50 dark:bg-stone-900/50">
                     <div className="w-8 h-8 mx-auto rounded-full mb-1.5 shadow" style={{ background: MASCOT_PALETTE.eyeDark }} />
                     <div className="font-bold text-[11px]">Eye Dark</div>
                     <div className="font-mono text-[10px] text-stone-500">{MASCOT_PALETTE.eyeDark}</div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/50">
+                  <div className="p-2.5 rounded-lg border border-stone-200 dark:border-serene-border-dark bg-stone-50 dark:bg-stone-900/50">
                     <div className="w-8 h-8 mx-auto rounded-full mb-1.5 shadow border border-stone-300" style={{ background: MASCOT_PALETTE.eyeHighlight }} />
                     <div className="font-bold text-[11px]">Specular</div>
                     <div className="font-mono text-[10px] text-stone-500">{MASCOT_PALETTE.eyeHighlight}</div>
@@ -414,7 +414,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
           {activeTab === 'contract' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-serene-text-darkMuted">
                   Animation Agent Component Interface & Pivot Contract
                 </h4>
                 <button
@@ -430,7 +430,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
                 <pre>{JSON.stringify(MASCOT_ANIMATION_CONTRACT, null, 2)}</pre>
               </div>
 
-              <div className="p-4 rounded-xl bg-orange-500/10 border border-orange-500/20 text-xs space-y-2 text-stone-700 dark:text-stone-300">
+              <div className="p-4 rounded-xl bg-orange-500/10 border border-orange-500/20 text-xs space-y-2 text-stone-700 dark:text-serene-text-darkSecondary">
                 <p className="font-bold text-orange-600 dark:text-orange-400">
                   🤝 Integration Agreement with Animation Agent:
                 </p>
@@ -451,8 +451,8 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between px-6 py-3 border-t border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#151920] text-xs">
-          <div className="text-stone-500 dark:text-stone-400 text-[11px]">
+        <div className="flex items-center justify-between px-6 py-3 border-t border-stone-200 dark:border-serene-border-dark bg-stone-50 dark:bg-serene-surfaceAlt-dark text-xs">
+          <div className="text-stone-500 dark:text-serene-text-darkMuted text-[11px]">
             SVG Assets available in <code className="font-mono text-orange-500">public/assets/mascot/</code>
           </div>
           <button

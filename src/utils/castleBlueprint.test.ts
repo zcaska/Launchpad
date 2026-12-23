@@ -7,12 +7,12 @@ const day = (index: number) => new Date(Date.UTC(2026, 0, 1 + index)).toISOStrin
 const funded = () => recordEarning(activateEconomy(100, day(0)), 'grant', day(0), 1_000_000);
 const inDistrict = (district: number) => BLUEPRINT_PARTS.filter(part => part.district === district);
 
-test('120 immutable stable elements cost 365 activation goals across four districts', () => {
-  assert.equal(BLUEPRINT_PARTS.length, 120);
-  assert.equal(new Set(BLUEPRINT_PARTS.map(part => part.id)).size, 120);
-  assert.equal(new Set(BLUEPRINT_PARTS.map(part => part.modelKey)).size, 120);
-  assert.deepEqual(CASTLE_DISTRICTS.map(district => district.number), [1, 2, 3, 4]);
-  assert.equal(BLUEPRINT_PARTS.reduce((sum, part) => sum + part.goalUnits, 0), 365);
+test('140 stable elements include the original four districts and the Celestial Heights', () => {
+  assert.equal(BLUEPRINT_PARTS.length, 140);
+  assert.equal(new Set(BLUEPRINT_PARTS.map(part => part.id)).size, 140);
+  assert.equal(new Set(BLUEPRINT_PARTS.map(part => part.modelKey)).size, 140);
+  assert.deepEqual(CASTLE_DISTRICTS.map(district => district.number), [1, 2, 3, 4, 5]);
+  assert.equal(BLUEPRINT_PARTS.reduce((sum, part) => sum + part.goalUnits, 0), 485);
   BLUEPRINT_PARTS.forEach((part, index) => {
     assert.equal(part.id, 'blueprint-v2-' + String(index + 1).padStart(3, '0'));
     assert.equal(part.district, Math.floor(index / 30) + 1);
@@ -53,7 +53,7 @@ test('prices reflect the relative worth of fittings, structures and companions',
   assert.ok(units('stallion') > units('cat'));
   assert.ok(units('wyvern') > units('mastiff'));
   assert.deepEqual(CASTLE_DISTRICTS.map(district => inDistrict(district.number)
-    .reduce((sum, part) => sum + part.goalUnits, 0)), [82, 83, 89, 111]);
+    .reduce((sum, part) => sum + part.goalUnits, 0)), [82, 83, 89, 111, 120]);
 });
 
 test('catalog repricing preserves an existing purchase and charges the current price only once for a new one', () => {
@@ -95,8 +95,8 @@ test('18 unique pieces unlock each next district and companions and crown may be
   state = purchaseBlueprintPart(state, crown.id, day(0));
   assert.equal(getDisciplineDays(state, day(0)), 0);
   for (const part of BLUEPRINT_PARTS) state = purchaseBlueprintPart(state, part.id, day(0));
-  assert.deepEqual(getBlueprintProgress(state, day(0)), { ownedCount: 120, total: 120, qualifyingDays: 0, complete: true, nextPart: undefined });
-  assert.equal(state.assets.reduce((sum, asset) => sum + asset.priceCents, 0), 36500);
+  assert.deepEqual(getBlueprintProgress(state, day(0)), { ownedCount: 140, total: 140, qualifyingDays: 0, complete: true, nextPart: undefined });
+  assert.equal(state.assets.reduce((sum, asset) => sum + asset.priceCents, 0), 48500);
   assert.equal(purchaseBlueprintPart(state, crown.id, day(0)), state);
   assert.equal(getBlueprintProgress(validateCastleEconomy(JSON.parse(JSON.stringify(state))), day(0)).complete, true);
 });
@@ -129,4 +129,20 @@ test('canonical purchases validate price, dates, ownership and available cash', 
   const ownedAndSettled = settlePastDays(purchaseBlueprintPart(state, first.id, day(0)), day(1));
   assert.equal(getBlueprintLockReason(ownedAndSettled, first, day(0)), undefined);
   assert.throws(() => purchaseBlueprintPart(activateEconomy(100, day(0)), first.id, day(0)), /balance/);
+});
+
+test('Celestial Heights respects legacy ownership and opens at 18 royal builds', () => {
+  let state = funded();
+  for (const part of BLUEPRINT_PARTS.slice(0,107)) state = purchaseBlueprintPart(state,part.id,day(0));
+  const spire = inDistrict(5)[3];
+  assert.throws(() => purchaseBlueprintPart(state,spire.id,day(0)), /1 more/);
+  for (const part of BLUEPRINT_PARTS.slice(107,120)) state = purchaseBlueprintPart(state,part.id,day(0));
+  const original = JSON.stringify(state.assets);
+  const restored = validateCastleEconomy(JSON.parse(JSON.stringify(state)));
+  assert.equal(getBlueprintProgress(restored,day(0)).nextPart?.id, inDistrict(5)[0].id);
+  const expanded = purchaseBlueprintPart(restored,spire.id,day(0));
+  assert.equal(JSON.stringify(expanded.assets.slice(0,120)),original);
+  assert.equal(balanceCents(restored)-balanceCents(expanded),1200);
+  assert.equal(purchaseBlueprintPart(expanded,spire.id,day(0)),expanded);
+  assert.equal(netWorthCents(expanded),netWorthCents(restored));
 });

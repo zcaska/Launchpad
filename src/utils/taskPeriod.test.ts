@@ -12,7 +12,7 @@ import {
   localDate,
   addMonthsInclusive,
 } from './taskPeriod';
-import { calculateBuffer } from './timeBudget';
+import { calculateBuffer, calculateDayTimeRemaining } from './timeBudget';
 
 // Fixed negative-offset timezone so date parsing is deterministic regardless of the host TZ.
 process.env.TZ = 'America/New_York';
@@ -85,6 +85,13 @@ const weekdaysOnly = { startHour: 9, endHour: 17, workDays: [1, 2, 3, 4, 5] };
 // Saturday Nov 14 2026 inside a weekly range: not a work day -> 0 remaining.
 const sat = new Date(2026, 10, 14, 12, 0);
 assert.equal(getTaskPeriod('Weekly', sat, weekdaysOnly).availableMinutes, 0);
+const sunday = new Date(2026, 11, 20, 10, 53, 40);
+for (const [days, expected] of [[[1, 2, 3, 4, 5], 0], [[0], 366]] as const) {
+  const capacity = calculateDayTimeRemaining(sunday, 9, 17, days);
+  assert.equal(capacity.totalMinutes, expected);
+  assert.equal(capacity.isDayOff, expected === 0);
+  assert.equal(getTaskPeriod('Today', sunday, { startHour: 9, endHour: 17, workDays: [...days] }).availableMinutes, expected);
+}
 // A fully past range contributes zero remaining.
 const pastRange = { start: new Date(2026, 10, 1), end: new Date(2026, 10, 5) };
 assert.equal(getTaskPeriod('Weekly', now, schedule, pastRange).availableMinutes, 0);

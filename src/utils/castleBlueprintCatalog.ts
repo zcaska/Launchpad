@@ -1,4 +1,4 @@
-export type CastleDistrict = 1 | 2 | 3 | 4;
+export type CastleDistrict = 1 | 2 | 3 | 4 | 5;
 export type BlueprintCategory = 'monument' | 'fortification' | 'decoration' | 'companion';
 
 export interface BlueprintPart {
@@ -17,6 +17,7 @@ export const CASTLE_DISTRICTS = Object.freeze([
   Object.freeze({ number: 2, label: 'Courtyard & Citadel' }),
   Object.freeze({ number: 3, label: 'High Bastions & Armory' }),
   Object.freeze({ number: 4, label: 'Royal Sanctuary & Spires' }),
+  Object.freeze({ number: 5, label: 'Celestial Heights' }),
 ] as const);
 
 function district(number: CastleDistrict, rows: readonly (readonly [
@@ -31,7 +32,7 @@ function district(number: CastleDistrict, rows: readonly (readonly [
 
 // The first number in each record is its permanent v2 purchase ID, independent of display order.
 // Provisional prices reflect each addition's scale and craftsmanship: small fittings
-// cost less than major structures. The full catalog remains 365 starting daily goals.
+// cost less than major structures. The original four districts cost 365 starting daily goals.
 // Purchased assets retain their recorded priceCents; these rates affect new purchases only.
 export const BLUEPRINT_PARTS: readonly BlueprintPart[] = Object.freeze([
   ...district(1, [
@@ -161,5 +162,27 @@ export const BLUEPRINT_PARTS: readonly BlueprintPart[] = Object.freeze([
     [118, 27, 'decoration', 'spire-grotesques', 'Spire Grotesques', 2, 'Stone beasts peer down from the cathedral’s upper corners.'],
     [119, 28, 'companion', 'wyvern', 'Stone Wyvern Guardian', 6, 'The stone wyvern breathes blue embers from a high perch.'],
     [120, 29, 'monument', 'imperial-crown', 'Golden Imperial Crown Pinnacle', 10, 'A gilded crown surmounts the tallest pinnacle above the royal sanctuary.'],
+  ]),
+  ...district(5, [
+    [121, 0, 'fortification', 'west-aerie', 'Western Aerie', 6, 'A high watchtower marks the western edge of the ridge.'],
+    [122, 1, 'fortification', 'east-aerie', 'Eastern Aerie', 6, 'The eastern watch keeps a lantern burning for returning travellers.'],
+    [123, 2, 'monument', 'star-palace', 'Palace of Stars', 10, 'A vaulted hall stretches behind the old sanctuary.'],
+    [124, 3, 'monument', 'solstice-tower', 'Solstice Tower', 12, 'The highest tower carries a gilded beacon above the clouds.'],
+    [125, 4, 'fortification', 'dusk-watch', 'Dusk Watch', 7, 'Seven tiers of slate and stone guard the sunset pass.'],
+    [126, 5, 'fortification', 'dawn-watch', 'Dawn Watch', 7, 'A slender gold-tipped keep overlooks the eastern valley.'],
+    [127, 6, 'fortification', 'west-viaduct', 'West Viaduct', 5, 'Stone arches connect the western heights to the palace.'],
+    [128, 7, 'fortification', 'east-viaduct', 'East Viaduct', 5, 'A covered gallery crosses the eastern ravine.'],
+    [129, 8, 'monument', 'lunar-dome', 'Lunar Basilica', 8, 'A copper-blue dome shelters a chamber of moon charts.'],
+    [130, 9, 'monument', 'solar-dome', 'Solar Basilica', 8, 'An amber cupola catches the first sunlight.'],
+    [131, 10, 'monument', 'west-archive', 'Atlas Library', 6, 'Maps of the kingdom fill the west wing.'],
+    [132, 11, 'monument', 'east-archive', 'Hall of Memories', 6, 'A gallery of illuminated windows commemorates the builders.'],
+    [133, 12, 'fortification', 'harbor-west', 'West Harbour Light', 4, 'A golden lantern guards the approach from the lake.'],
+    [134, 13, 'fortification', 'harbor-east', 'East Harbour Light', 4, 'The second lighthouse guides ships to the water gate.'],
+    [135, 14, 'decoration', 'cypress-grove', 'Cypress Walk', 3, 'A line of dark cypresses follows the western shore.'],
+    [136, 15, 'decoration', 'cedar-grove', 'Cedar Court', 3, 'Tall cedars shelter the eastern terraces.'],
+    [137, 16, 'decoration', 'west-needle', 'Vesper Needle', 4, 'A golden needle shines beyond the western cloister.'],
+    [138, 17, 'decoration', 'east-needle', 'Aurora Needle', 4, 'A sapphire flame crowns the eastern pinnacle.'],
+    [139, 18, 'decoration', 'star-bridge', 'Processional Stair', 4, 'A broad flight of steps leads up to the drawbridge.'],
+    [140, 19, 'monument', 'celestial-gate', 'Gate of the Sun', 8, 'Twin spires frame a great gold arch at the foot of the causeway.'],
   ]),
 ]);

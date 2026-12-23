@@ -1,0 +1,64 @@
+.preferences-settings {
+  color: var(--lp-ink);
+  background: var(--lp-bg);
+}
+
+.preferences-settings .mobile-settings-content > section,
+.preferences-settings .mobile-settings-content > div {
+  color: var(--lp-ink);
+}
+
+.preferences-settings input:not([type='checkbox']),
+.preferences-settings select,
+.preferences-settings textarea {
+  color: var(--lp-ink);
+  background-color: var(--lp-control);
+  border-color: var(--lp-rule);
+}
+
+.preferences-settings input:focus-visible,
+.preferences-settings select:focus-visible,
+.preferences-settings textarea:focus-visible,
+.preferences-directory button:focus-visible,
+.preferences-directory a:focus-visible,
+.preferences-directory input:focus-visible,
+.preferences-directory select:focus-visible,
+.preferences-directory textarea:focus-visible {
+  outline: 2px solid var(--lp-link);
+  outline-offset: 2px;
+}
+
+.preferences-directory {
+  color: var(--lp-ink);
+  background: var(--lp-paper);
+  border-color: var(--lp-rule);
+}
+
+.preferences-directory a { color: var(--lp-link); }
+.preferences-settings .settings-heading h1,
+.growth-heading h1 {
+  font-weight:600;
+  letter-spacing:-.035em;
+  font-size:clamp(22px,2.6vw,34px);
+}
+.preferences-settings .mobile-settings-content > section {
+  background:var(--lp-paper);
+  border-radius:18px;
+  padding:clamp(14px,3vw,24px);
+}
+.preferences-settings .mobile-settings-content :is(h2,h3) { font-size:16px; font-weight:600; }
+.preferences-settings .mobile-settings-content :is(p,label) { line-height:1.6; }
+.preferences-directory h2, .lp-ideas h3 { font-size:19px; font-weight:600; letter-spacing:-.025em; }
+.preferences-directory li { overflow-wrap:anywhere; }
+.preferences-directory li a { font-size:15px; }
+.preferences-directory li a:hover { text-decoration:underline; }
+.preferences-directory input:not([type=checkbox]), .preferences-directory select { min-height:42px; }
+.preferences-directory button[aria-label^="Close"] { min-width:44px; min-height:44px; }
+.preferences-directory input,
+.preferences-directory select,
+.preferences-directory textarea { color: var(--lp-ink); background-color: var(--lp-control); border-color: var(--lp-rule); }
+
+@media (max-width: 639px) {
+  .preferences-settings { padding-left: 12px; padding-right: 12px; }
+  .preferences-settings .mobile-settings-content { gap: 20px; }
+}

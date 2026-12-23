@@ -1,0 +1,91 @@
+.task-composer, .quick-capture {
+  color:var(--lp-ink);
+  box-shadow:0 25px 85px #03101652;
+}
+.task-composer header, .quick-capture > div:first-child {
+  background:linear-gradient(105deg, color-mix(in srgb,var(--lp-link) 9%,var(--lp-paper)),var(--lp-paper) 74%);
+}
+.task-composer h2, .quick-capture h2 { font-size:19px; font-weight:600; letter-spacing:-.025em; }
+.composer-body { scrollbar-color:var(--lp-rule) transparent; }
+.composer-body :is(input,textarea):not(dialog.lp-estimate *) {
+  min-width:0; min-height:44px; font-size:14px; color:var(--lp-ink);
+  background:var(--lp-control); border:1px solid var(--lp-rule); border-radius:11px;
+}
+.composer-body :is(input,textarea):not(dialog.lp-estimate *)::placeholder, .quick-capture input::placeholder { color:var(--lp-sub); }
+.composer-body > div:first-child input {
+  padding:4px 0 10px; font-size:clamp(19px,3vw,24px); font-weight:500; letter-spacing:-.025em;
+  border:0; border-bottom:1px solid var(--lp-rule); border-radius:0; background:transparent;
+}
+.composer-body > div:first-child input:focus { box-shadow:none; border-color:var(--lp-link); }
+.composer-body :is(label,legend), .composer-deadline > div:first-child > span, .composer-plan > div > span {
+  font-size:13px; font-weight:500; color:var(--lp-sub);
+}
+.composer-notes textarea { display:block; margin-top:6px; resize:vertical; width:100%; padding:10px 12px; }
+.composer-plan { display:grid; grid-template-columns: minmax(0,1fr) 120px; gap:18px; }
+.composer-plan > div { display:grid; gap:6px; grid-template-columns:1fr; }
+.composer-priorities { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-top:6px; }
+.composer-priorities button {
+  min-height:44px; font-size:13px; text-transform:capitalize; border-radius:10px;
+  border:1px solid var(--lp-rule); color:var(--lp-sub);
+}
+.composer-priorities button::before {
+  content:''; display:inline-block; width:7px; height:7px; margin-right:6px;
+  vertical-align:middle; background:var(--lp-link); border-radius:50%;
+}
+.composer-priorities [data-priority=urgent]::before { background:#f15273; }
+.composer-priorities [data-priority=high]::before { background:#ff8864; }
+.composer-priorities [data-priority=medium]::before { background:#efb752; }
+.composer-priorities [aria-pressed=true], .quick-capture [aria-pressed=true] {
+  border-color:var(--lp-link); color:var(--lp-link); font-weight:600;
+  background:color-mix(in srgb,var(--lp-link) 11%,var(--lp-paper));
+}
+.composer-deadline button { min-height:34px; font-size:12px; border-radius:9px; }
+.composer-deadline button:not(.bg-serene-primary), .composer-body svg { color:var(--lp-sub); }
+.composer-extra { border-top:1px solid var(--lp-rule); }
+.composer-extra + .composer-extra { margin-top:0; }
+.composer-extra[open] { padding-bottom:14px; }
+.composer-extra summary {
+  display:flex; align-items:center; min-height:48px; gap:10px; cursor:pointer; font-size:14px; font-weight:500;
+}
+.composer-extra summary::-webkit-details-marker { display:none; }
+.composer-extra summary svg:first-child { color:var(--lp-link); }
+.composer-extra summary svg:last-child { margin-left:auto; }
+.composer-extra[open] summary svg:last-child { transform:rotate(180deg); }
+.composer-extra > div + div { margin-top:8px; }
+.composer-body :is(input,textarea,button,summary):focus-visible, .quick-capture input:focus-visible {
+  outline:2px solid var(--lp-link); outline-offset:1px;
+}
+.task-composer footer { background:var(--lp-paper); }
+.quick-capture div[aria-hidden=true] { color:var(--lp-link); }
+.quick-capture #quick-add-task-name { font-size:17px; min-height:52px; }
+@media (min-width:640px) {
+  .task-composer, .quick-capture { border-radius:22px; }
+  .task-composer { height:fit-content; max-height:90dvh; }
+  .task-composer header, .task-composer footer { padding:12px 24px; }
+  .composer-body { padding:20px 24px 8px; }
+}
+@media (max-width:639px) {
+  .composer-plan { grid-template-columns:1fr; gap:12px; }
+  .composer-plan > div { grid-template-columns:1fr auto; }
+  .composer-priorities button { font-size:12px; }
+  .composer-priorities button::before { display:none; }
+  .composer-body :is(input,textarea):not(dialog.lp-estimate *) { font-size:16px; }
+  .composer-deadline button, .composer-extra button { min-height:44px; }
+  .task-composer footer button[type=submit] { flex:1; }
+}
+
+.quick-capture > div:first-child { flex-shrink:0; }
+.quick-capture fieldset { min-width:0; }
+.quick-capture input { min-width:0; max-width:100%; }
+@media (max-height:620px) {
+  .quick-capture form > div:first-child { padding-block:10px; }
+  .quick-capture form > div:first-child > * + * { margin-top:10px; }
+  .quick-capture #quick-add-task-name { min-height:44px; }
+  .quick-capture > div:first-child { padding-block:8px; }
+}
+@media (max-width:379px) {
+  .capture-footer { padding-inline:10px; gap:4px; }
+  .capture-footer button { font-size:12px; padding-inline:6px; }
+  .capture-footer button svg { display:none; }
+  .capture-footer > div { gap:4px; }
+}

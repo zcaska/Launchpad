@@ -113,7 +113,7 @@ export const QuickAddTaskModal: React.FC<QuickAddTaskModalProps> = React.memo(({
             ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="quick-add-task-title"
             aria-describedby="quick-add-task-description"
             variants={modalContentVariants} initial="initial" animate="animate" exit="exit"
-            className="relative z-[101] flex max-h-[95dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-serene-border-light bg-white shadow-modal dark:border-serene-border-dark dark:bg-serene-surface-dark sm:max-w-lg sm:rounded-2xl"
+            className="quick-capture relative z-[101] flex max-h-[95dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-serene-border-light bg-white shadow-modal dark:border-serene-border-dark dark:bg-serene-surface-dark sm:max-w-lg sm:rounded-2xl"
           >
             <div className="flex items-center justify-between gap-3 border-b border-serene-border-light/70 px-5 py-3 dark:border-serene-border-dark/70">
               <div className="flex items-center gap-3">
@@ -121,7 +121,7 @@ export const QuickAddTaskModal: React.FC<QuickAddTaskModalProps> = React.memo(({
                   <Plus className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 id="quick-add-task-title" className="text-base font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">Quick add task</h2>
+                  <h2 id="quick-add-task-title" className="text-base font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">Quick add</h2>
                   <p id="quick-add-task-description" className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">Choose when it’s due, or leave it undated.</p>
                 </div>
               </div>
@@ -130,48 +130,50 @@ export const QuickAddTaskModal: React.FC<QuickAddTaskModalProps> = React.memo(({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
-              <div>
-                <label htmlFor="quick-add-task-name" className="mb-1.5 block text-sm font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">Task name</label>
-                <input id="quick-add-task-name" ref={inputRef} type="text" required value={title} onChange={event => setTitle(event.target.value)}
-                  placeholder="What needs to get done?"
-                  className="min-h-11 w-full rounded-xl border border-serene-border-light bg-serene-surfaceAlt-light/60 px-3 text-base text-serene-text-primary placeholder:text-serene-text-muted focus:outline-none focus:ring-2 focus:ring-serene-primary/40 dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark/70 dark:text-serene-text-darkPrimary" />
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
+              <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
+                <div>
+                  <label htmlFor="quick-add-task-name" className="mb-1.5 block text-sm font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">Task name</label>
+                  <input id="quick-add-task-name" ref={inputRef} type="text" required value={title} onChange={event => setTitle(event.target.value)}
+                    placeholder="What needs to get done?"
+                    className="min-h-11 w-full rounded-xl border border-serene-border-light bg-serene-surfaceAlt-light/60 px-3 text-base text-serene-text-primary placeholder:text-serene-text-muted focus:outline-none focus:ring-2 focus:ring-serene-primary/40 dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark/70 dark:text-serene-text-darkPrimary" />
+                </div>
+                <fieldset>
+                  <legend className="mb-1.5 text-sm font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">Deadline</legend>
+                  <div className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-4">
+                    {DEADLINE_CHOICES.map(option => (
+                      <button key={option.value} type="button" aria-pressed={choice === option.value}
+                        onClick={() => selectDeadline(option.value)}
+                        className={controlClass + ' ' + (choice === option.value ? selectedClass : idleClass)}>
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-xs text-serene-text-muted dark:text-serene-text-darkMuted">
+                    {choice === 'undated' ? 'Find it in Tasks → Undated. Today’s budget stays the same.' : choice === 'custom' ? 'Choose a date and time.' : 'Due at 11:59 PM on the selected day.'}
+                  </p>
+                  {choice === 'custom' && (
+                    <input type="datetime-local" aria-label="Custom deadline date and time" required value={deadline}
+                      onChange={event => setDeadline(event.target.value)}
+                      className="mt-2 min-h-11 w-full rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light/60 px-3 text-base text-serene-text-primary focus:outline-serene-primary dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark dark:text-serene-text-darkPrimary [color-scheme:light] dark:[color-scheme:dark]" />
+                  )}
+                </fieldset>
+                <fieldset>
+                  <legend className="mb-1.5 text-sm font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">Priority</legend>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['low', 'medium', 'high'] as const).map(value => (
+                      <button key={value} type="button" aria-pressed={priority === value} onClick={() => setPriority(value)}
+                        className={controlClass + ' capitalize ' + (priority === value ? selectedClass : idleClass)}>{value}</button>
+                    ))}
+                  </div>
+                </fieldset>
+                <EstimatedDurationPicker minutes={duration} onChange={setDuration} label="Estimated duration" />
               </div>
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">Deadline</legend>
-                <div className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-4">
-                  {DEADLINE_CHOICES.map(option => (
-                    <button key={option.value} type="button" aria-pressed={choice === option.value}
-                      onClick={() => selectDeadline(option.value)}
-                      className={controlClass + ' ' + (choice === option.value ? selectedClass : idleClass)}>
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="mt-1.5 text-xs text-serene-text-muted dark:text-serene-text-darkMuted">
-                  {choice === 'undated' ? 'Find it in Tasks → Undated. Today’s budget stays the same.' : choice === 'custom' ? 'Choose a date and time.' : 'Due at 11:59 PM on the selected day.'}
-                </p>
-                {choice === 'custom' && (
-                  <input type="datetime-local" aria-label="Custom deadline date and time" required value={deadline}
-                    onChange={event => setDeadline(event.target.value)}
-                    className="mt-2 min-h-11 w-full rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light/60 px-3 text-base text-serene-text-primary focus:outline-serene-primary dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark dark:text-serene-text-darkPrimary [color-scheme:light] dark:[color-scheme:dark]" />
-                )}
-              </fieldset>
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">Priority</legend>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(['low', 'medium', 'high'] as const).map(value => (
-                    <button key={value} type="button" aria-pressed={priority === value} onClick={() => setPriority(value)}
-                      className={controlClass + ' capitalize ' + (priority === value ? selectedClass : idleClass)}>{value}</button>
-                  ))}
-                </div>
-              </fieldset>
-              <EstimatedDurationPicker minutes={duration} onChange={setDuration} label="Estimated duration" />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-serene-border-light/70 pt-3 dark:border-serene-border-dark/70">
+              <div className="capture-footer flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-serene-border-light px-4 py-2 pb-[max(.5rem,env(safe-area-inset-bottom))] dark:border-serene-border-dark sm:px-5">
                 {onOpenFullTasksView && (
                   <button type="button" onClick={() => { onClose(); onOpenFullTasksView({ text: title.trim(), durationMinutes: duration, priority, deadline: deadline || undefined }); }}
                     className="flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-serene-text-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:text-serene-text-darkSecondary">
-                    Full Task Editor <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                    Full editor <ArrowRight aria-hidden="true" className="h-4 w-4" />
                   </button>
                 )}
                 <div className="ml-auto flex items-center gap-2">

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 200" fill="none">
+  <defs>
+    <radialGradient id="space" cx=".66" cy=".48" r=".66">
+      <stop stop-color="#3a7683"/><stop offset=".53" stop-color="#1b4358"/><stop offset="1" stop-color="#0d2936"/>
+    </radialGradient>
+    <radialGradient id="world" cx=".28" cy=".08" r=".95">
+      <stop stop-color="#f7f7cf"/><stop offset=".28" stop-color="#94e4d1"/><stop offset=".64" stop-color="#4399a1"/><stop offset=".92" stop-color="#20526c"/><stop offset="1" stop-color="#163b59"/>
+    </radialGradient>
+    <linearGradient id="dust">
+      <stop stop-color="#ffba74"/><stop offset=".45" stop-color="#ffe4a3"/><stop offset="1" stop-color="#f8a277"/>
+    </linearGradient>
+    <clipPath id="disc"><circle r="72"/></clipPath>
+    <path id="star" d="M0-6Q0 0 5 0Q0 0 0 6Q0 0-5 0Q0 0 0-6" fill="#fff4c5"/>
+    <g id="cluster" fill="#c7f5ff">
+      <circle cx="9" cy="8" r="1.1"/><circle cx="45" cy="39" r=".8"/><circle cx="26" cy="88" r="1.3"/>
+      <circle cx="96" cy="44" r="1"/><circle cx="124" cy="73" r=".9"/><circle cx="69" cy="62" r=".7"/>
+      <circle cx="138" cy="9" r="1.2"/><circle cx="110" cy="21" r=".5"/><circle cx="31" cy="25" r=".6"/>
+    </g>
+  </defs>
+  <path fill="url(#space)" d="M0 0h550v200H0z"/>
+  <g opacity=".65">
+    <use href="#cluster" x="72" y="13"/><use href="#cluster" x="236" y="-8"/><use href="#cluster" x="391" y="15"/>
+    <use href="#cluster" x="111" y="98"/><use href="#cluster" x="291" y="110"/><use href="#cluster" x="434" y="97"/>
+  </g>
+  <use href="#star" x="196" y="62"/><use href="#star" x="490" y="121"/><use href="#star" x="258" y="176"/>
+  <g transform="translate(343 102) rotate(-19)">
+    <g stroke="#a0dfdb" opacity=".38">
+      <ellipse rx="224" ry="77"/><ellipse rx="264" ry="98" stroke-dasharray="2 7"/>
+    </g>
+    <circle cx="-190" cy="-41" r="6" fill="#9de6d6"/>
+    <circle cx="167" cy="51" r="11" fill="#ffbf8d"/>
+    <path d="M157 49a11 11 0 0 0 20 5q-13 5-20-5" fill="#bd6665"/>
+    <ellipse rx="146" ry="24" stroke="url(#dust)" stroke-width="8"/>
+    <circle r="72" fill="url(#world)"/>
+    <g clip-path="url(#disc)">
+      <path d="M-84-44Q-24-14 78-43M-74-17Q-9 6 82-20M-87 32Q-15 55 90 23" stroke="#155269" opacity=".2" stroke-width="11"/>
+      <path d="M-84-32Q-16-8 83-34M-98 40Q-5 70 88 32" stroke="#d1fff1" opacity=".32" stroke-width="3"/>
+      <circle r="72" stroke="#d4fff1" stroke-width="2" opacity=".52"/>
+    </g>
+    <path d="M-146 0a146 24 0 0 0 292 0" stroke="url(#dust)" stroke-width="8"/>
+    <path d="M-160 0a160 32 0 0 0 320 0" stroke="#ffdea0" stroke-width="1.5"/>
+  </g>
+</svg>

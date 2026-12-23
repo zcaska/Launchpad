@@ -17,6 +17,7 @@ import {
 import { QuickNote, TaskPriority } from '../../types';
 import { defaultPeriodRange, tasksInPeriod } from '../../utils/taskPeriod';
 import { parseDeadline } from '../../utils/taskDeadline';
+import { formatMinutesToHours } from '../../utils/timeBudget';
 import {
   projectTasksToRadarCoordinates,
   RADAR_VIEWBOX,
@@ -30,6 +31,7 @@ import {
 export { formatTaskCountdown } from '../../utils/taskUrgency';
 
 export interface CommitmentRadarWidgetProps {
+  todayBufferMinutes?: number;
   tasks: QuickNote[];
   onSelectTask?: (id: string) => void;
   onPreviewTask?: (id: string, trigger: HTMLButtonElement | SVGGElement) => void;
@@ -116,6 +118,7 @@ function truncateText(str: string, maxLength: number = 16): string {
 }
 
 export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React.memo(({
+  todayBufferMinutes,
   tasks,
   onSelectTask,
   onPreviewTask,
@@ -190,6 +193,8 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
   }, [tasks, period, now]);
 
   const nextTask = useMemo(() => {
+    // The next deadline is only displayed in the empty radar.
+    if (pendingTasks.length) return null;
     let nearest: { task: QuickNote; due: Date } | null = null;
     for (const task of tasks) {
       if (task.isDone) continue;
@@ -197,7 +202,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       if (due && due > now && (!nearest || due < nearest.due)) nearest = { task, due };
     }
     return nearest;
-  }, [tasks, now]);
+  }, [tasks, now, pendingTasks.length]);
 
   // 2. Project tasks onto Concentric Radar coordinates
   const projectedNodes = useMemo<RadarProjectedNode[]>(() => {
@@ -275,6 +280,14 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       };
     }
 
+    if (period === 'Today' && todayBufferMinutes !== undefined && todayBufferMinutes < 0) {
+      return {
+        title: `${formatMinutesToHours(-todayBufferMinutes)} over budget`,
+        subtitle: 'Move a task or adjust your work schedule.',
+        isOptimal: false,
+      };
+    }
+
     if (tierCounts.critical > 3) {
       return {
         title: 'High workload',
@@ -289,7 +302,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       subtitle: `${tierCounts.total} pending ${tierCounts.total === 1 ? 'commitment' : 'commitments'} ${period === 'Today' ? 'due today' : period === 'Weekly' ? 'due this week' : period === 'Monthly' ? 'due this month' : 'across all dates'}.`,
       isOptimal: true,
     };
-  }, [tierCounts, period]);
+  }, [tierCounts, period, todayBufferMinutes]);
 
   // Filtered nodes if a deadline tier is selected for interactive focus
   const visibleNodes = useMemo(() => {
@@ -1250,10 +1263,12 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
         role="region"
         aria-label="Overall commitment status and timeline"
       >
-        {/* Left: Leaf in green pill, OVERALL STATUS, "On track", narrative */}
+        {/* Overall status */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0 border border-emerald-200/60 dark:border-emerald-800/60">
-            <Leaf className="w-4.5 h-4.5 fill-emerald-600/20 text-emerald-600 dark:text-emerald-400" />
+          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${overallStatus.isOptimal
+            ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/60'
+            : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'}`}>
+            {overallStatus.isOptimal ? <Leaf size={18} /> : <Clock size={18} />}
           </div>
 
           <div className="min-w-0">

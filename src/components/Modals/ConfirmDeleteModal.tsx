@@ -69,7 +69,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
             animate="animate"
             exit="exit"
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl shadow-modal overflow-hidden z-[101] flex flex-col p-5"
+            className="relative max-h-[92dvh] overflow-y-auto w-full max-w-md bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl shadow-modal z-[101] flex flex-col p-5"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-3 mb-3">

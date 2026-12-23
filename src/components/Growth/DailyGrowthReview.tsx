@@ -215,22 +215,22 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
       <div
         ref={trapRef}
         tabIndex={-1}
-        className="relative w-full max-w-2xl max-h-[92vh] flex flex-col bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden text-slate-100 outline-none focus:outline-none"
+        className="relative w-full max-w-2xl max-h-[92vh] flex flex-col bg-serene-surface-dark border border-serene-border-dark/80 rounded-2xl shadow-2xl overflow-hidden text-serene-text-darkPrimary outline-none focus:outline-none"
       >
         {/* Header */}
-        <header className="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-900/90">
+        <header className="flex items-center justify-between px-5 py-4 border-b border-serene-border-dark bg-serene-surface-dark/90">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+            <div className="p-2 rounded-lg bg-teal-500/10 text-serene-primary-dark border border-teal-500/20">
               <ChatCircleDots size={22} weight="duotone" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-100 flex items-center gap-2">
+              <h2 className="text-base font-semibold text-serene-text-darkPrimary flex items-center gap-2">
                 Daily Growth Review
-                <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-serene-surfaceAlt-dark text-slate-300 border border-serene-border-dark">
                   {dayKey}
                 </span>
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-serene-text-darkMuted">
                 A quiet moment to look back honestly on your day — saved only on this device
               </p>
             </div>
@@ -268,7 +268,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
               type="button"
               onClick={handleClose}
               aria-label="Close reflection modal"
-              className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors"
+              className="p-1.5 text-serene-text-darkMuted hover:text-slate-200 hover:bg-serene-surfaceAlt-dark rounded-lg transition-colors"
             >
               <X size={20} />
             </button>
@@ -276,10 +276,10 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
         </header>
 
         {/* Completed Task Snapshots Reference Strip */}
-        <div className="bg-slate-950/60 px-5 py-2.5 border-b border-slate-800/80 text-xs text-slate-300 flex flex-col gap-1.5">
+        <div className="bg-serene-bg-dark/60 px-5 py-2.5 border-b border-serene-border-dark/80 text-xs text-slate-300 flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-medium text-slate-400">
-              <ListChecks size={15} className="text-indigo-400" />
+            <span className="flex items-center gap-1.5 font-medium text-serene-text-darkMuted">
+              <ListChecks size={15} className="text-serene-primary-dark" />
               Marked Completed ({completedTasks.length}) — no completion timestamps
             </span>
             <span className="text-[11px] text-amber-400/90 font-mono">
@@ -288,7 +288,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
           </div>
 
           {completedTasks.length === 0 ? (
-            <p className="text-slate-500 italic text-[11px]">
+            <p className="text-serene-text-darkMuted italic text-[11px]">
               No tasks marked completed today. You can still complete your daily reflection.
             </p>
           ) : (
@@ -296,14 +296,14 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
               {completedTasks.map(task => (
                 <div
                   key={task.id}
-                  className="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-800/70 border border-slate-700/60 text-slate-200"
+                  className="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded bg-serene-surfaceAlt-dark/70 border border-serene-border-dark/60 text-slate-200"
                 >
                   <CheckCircle size={12} weight="fill" className="text-emerald-400" />
                   <span className="truncate max-w-[160px]" title={task.title}>
                     {task.title}
                   </span>
                   {typeof task.estimatedMinutes === 'number' && task.estimatedMinutes > 0 && (
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-serene-text-darkMuted">
                       {task.estimatedMinutes}m
                     </span>
                   )}
@@ -314,7 +314,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
         </div>
 
         {/* Progress Stepper Bar */}
-        <nav aria-label="Reflection Questions Progress" className="bg-slate-900 px-5 py-3 border-b border-slate-800">
+        <nav aria-label="Reflection Questions Progress" className="bg-serene-surface-dark px-5 py-3 border-b border-serene-border-dark">
           <div className="flex items-center justify-between gap-1 sm:gap-2">
             {REVIEW_QUESTIONS.map((q, idx) => {
               const isDone = answers[idx].trim().length > 0;
@@ -326,8 +326,8 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
                   onClick={() => setActiveStep(idx)}
                   className={`flex-1 flex flex-col items-center gap-1 p-1 rounded transition-colors ${
                     isActive
-                      ? 'bg-slate-800 text-indigo-400 font-semibold'
-                      : 'hover:bg-slate-800/50 text-slate-400'
+                      ? 'bg-serene-surfaceAlt-dark text-serene-primary-dark font-semibold'
+                      : 'hover:bg-serene-surfaceAlt-dark/50 text-serene-text-darkMuted'
                   }`}
                   aria-current={isActive ? 'step' : undefined}
                 >
@@ -335,10 +335,10 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
                     <span
                       className={`w-5 h-5 rounded-full flex items-center justify-center text-xs ${
                         isActive
-                          ? 'bg-indigo-600 text-white'
+                          ? 'bg-serene-primary text-white'
                           : isDone
                           ? 'bg-emerald-600/30 text-emerald-400 border border-emerald-500/40'
-                          : 'bg-slate-800 text-slate-500'
+                          : 'bg-serene-surfaceAlt-dark text-serene-text-darkMuted'
                       }`}
                     >
                       {idx + 1}
@@ -356,17 +356,17 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
               onClick={() => setActiveStep(6)}
               className={`flex-1 flex flex-col items-center gap-1 p-1 rounded transition-colors ${
                 activeStep === 6
-                  ? 'bg-slate-800 text-indigo-400 font-semibold'
-                  : 'hover:bg-slate-800/50 text-slate-400'
+                  ? 'bg-serene-surfaceAlt-dark text-serene-primary-dark font-semibold'
+                  : 'hover:bg-serene-surfaceAlt-dark/50 text-serene-text-darkMuted'
               }`}
             >
               <div
                 className={`w-5 h-5 rounded-full flex items-center justify-center text-xs ${
                   activeStep === 6
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-serene-primary text-white'
                     : validation.canSubmit
                     ? 'bg-emerald-600/30 text-emerald-400 border border-emerald-500/40'
-                    : 'bg-slate-800 text-slate-500'
+                    : 'bg-serene-surfaceAlt-dark text-serene-text-darkMuted'
                 }`}
               >
                 ✓
@@ -385,10 +385,10 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-serene-primary-dark">
                     Question {activeStep + 1} of 6 • {REVIEW_QUESTIONS[activeStep].title}
                   </span>
-                  <h3 className="text-base font-medium text-slate-100 mt-1">
+                  <h3 className="text-base font-medium text-serene-text-darkPrimary mt-1">
                     {REVIEW_QUESTIONS[activeStep].prompt}
                   </h3>
                 </div>
@@ -402,11 +402,11 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
                   aria-label={`Question ${activeStep + 1}: ${REVIEW_QUESTIONS[activeStep].prompt}`}
                   rows={6}
                   disabled={isSubmitting}
-                  className="w-full p-3.5 rounded-xl bg-slate-950/70 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-200 placeholder-slate-500 text-sm leading-relaxed resize-none transition-all outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="w-full p-3.5 rounded-xl bg-serene-bg-dark/70 border border-serene-border-dark focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-200 placeholder-slate-500 text-sm leading-relaxed resize-none transition-all outline-none disabled:opacity-60 disabled:cursor-not-allowed"
                 />
               </div>
 
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-xs text-serene-text-darkMuted">
                 <span>
                   Words in this answer: {answers[activeStep].trim().split(/\s+/).filter(Boolean).length}
                 </span>
@@ -418,10 +418,10 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
           ) : (
             /* Summary & Final Review View */
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
+              <div className="p-4 rounded-xl bg-serene-bg-dark/80 border border-serene-border-dark space-y-3">
                 <h3 className="text-sm font-semibold text-slate-200 flex items-center justify-between">
                   <span>Reflection Summary</span>
-                  <span className="text-xs font-mono text-indigo-400">
+                  <span className="text-xs font-mono text-serene-primary-dark">
                     {validation.wordCount} Substantive Words
                   </span>
                 </h3>
@@ -464,15 +464,15 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
                     <div
                       key={q.key}
                       onClick={() => setActiveStep(idx)}
-                      className="p-3 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 cursor-pointer transition-colors"
+                      className="p-3 rounded-lg bg-serene-surface-dark border border-serene-border-dark hover:border-serene-border-dark cursor-pointer transition-colors"
                     >
                       <div className="flex items-center justify-between text-xs font-medium text-slate-300 mb-1">
                         <span>
                           {idx + 1}. {q.title}
                         </span>
-                        <span className="text-[11px] text-slate-500">Edit</span>
+                        <span className="text-[11px] text-serene-text-darkMuted">Edit</span>
                       </div>
-                      <p className="text-xs text-slate-400 line-clamp-2">
+                      <p className="text-xs text-serene-text-darkMuted line-clamp-2">
                         {answers[idx].trim() || (
                           <span className="text-rose-400/80 italic font-sans">[Unanswered]</span>
                         )}
@@ -483,8 +483,8 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
               </div>
 
               {/* Truthfulness & Honest Limitations Text */}
-              <div className="p-3 rounded-lg bg-slate-950/40 border border-slate-800/80 text-[11px] text-slate-400 flex items-start gap-2">
-                <Info size={16} className="text-slate-500 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-lg bg-serene-bg-dark/40 border border-serene-border-dark/80 text-[11px] text-serene-text-darkMuted flex items-start gap-2">
+                <Info size={16} className="text-serene-text-darkMuted shrink-0 mt-0.5" />
                 <p>{validation.limitations}</p>
               </div>
 
@@ -499,13 +499,13 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
         </div>
 
         {/* Footer Navigation */}
-        <footer className="px-5 py-3.5 border-t border-slate-800 bg-slate-900 flex items-center justify-between">
+        <footer className="px-5 py-3.5 border-t border-serene-border-dark bg-serene-surface-dark flex items-center justify-between">
           <div>
             {activeStep > 0 ? (
               <button
                 type="button"
                 onClick={() => setActiveStep(prev => prev - 1)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-serene-surfaceAlt-dark hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors"
               >
                 <CaretLeft size={14} />
                 Back
@@ -514,7 +514,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
               <button
                 type="button"
                 onClick={handleClose}
-                className="px-3 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 text-xs font-medium transition-colors"
+                className="px-3 py-1.5 rounded-lg text-serene-text-darkMuted hover:text-slate-200 text-xs font-medium transition-colors"
               >
                 Cancel
               </button>
@@ -526,7 +526,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
               type="button"
               onClick={handleManualSave}
               disabled={saveStatus === 'saving'}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-serene-surfaceAlt-dark hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors disabled:opacity-50"
             >
               <FloppyDisk size={14} />
               Save Draft
@@ -536,7 +536,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveStep(prev => prev + 1)}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition-colors"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-serene-primary hover:bg-serene-primary-hover text-white text-xs font-semibold shadow-sm transition-colors"
               >
                 Next
                 <CaretRight size={14} />
@@ -548,10 +548,10 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
                 disabled={isSubmitting || !validation.canSubmit}
                 className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-colors ${
                   !validation.canSubmit || isSubmitting
-                    ? 'bg-slate-700 text-slate-400 cursor-not-allowed'
+                    ? 'bg-slate-700 text-serene-text-darkMuted cursor-not-allowed'
                     : validation.eligible
                     ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                    : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                    : 'bg-serene-primary hover:bg-serene-primary-hover text-white'
                 }`}
               >
                 {isSubmitting ? (

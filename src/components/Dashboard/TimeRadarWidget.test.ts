@@ -1,4 +1,15 @@
-import { TimeRadarWidget } from './TimeRadarWidget';
+import { registerHooks } from 'node:module';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+// Node cannot load the widget's side-effect stylesheet during server rendering.
+const styles = registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith('/TimeRadarWidget.css')) return { format: 'module', source: '', shortCircuit: true };
+    return nextLoad(url, context);
+  },
+});
+const { TimeRadarWidget } = await import('./TimeRadarWidget');
+styles.deregister();
 import { DayTimeRemaining, TaskLoadSummary, BufferSummary } from '../../utils/timeBudget';
 
 let failures = 0;
@@ -55,7 +66,7 @@ const testProps = {
   timeRemaining: mockTimeRemaining,
   taskLoad: mockTaskLoad,
   buffer: mockBuffer,
-  endHour: 22,
+  scheduleMinutes: 480,
   onOpenTasks: () => { tasksOpened = true; },
 };
 
@@ -70,7 +81,9 @@ assertEqual(testProps.timeRemaining.totalMinutes, 300, 'Time remaining total min
 assertEqual(testProps.taskLoad.pendingMinutes, 120, 'Task load pending minutes matches 120');
 assertEqual(testProps.buffer.bufferMinutes, 180, 'Focus buffer matches 180 minutes');
 assertEqual(testProps.buffer.status, 'surplus', 'Buffer status is surplus');
-assertEqual(testProps.endHour, 22, 'End hour cutoff is 22 (10:00 PM)');
+const markup = renderToStaticMarkup(createElement(TimeRadarWidget, testProps));
+assert(markup.includes('+3h 0m'), 'Shows remaining time after planned work');
+assert(markup.includes('width:40%'), 'Displays the planned share of available time');
 
 console.log('\n=======================================');
 if (failures === 0) {

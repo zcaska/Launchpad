@@ -24,7 +24,7 @@ export function TaskEditorDialog({
       returnFocus={returnFocus}
       fallbackFocus={fallbackFocus}
       onClose={onClose}
-      className="fixed inset-0 m-auto h-dvh max-h-none w-full max-w-none overflow-hidden bg-white text-serene-text-primary shadow-modal dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary sm:h-auto sm:max-w-xl sm:rounded-2xl sm:border sm:border-serene-border-light sm:dark:border-serene-border-dark"
+      className="task-composer fixed inset-0 m-auto h-dvh max-h-none w-full max-w-none overflow-hidden bg-white text-serene-text-primary shadow-modal dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary sm:h-fit sm:max-w-2xl sm:rounded-2xl sm:border sm:border-serene-border-light sm:dark:border-serene-border-dark"
     >
       <form onSubmit={onSubmit} className="task-edit-form flex h-full flex-col sm:h-auto sm:max-h-[90dvh]">
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-serene-border-light px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 dark:border-serene-border-dark sm:px-5 sm:pt-2">
@@ -43,7 +43,7 @@ export function TaskEditorDialog({
             <X size={18} aria-hidden="true" />
           </button>
         </header>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
+        <div className="composer-body min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
           <div>
             <label htmlFor={titleInputId} className="mb-1.5 block text-xs font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
               Task Title <span className="text-rose-500" aria-hidden="true">*</span>
@@ -52,9 +52,10 @@ export function TaskEditorDialog({
               id={titleInputId}
               type="text"
               required
+              data-initial-focus
               value={title}
               onChange={(event) => onTitleChange(event.target.value)}
-              placeholder="e.g. Finalize architectural diagram or write unit tests"
+              placeholder="What needs to get done?"
               className="w-full rounded-xl border border-serene-border-light bg-serene-surfaceAlt-light px-3.5 py-2 text-base placeholder:text-serene-text-muted focus:border-serene-primary focus:outline-none focus:ring-2 focus:ring-serene-primary/40 dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark sm:text-sm"
             />
           </div>

@@ -1,6 +1,6 @@
 import type { QuickNote } from '../types';
 import { parseDeadline } from './taskDeadline';
-import { formatApproximateDuration } from './timeBudget';
+import { calculateDayTimeRemaining, formatApproximateDuration } from './timeBudget';
 
 export type TaskPeriod = 'All time' | 'Today' | 'Weekly' | 'Monthly' | 'Undated';
 export const taskPeriods: TaskPeriod[] = ['All time', 'Today', 'Weekly', 'Monthly', 'Undated'];
@@ -103,9 +103,6 @@ export function getTaskPeriod(
   schedule: { startHour: number; endHour: number; workDays?: number[] },
   range?: DateRange
 ): PeriodResult {
-  const workDays = schedule.workDays ?? [0, 1, 2, 3, 4, 5, 6];
-  const isWorkDay = (d: Date) => workDays.includes(d.getDay());
-
   const requested = range ?? defaultPeriodRange(period, now);
   const start = startOfLocalDay(requested.start);
   const end = startOfLocalDay(requested.end);
@@ -116,19 +113,11 @@ export function getTaskPeriod(
   let availableMinutes = 0;
   if (valid) {
     const today = startOfLocalDay(now);
-    let day = new Date(start);
+    let day = start < today ? today : start;
     while (day < end) {
-      // Past dates contribute zero remaining; only active work days count.
-      if (!(day < today) && isWorkDay(day)) {
-        const from = new Date(day);
-        const until = new Date(day);
-        from.setHours(schedule.startHour, 0, 0, 0);
-        until.setHours(schedule.endHour, 0, 0, 0);
-        const dayStart = Math.max(from.getTime(), now.getTime());
-        if (until.getTime() > dayStart) {
-          availableMinutes += (until.getTime() - dayStart) / 60000;
-        }
-      }
+      availableMinutes += calculateDayTimeRemaining(
+        day < now ? now : day, schedule.startHour, schedule.endHour, schedule.workDays
+      ).totalMinutes;
       day = addDays(day, 1);
     }
   }

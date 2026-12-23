@@ -10,28 +10,28 @@ import { CASTLE_PATTERN_KEYS, createCastleMaterials } from './castleTextures';
 
 assert.deepEqual(castleElements([]), []);
 assert.deepEqual(castleElements(['foundation', 'brick-left', 'unknown']), []);
-assert.equal(CASTLE_ELEMENTS.length, 120);
-assert.equal(new Set(CASTLE_ELEMENTS.map(element => element.id)).size, 120);
+assert.equal(CASTLE_ELEMENTS.length, 140);
+assert.equal(new Set(CASTLE_ELEMENTS.map(element => element.id)).size, 140);
 assert.deepEqual(CASTLE_ELEMENTS.map(element => element.id), BLUEPRINT_PARTS.map(part => part.id),
-  'Architectural additions belong to the same 120 purchased elements');
+  'Architectural additions belong to the same 140 purchased elements');
 assert.deepEqual(castleElements(BLUEPRINT_PARTS.map(part => part.id)), CASTLE_ELEMENTS,
   'Existing complete ownership exposes the whole enriched castle');
 
 // Keep the richer castle instanced: detail can grow without multiplying
-// draw calls, animated objects, or the estate's horizontal footprint.
+// draw calls, animated objects, or unbounded geometry.
 const allPrimitives = CASTLE_ELEMENTS.flatMap(element => element.primitives);
 const staticBatches = new Set(allPrimitives.filter(piece => !piece.joint)
   .map(piece => `${piece.shape}:${piece.material}`));
-assert.ok(allPrimitives.length >= 3500 && allPrimitives.length <= 4200,
+assert.ok(allPrimitives.length >= 5700 && allPrimitives.length <= 6900,
   'Expanded architecture stays within its static instance budget');
-assert.ok(staticBatches.size <= 56, 'Structural decoration reuses shape/material batches');
+assert.ok(staticBatches.size <= 65, 'Structural decoration reuses shape/material batches');
 assert.equal(allPrimitives.filter(piece => piece.joint).length, 66,
   'Architectural detail adds no per-frame joint animation');
 const estate = new Box3();
 for (const element of CASTLE_ELEMENTS) estate.union(getCastleElementBounds(element));
 const estateSize = estate.getSize(new Vector3());
-assert.ok(estateSize.x <= 30 && estateSize.z <= 31 && estateSize.y >= 15 && estateSize.y <= 16,
-  'Taller royal roofs fit the existing estate and a bounded skyline');
+assert.ok(estateSize.x > 36 && estateSize.x <= 42 && estateSize.z <= 41 && estateSize.y >= 24 && estateSize.y <= 26,
+  'Taller royal roofs fit the expanded estate and a bounded skyline');
 assert.ok(estate.min.y >= -.01, 'Detail does not extend below the established ground plane');
 for (const part of BLUEPRINT_PARTS) {
   const element = getCastleElement(part.id)!;
@@ -52,6 +52,14 @@ for (const part of BLUEPRINT_PARTS) {
 }
 
 const model = (modelKey: string) => getCastleElement(BLUEPRINT_PARTS.find(part => part.modelKey === modelKey)!.id)!;
+const spire = model('west-aerie').primitives;
+const lancets = spire.filter(p => p.shape === 'box' && p.material === 'glass');
+assert.equal(lancets.length, 24, 'Each of eight tower bays has three window levels');
+for (const pane of lancets) {
+  assert.ok(spire.some(p => p.material === 'iron' && p.position[1] === pane.position[1]
+    && p.rotation?.[1] === pane.rotation?.[1] && p.size[0] > pane.size[0]),
+  'Each pane has a wider recessed surround on the same face');
+}
 assert.ok(model('mastiff').primitives.some(part => part.shape === 'torus' && part.joint?.kind === 'head'));
 assert.ok(model('cat').primitives.filter(part => part.joint?.kind === 'tail').length >= 2);
 assert.ok(model('stallion').primitives.some(part => part.shape === 'wedge' && part.joint?.kind === 'head'));
@@ -86,8 +94,8 @@ const resources = createCastleMaterials(() => {
   return { getContext: () => fakeContext } as unknown as HTMLCanvasElement;
 });
 assert.equal(CASTLE_PATTERN_KEYS.length, 10);
-assert.equal(canvasCount, 18, 'Ten color patterns and eight surface data maps, including brushed gold relief');
-const { stone, timber, slate, water, gold, wyvernScale } = resources.materials;
+assert.equal(canvasCount, 21, 'Ten color patterns, eight surface data maps, mullioned glass, and spruce foliage maps');
+const { stone, timber, slate, water, gold, wyvernScale, glass, greenery } = resources.materials;
 for (const masonry of [stone, timber]) {
   assert.equal(masonry.map?.colorSpace, SRGBColorSpace);
   for (const map of [masonry.bumpMap, 'roughnessMap' in masonry && masonry.roughnessMap]) {
@@ -96,11 +104,16 @@ for (const masonry of [stone, timber]) {
 }
 assert.ok('specularMap' in slate && slate.specularMap?.colorSpace === NoColorSpace);
 assert.equal(slate.bumpMap?.colorSpace, NoColorSpace);
+assert.ok(slate.shininess < 10 && stone.roughness >= .9, 'Roof and masonry retain a matte finish');
 assert.equal(water.map, resources.waterTexture);
 assert.equal(wyvernScale.bumpMap?.colorSpace, NoColorSpace);
 assert.equal(gold.bumpMap?.colorSpace, NoColorSpace);
-assert.ok('metalness' in gold && gold.metalness === .82);
-assert.equal(gold.roughness, .25);
+assert.ok('metalness' in gold && gold.metalness === .9);
+assert.equal(gold.roughness, .24);
+assert.equal(glass.map?.colorSpace, SRGBColorSpace);
+assert.equal(glass.emissiveMap, glass.map);
+assert.equal(greenery.map?.colorSpace, SRGBColorSpace);
+assert.equal(greenery.bumpMap?.colorSpace, NoColorSpace);
 const releases = new Map<object, number>();
 for (const material of Object.values(resources.materials)) {
   for (const resource of [material, material.map, material.bumpMap,
@@ -113,4 +126,4 @@ for (const material of Object.values(resources.materials)) {
 resources.dispose();
 resources.dispose();
 assert.ok([...releases.values()].every(count => count === 1), 'Each owned texture and material is released exactly once');
-console.log('120 castle models, companion silhouettes and pivots, procedural maps and disposal passed.');
+console.log('140 castle models, companion silhouettes and pivots, procedural maps and disposal passed.');

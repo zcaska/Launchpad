@@ -1,18 +1,33 @@
-.castle-artwork{position:relative;isolation:isolate;width:100%;height:100%;min-height:300px;overflow:hidden;background:radial-gradient(ellipse at 60% 70%,#293b50,#0b1423 75%);aspect-ratio:2/1}
+.castle-artwork{position:relative;isolation:isolate;width:100%;height:100%;min-height:300px;overflow:hidden;background:linear-gradient(180deg,#08111f 0%,#1a2e48 48%,#3f5168 74%,#101d2d 100%);aspect-ratio:2/1}
 .castle-3d__viewport{position:absolute;inset:0;touch-action:none}
 .castle-3d__viewport canvas{display:block;width:100%;height:100%}
 .castle-artwork__accessible{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.castle-3d__controls{position:absolute;bottom:12px;right:12px;display:grid;grid-template-columns:repeat(5,minmax(36px,auto));gap:5px;max-width:calc(100% - 24px);justify-content:end}
-.castle-3d button{background:#172436ed;border:1px solid #7c879d;color:#f3e3be;border-radius:6px;min-width:36px;min-height:36px;padding:4px 9px;font-size:13px}
-.castle-3d button:focus-visible{outline:2px solid #f5d781;outline-offset:3px}
-.castle-3d__status{position:absolute;inset:20% 12% auto;padding:16px;color:#e8e2d4;background:#0b1423ed;border:1px solid #64748b;border-radius:8px;text-align:center;font-size:14px}
-.castle-3d__status button{display:block;margin:12px auto 0}
-.castle-3d__selection{position:absolute;top:12px;left:12px;display:grid;gap:1px;max-width:calc(100% - 24px);padding:7px 11px;background:#172436e8;border:1px solid #718096;border-radius:8px;color:#f3e3be;pointer-events:none;font-size:13px}
-.castle-3d__selection span{font-size:11px;color:#bbc8d8}
-.castle-3d button:disabled{opacity:.5;cursor:default}
-html:not(.dark) .castle-artwork{background:#dce8ea}
-html:not(.dark) .castle-3d button,html:not(.dark) .castle-3d__selection{background:#f8faf8ed;border-color:#9cafaa;color:#243631}
-html:not(.dark) .castle-3d__selection span{color:#4c6258}
-html:not(.dark) .castle-3d__status{background:#f8faf8ed;border-color:#9cafaa;color:#243631}
-html:not(.dark) .castle-3d button:focus-visible{outline-color:#745415}
-@media(max-width:640px){.castle-artwork{min-height:280px;aspect-ratio:1.2/1}.castle-3d__controls{bottom:8px;right:8px;max-width:calc(100% - 16px);grid-template-columns:repeat(5,minmax(34px,auto));gap:4px}.castle-3d button{min-width:34px;padding:4px 6px}}
+.castle-3d {
+  background: linear-gradient(180deg,#060d19 0%,#162943 44%,#3b4e69 66%,#6c5a5c 76%,#0e1b2b 100%);
+}
+.castle-3d__controls,.castle-pans {
+  position:absolute; display:flex; align-items:center; padding:4px; border-radius:16px;
+  background:#0a1826eb; border:1px solid #a8c4d63d; box-shadow:0 8px 28px #01091470;
+  backdrop-filter:blur(8px);
+}
+.castle-3d__controls,.castle-pans { bottom:16px; left:50%; transform:translateX(-50%); }
+.castle-pans { bottom:calc(100% + 6px); }
+.castle-pans[hidden] { display:none; }
+.castle-3d button { display:inline-flex; align-items:center; justify-content:center; color:#edf5fb; border-radius:11px; min-width:44px; min-height:44px; font-size:13px; }
+.castle-3d button:hover,.castle-3d button[aria-expanded=true] { background-color:#2e4258; }
+.castle-3d button:focus-visible {outline:2px solid #e6c77c;outline-offset:2px}
+.castle-3d button:disabled {opacity:.5;cursor:default}
+.castle-3d__status,.castle-3d__selection { position:absolute; background:#0d1a28e6; color:#f2e5c7; padding:12px 16px; border:1px solid #a8c4d63d; border-radius:14px; font-size:14px; backdrop-filter:blur(8px); }
+.castle-3d__status { inset:25% 12% auto; text-align:center; }
+.castle-3d__selection { top:16px; left:16px; max-width:48%; display:flex; align-items:center; gap:12px; padding:6px 8px 6px 14px; }
+.castle-3d__selection button { padding:0 12px; background:#233a4e; font-weight:500; }
+.castle-3d__selection button[aria-pressed=true] { background:#e6c77c; color:#142030; }
+.castle-3d__selection span { display:block; font-size:12px; color:#c1d1df; }
+@media(min-width:900px) {
+  .castle-3d__controls { left:20px; transform:none; }
+}
+@media(max-width:640px){
+  .castle-artwork{min-height:280px;aspect-ratio:1.2/1}
+  .castle-3d__controls { bottom:10px; }
+  .castle-3d__selection { top:12px; left:10px; max-width:calc(100% - 20px); padding:6px 12px; font-size:12px; }
+}

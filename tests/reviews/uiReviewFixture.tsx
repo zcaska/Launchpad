@@ -192,8 +192,11 @@ async function scenarioSimultaneousMounts(): Promise<void> {
   const hA = mountPanel('root-sim-a', SAMPLE_TASKS);
   const hB = mountPanel('root-sim-b', SAMPLE_TASKS);
   try {
-    const rootA = holder('root-sim-a');
-    const rootB = holder('root-sim-b');
+    // DailyReviewPanel portals both dialogs to the body, outside the React roots.
+    const editors = () => Array.from(document.querySelectorAll<HTMLElement>('[data-review-dialog]'))
+      .filter(dialog => dialog.querySelector('textarea'));
+    await waitFor('both portal editors mounted', () => editors().length === 2);
+    const [rootA, rootB] = editors();
 
     const taA = await waitTextarea(rootA, 'panel A reaches editing phase');
     const taB = await waitTextarea(rootB, 'panel B reaches editing phase');
@@ -238,7 +241,7 @@ async function scenarioSimultaneousMounts(): Promise<void> {
 
 /** Scenario 2: full flow — type, close before debounce, resume, submit, reopen. */
 async function scenarioFullFlow(): Promise<void> {
-  const root = holder('root-full');
+  const root = document.body;
   const ANSWER_ONE = 'Fixture answer one: the deep work block went well.';
   const ANSWER_SIX = 'Fixture answer six: tomorrow I will shorten the meeting block.';
 

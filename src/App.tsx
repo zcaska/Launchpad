@@ -35,6 +35,11 @@ import { ActualTimeDialog } from './components/Dashboard/ActualTimeDialog';
 import { ConfettiOverlay } from './components/Dashboard/ConfettiOverlay';
 import { Today } from './components/Dashboard/Today';
 import './components/Dashboard/Today.css';
+import './components/Tasks/Tasks.css';
+import './components/Tasks/Editor.css';
+import './components/Tasks/Preview.css';
+import './components/Modals/Preferences.css';
+import './components/Windows.css';
 import { readResume, writeResume } from './components/Dashboard/focusResume';
 import { TaskPreviewPopUp } from './components/Tasks/TaskPreviewPopUp';
 import { isTaskDialogOpen, type TaskDialogTrigger } from './components/Tasks/TaskDialog';
@@ -353,9 +358,10 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     return calculateDayTimeRemaining(
       now,
       appData.settings.daySchedule.startHour,
-      appData.settings.daySchedule.endHour
+      appData.settings.daySchedule.endHour,
+      appData.settings.daySchedule.workDays
     );
-  }, [now, appData.settings.daySchedule.startHour, appData.settings.daySchedule.endHour]);
+  }, [now, appData.settings.daySchedule]);
 
   const taskView = useTaskView(appData.quickNotes, now, appData.settings.daySchedule);
 
@@ -778,7 +784,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         if (e.key.toLowerCase() === 'q') {
           e.preventDefault();
           setIsQuickNotesOpen((prev) => !prev);
-        } else if (e.key.toLowerCase() === 'r') {
+        } else if (e.key.toLowerCase() === 'r' && suggestionVisible && rankedSuggestions.length > 1) {
           e.preventDefault();
           handleNextSuggestion();
         }
@@ -787,7 +793,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showReflection, isQuickAddTaskOpen, isSparkIdeaModalOpen, activeView, isQuickNotesOpen, handleNextSuggestion, taskDetails, pendingTaskCompletion, closeSettings]);
+  }, [showReflection, isQuickAddTaskOpen, isSparkIdeaModalOpen, activeView, isQuickNotesOpen, suggestionVisible, rankedSuggestions.length, handleNextSuggestion, taskDetails, pendingTaskCompletion, closeSettings]);
 
   const handleAddQuickTask = useCallback((taskData: QuickTaskDraft) => {
     const newNote: QuickNote = {
@@ -1016,7 +1022,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
         {/* Launchpad Pet */}
         {petEnabled && !quiet && (
-          <div className="hidden md:contents"><LaunchpadPet dockInRail={activeView === 'dashboard' && sidebarCollapsed} controller={pet} paused={petPaused} onTogglePaused={handleTogglePetPaused} tier={petTier} evolutionLevel={petLevel} castleMessage={castleSceneActive ? castleGuidance[(Number(dayKey.slice(-2)) - 1) % castleGuidance.length] : undefined} /></div>
+          <div className="hidden md:contents"><LaunchpadPet dockInRail={(activeView === 'dashboard' || activeView === 'tasks') && sidebarCollapsed} controller={pet} paused={petPaused} onTogglePaused={handleTogglePetPaused} tier={petTier} evolutionLevel={petLevel} castleMessage={castleSceneActive ? castleGuidance[(Number(dayKey.slice(-2)) - 1) % castleGuidance.length] : undefined} /></div>
         )}
 
         {/* Content Area */}
@@ -1239,7 +1245,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-lg bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl shadow-modal overflow-hidden z-[101] p-5"
+              aria-label="Focus inspiration and ideas" className="lp-ideas relative w-full max-w-lg bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl shadow-modal overflow-hidden z-[101] p-5"
             >
               <div className="flex items-center justify-between mb-3 pb-2 border-b border-serene-border-light/60 dark:border-serene-border-dark/60">
                 <div className="flex items-center gap-2">

@@ -36,6 +36,7 @@ export function TaskDialog({
     const doc = dialog.ownerDocument;
     const previousFocus = doc.activeElement;
     dialog.showModal();
+    dialog.querySelector<HTMLElement>('[data-initial-focus]')?.focus({ preventScroll: true });
 
     return () => {
       dialog.close();

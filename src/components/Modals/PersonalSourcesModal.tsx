@@ -60,7 +60,7 @@ export function PersonalSourcesModal({ sources, onSave, onDelete, onClose }: Per
     onSave(source); reset();
   };
   return createPortal(
-    <dialog ref={dialog} aria-labelledby={headingId} onCancel={event => { event.preventDefault(); onClose(); }} className="task-dialog fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-hidden rounded-2xl border border-serene-border-light bg-white p-0 text-serene-text-primary shadow-modal dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary">
+    <dialog ref={dialog} aria-labelledby={headingId} onCancel={event => { event.preventDefault(); onClose(); }} className="preferences-directory task-dialog fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-hidden rounded-2xl border border-serene-border-light bg-white p-0 text-serene-text-primary shadow-modal dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary">
       <div className="flex max-h-[92dvh] flex-col">
         <header className="flex items-start justify-between gap-3 border-b border-serene-border-light p-5 dark:border-serene-border-dark">
           <div><h2 id={headingId} className="text-lg font-bold">Your Focus Spark sources</h2><p className="mt-1 text-sm text-serene-text-muted dark:text-serene-text-darkMuted">Keep the places you want to return to, ready for your next spark.</p></div>

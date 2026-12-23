@@ -23,15 +23,16 @@ test('opens with a castle view and a Store button, with the catalog closed', () 
   assert.doesNotMatch(view, /<dialog|data-asset=|Financial summary|Daily summary/);
 });
 
-test('browses four districts and filters the first district by category', () => {
+test('browses five districts and filters the first district by category', () => {
   const empty = renderStore(base);
   assert.equal((empty.match(/data-asset="blueprint-v2-/g) ?? []).length, 30);
-  assert.equal((empty.match(/role="tab"/g) ?? []).length, 4);
+  assert.equal((empty.match(/role="tab"/g) ?? []).length, 5);
   for (const label of ['Monuments', 'Fortifications', 'Decorations', 'Companions', 'Construction preview']) {
     assert.ok(empty.includes(label), label);
   }
   assert.match(empty, /Need \$\d+\.\d{2}/);
-  assert.doesNotMatch(empty, /cp-item-lore|aria-label="Inspect/);
+  assert.match(empty, /Celestial Heights/);
+  assert.match(empty, /cp-item-lore/);
 });
 
 test('funded players can build in the first district, and ownership projects into the scene', () => {
@@ -49,13 +50,28 @@ test('legacy investments represent owned castle pieces', () => {
   assert.match(legacy, /data-built-count="7"/);
 });
 
+test('returning to a located piece opens its district and respects construction locks', () => {
+  const store = renderToStaticMarkup(
+    <CastleStore economy={base} today={day} initialPiece="blueprint-v2-124" onBuy={() => {}} onSelect={() => {}} />,
+  );
+  assert.match(store, /aria-label="Castle district"/);
+  assert.match(store, /aria-label="Piece category"/);
+  assert.match(store, /Own 18 more assets in Royal Sanctuary/);
+  assert.match(store, /data-state="locked" data-asset="blueprint-v2-124"[^>]*data-located="true"/);
+  assert.match(store, /aria-label="Locate Solstice Tower on the castle"/);
+  assert.equal((store.match(/data-asset="blueprint-v2-/g) ?? []).length, 20);
+});
+
 test('completed castles keep the full scene and the Store entry point', () => {
   const economy = {
     ...base,
     assets: BLUEPRINT_PARTS.map(part => ({ id: part.id, label: part.label, priceCents: 5000 * part.goalUnits })),
   };
   const full = render(economy);
-  assert.match(full, /data-built-count="120"/);
+  assert.match(full, /data-built-count="140"/);
   assert.match(full, / Store<\/button>/);
-  assert.equal((renderStore(economy).match(/30\/30/g) ?? []).length, 4);
+  const store = renderStore(economy);
+  assert.equal((store.match(/<small>30\/30<\/small>/g) ?? []).length, 4);
+  assert.match(store, /<small>20\/20<\/small>/);
+  assert.match(store, /Celestial Heights \(20\/20\)/);
 });

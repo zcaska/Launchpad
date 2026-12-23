@@ -1,0 +1,55 @@
+.task-preview {
+  --preview-ink: var(--lp-ink);
+  --preview-sub: var(--lp-sub);
+  --preview-paper: var(--lp-paper);
+  --preview-rule: var(--lp-rule);
+  color: var(--preview-ink);
+  background: var(--preview-paper);
+  border-color: var(--preview-rule);
+  border-radius: 20px;
+  box-shadow: 0 24px 72px rgb(4 15 18 / 30%);
+}
+.task-preview__layout { min-height: 0; }
+.task-preview__header, .task-preview__footer { border-color: var(--preview-rule); }
+.task-preview__header { color:var(--lp-link); }
+.task-preview__footer { border-top: 1px solid var(--preview-rule); background: var(--preview-paper); }
+.task-preview__close { color: var(--preview-sub); }
+.task-preview__body { scrollbar-color: var(--preview-rule) transparent; }
+.task-preview__title {
+  letter-spacing: -.025em;
+  border-inline-start: 4px solid var(--lp-link);
+  padding-inline-start:14px;
+}
+.task-preview__title[data-priority="urgent"] { border-color:#f15273; }
+.task-preview__title[data-priority="high"] { border-color:#ff8864; }
+.task-preview__title[data-priority="medium"] { border-color:#efb752; }
+.task-preview__body { padding:8px 22px 22px; }
+.task-preview__body dl {
+  gap:16px 20px;
+  padding:18px 0;
+  border-inline:0;
+  border-radius:0;
+  overflow-wrap:anywhere;
+  background:transparent;
+}
+.task-preview__body dl dt { margin-bottom:3px; }
+.task-preview__body dl dd { font-weight:500; }
+.task-preview__body section h4 { color:var(--lp-link); font-weight:500; }
+.task-preview .text-serene-text-secondary,
+.task-preview .text-serene-text-darkSecondary,
+.task-preview .text-serene-text-muted,
+.task-preview .text-serene-text-darkMuted { color: var(--preview-sub); }
+.task-preview dl { border-color: var(--preview-rule); }
+@media (min-width: 520px) {
+  .task-preview__body dl { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .task-preview__body dl > div { grid-column:span 3; }
+  .task-preview__body dl > div:nth-child(-n+3) { grid-column:span 2; }
+}
+.task-preview section h4 { letter-spacing: .01em; }
+.task-preview button:focus-visible { outline: 2px solid var(--lp-link); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .task-preview { width: calc(100% - 1.5rem); max-height: min(88dvh, 48rem); border-radius: 18px; }
+  .task-preview__body { padding: 6px 16px 16px; }
+  .task-preview__footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .task-preview *, .task-preview *::before, .task-preview *::after { scroll-behavior: auto !important; } }

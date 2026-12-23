@@ -73,7 +73,7 @@ export function ActualTimeDialog({
       aria-labelledby="actual-time-title"
       aria-describedby="actual-time-description"
       onCancel={event => { event.preventDefault(); onCancel(); }}
-      className="fixed inset-0 m-auto w-[min(94vw,32rem)] max-w-none rounded-2xl border border-serene-border-light bg-serene-surface-light p-4 text-serene-text-primary shadow-2xl backdrop:bg-stone-950/65 dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary sm:p-6"
+      className="lp-time-entry fixed inset-0 m-auto w-[min(94vw,32rem)] max-w-none rounded-2xl border border-serene-border-light bg-serene-surface-light p-4 text-serene-text-primary shadow-2xl backdrop:bg-stone-950/65 dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary sm:p-6"
     >
       <form onSubmit={handleSubmit}>
         <h2 id="actual-time-title" className="text-xl font-bold">Actual time</h2>

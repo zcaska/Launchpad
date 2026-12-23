@@ -83,9 +83,9 @@ export function getBlueprintProgress(economy: CastleEconomy, today: string) {
   const ownedCount = owned.size;
   return {
     ownedCount,
-    total: 120 as const,
+    total: BLUEPRINT_PARTS.length,
     qualifyingDays: getDisciplineDays(economy, today),
-    complete: ownedCount === 120,
+    complete: ownedCount === BLUEPRINT_PARTS.length,
     nextPart: BLUEPRINT_PARTS.find(part => !owned.has(part.id) && missingDistrictPieces(part.district, owned) === 0),
   };
 }

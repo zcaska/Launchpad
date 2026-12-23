@@ -246,6 +246,13 @@ try {
     return setHours.apply(this, args);
   };
   markup = renderToStaticMarkup(createElement(CommitmentRadarWidget, { ...validProps, tasks: renderTasks }));
+  RealDate.prototype.setHours = setHours;
+  for (const [todayBufferMinutes, expected] of [[-30, '30m over budget'], [0, 'On track']] as const) {
+    const status = renderToStaticMarkup(createElement(CommitmentRadarWidget, {
+      ...validProps, tasks: renderTasks.slice(0, 1), todayBufferMinutes,
+    }));
+    assert(status.includes(expected), `Single task with ${todayBufferMinutes}m left shows ${expected}`);
+  }
 } finally {
   RealDate.prototype.setHours = setHours;
   globalThis.Date = RealDate;

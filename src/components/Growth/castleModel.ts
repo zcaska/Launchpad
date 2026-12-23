@@ -31,17 +31,18 @@ export interface ModelElement {
 }
 
 /** Unit meshes scaled by full extents. Cylinders, cones and teardrops point along +Y. */
-export function createCastleGeometry(shape: CastleShape) {
+export function createCastleGeometry(shape: CastleShape, detail: 'scene' | 'preview' = 'scene') {
+  const preview = detail === 'preview';
   switch (shape) {
     case 'box': return new BoxGeometry(1, 1, 1);
-    case 'cylinder': return new CylinderGeometry(.5, .5, 1, 12);
-    case 'cone': return new ConeGeometry(.5, 1, 12);
-    case 'sphere': return new SphereGeometry(.5, 10, 6);
-    case 'torus': return new TorusGeometry(.385, .115, 8, 16);
+    case 'cylinder': return new CylinderGeometry(.5, .5, 1, preview ? 12 : 28);
+    case 'cone': return new ConeGeometry(.5, 1, preview ? 12 : 28);
+    case 'sphere': return new SphereGeometry(.5, preview ? 10 : 24, preview ? 6 : 16);
+    case 'torus': return new TorusGeometry(.455, .045, preview ? 8 : 12, preview ? 16 : 28);
     case 'teardrop': return new LatheGeometry([
       new Vector2(0, -.5), new Vector2(.38, -.38), new Vector2(.5, -.15),
       new Vector2(.43, .12), new Vector2(.22, .35), new Vector2(0, .5),
-    ], 12);
+    ], preview ? 12 : 20);
     case 'wedge': {
       const profile = new Shape();
       profile.moveTo(-.5, -.5);
@@ -139,7 +140,7 @@ const stair = (count: number, width: number, rise: number, run: number) => Array
 const window = (x: number, y: number, z: number, size = 1, material: CastleMaterial = 'glass') => [
   box([x, y, z], [.24 * size, .54 * size, .055], material),
   wedge([x, y + .36 * size, z], [.24 * size, .18 * size, .055], material),
-  box([x, y - .32 * size, z + .04], [.38 * size, .07, .16], 'gold'),
+  box([x, y - .32 * size, z + .04], [.38 * size, .07, .16], 'stone'),
 ];
 const hall = (w: number, h: number, d: number, roof: number, material: CastleMaterial = 'stone') => [
   box([0, .14, 0], [w + .27, .28, d + .27]),
@@ -416,7 +417,142 @@ const crown = (h: number, diameter: number) => [
   sphere([0, .38, 0], [diameter * .53, .29, diameter * .53], 'banner'),
 ];
 
+// The fifth district wraps the old walls. Each purchase stands independently,
+// so no annex floats when the player chooses a different construction order.
+function lanternSpire(d: number, h: number, roof: number, cap: CastleMaterial = 'slate') {
+  const rings = [0.06, 0.28, 0.56, 0.81, 1];
+  return [
+    cylinder([0, h / 2, 0], [d, h, d]),
+    ...rings.flatMap((t, idx) => [
+      cylinder([0, h * t, 0], [d * 1.13, .22, d * 1.13]),
+      cylinder([0, h * t + .13, 0], [d * 1.14, .05, d * 1.14], idx === rings.length - 1 ? 'gold' : 'stone'),
+    ]),
+    ...Array.from({ length: 8 }, (_, i) => {
+      const a = i * Math.PI / 4;
+      const x = Math.sin(a), z = Math.cos(a);
+      const ray = (r: number, y: number): CastleVector => [x * d * r, y, z * d * r];
+      return [
+        // Project the buttress between bays, leaving the glass recessed behind its face.
+        box([Math.sin(a + Math.PI / 8) * d * .5, h * .4, Math.cos(a + Math.PI / 8) * d * .5],
+          [d * .085, h * .8, d * .105], 'stone', [0,a + Math.PI / 8,0]),
+        ...[.43, .69, .90].flatMap(t => {
+          const pane = Math.min(h * .096, d * .42);
+          const width = Math.min(d * .11, pane * .55);
+          return [
+            box(ray(.498, h*t), [width * 1.36, pane * 1.12, .055], 'iron', [0,a,0]),
+            box(ray(.5, h*t), [width, pane, .068], 'glass', [0,a,0]),
+            wedge(ray(.5, h*t + pane*.61), [width, pane*.23, .068], 'glass', [0,a,0]),
+            ...(t === .90 ? [box(ray(.51, h*t - pane*.54), [width * 1.65, .064, .15], 'stone', [0,a,0])] : []),
+          ];
+        }),
+        cone(ray(.528, h + .44), [d*.17, .88, d*.17], 'slate'),
+        sphere(ray(.528, h + .9), [.066,.1,.066], 'gold'),
+      ];
+    }).flat(),
+    // Continuous slate pitch with a flared eave and a small metal crown.
+    cone([0,h + roof*.5,0], [d*1.18,roof,d*1.18], 'slate'),
+    cone([0,h + roof*.19,0], [d*1.31,roof*.38,d*1.31], 'slate'),
+    cylinder([0,h+.04,0], [d*1.31,.09,d*1.31], 'timber'),
+    cone([0,h + roof*.88,0], [d*.31,roof*.26,d*.31], cap),
+    cylinder([0,h + roof*.75,0], [d*.32,.055,d*.32], 'gold'),
+    cylinder([0,h+roof,0],[.07,1.25,.07],'gold'),
+    sphere([0,h+roof+.62,0],[.24,.32,.24],'gold'),
+  ];
+}
+
+const basilica = (cap: CastleMaterial) => [
+  ...tower(3.9,7.5),
+  cylinder([0,8.4,0],[3.8,1.8,3.8]),
+  ...Array.from({length:12}, (_,i) => {
+    const a = i * Math.PI / 6;
+    return box([1.9*Math.sin(a),8.6,1.9*Math.cos(a)],[.44,1.13,.09],'glass',[0,a,0]);
+  }),
+  sphere([0,9.26,0],[4.26,4.2,4.26],cap),
+  cylinder([0,9.3,0],[4.45,.22,4.45],'gold'),
+  ...shift(lanternSpire(.84,1.4,1.62),0,11.06,0),
+];
+
+const viaduct = () => [
+  ...row(3,2.86).flatMap(x => shift(arch(2.48,6.45,1.45),x,0,0)),
+  box([0,7.96,0],[9,.48,1.82]),
+  ...row(10,.91).map(x => box([x,8.73,0],[.24,1.2,1.25])),
+  ...row(9,.91).map(x => box([x,8.73,0],[.67,1.2,.13],'glass')),
+  ...row(5,1.8).map(x => box([x,8.45,.95],[.46,1.36,.07],'banner')),
+  ...shift(turn([wedge([0,.57,0],[2.18,1.14,9.4],'slate')]),0,9.3,0),
+];
+
+const grove = (height: number) => row(6,1.42).flatMap((z,i) => {
+  const h = height * (.84 + .22 * Math.sin(i*4));
+  return [
+    cylinder([0,.52,z],[.22,1.04,.22],'timber'),
+    ...[0,1,2,3].map(n => cone([0,.88+h*(.18+n*.185),z],[1.36-n*.26,h*.5,1.36-n*.26],'greenery')),
+  ];
+});
+
+function waterGarden(side: number) {
+  return [
+    cylinder([0,.12,0],[5.1,.24,4.4]),
+    cylinder([0,.24,0],[4.62,.18,3.96],'stone'),
+    cylinder([0,.32,0],[4.37,.12,3.7],'water'),
+    ...pedestal(1.1,1),
+    cylinder([0,1.17,0],[2.22,.18,2.22]),
+    cylinder([0,1.28,0],[2,.08,2],'water'),
+    ...shift(armillary(.55,1.14),0,1.28,0),
+    ...Array.from({length:8},(_,i) => {
+      const angle = i*Math.PI/4;
+      return cylinder([Math.sin(angle)*1.09,.82,Math.cos(angle)*1.09],[.075,1.01,.075],'water');
+    }),
+    ...[-1,1].flatMap(sign => shift(lantern(1.1), sign*2.72,0,.12)),
+    ...shift(planters(4,1.05),0,0,2.42),
+    ...shift(planters(3,1.04),side*6.2,0,-1.8),
+    ...shift(turn(grove(2.75)),side*6.1,0,-3.2),
+  ];
+}
+
 const SITES: Record<string, Site> = {
+  'west-aerie': site([-16,0,-6], () => lanternSpire(3.16,10.4,5.8)),
+  'east-aerie': site([16,0,-6], () => lanternSpire(3.16,10.4,5.8)),
+  'star-palace': site([0,0,-16.6], () => [
+    ...hall(14,10.4,4.5,3.4),
+    ...row(11,1.2).flatMap(x => shift(window(0,0,0,2.7),x,8.8,2.32)),
+    ...[-6,6].flatMap(x => shift(lanternSpire(2.45,12.5,5),x,0,1.6)),
+  ]),
+  'solstice-tower': site([0,0,-15], () => [
+    ...lanternSpire(4.55,16.3,7.3),
+    ...[-1,1].flatMap(side => shift(lanternSpire(1.68,15.6,4.1,'gold'),side*2.6,0,0)),
+    ...shift(rose(.93),0,14.77,2.52),
+  ]),
+  'dusk-watch': site([-10.2,0,-14.6], () => lanternSpire(3.36,11.8,6.45)),
+  'dawn-watch': site([10.2,0,-14.6], () => lanternSpire(3.36,11.8,6.45,'gold')),
+  'west-viaduct': site([-10.6,0,-14],viaduct),
+  'east-viaduct': site([10.6,0,-14],viaduct),
+  'lunar-dome': site([-15.7,0,1.1], () => basilica('slate')),
+  'solar-dome': site([15.7,0,1.1], () => basilica('gold')),
+  'west-archive': site([-15.45,0,-10.9], () => turn(hall(7.9,5.8,3.2,2.9))),
+  'east-archive': site([15.45,0,-10.9], () => turn(hall(7.9,5.8,3.2,2.9))),
+  'harbor-west': site([-14.45,0,8.1], () => lanternSpire(2.06,5.5,2.65,'gold')),
+  'harbor-east': site([14.45,0,8.1], () => lanternSpire(2.06,5.5,2.65,'gold')),
+  'cypress-grove': site([-17.36,0,6.97], () => [...grove(3.35), ...shift(waterGarden(-1),10.8,0,8.34)]),
+  'cedar-grove': site([17.36,0,6.97], () => [...grove(4.3), ...shift(waterGarden(1),-10.8,0,8.34)]),
+  'west-needle': site([-13.65,0,-9.2], () => lanternSpire(1.3,13.5,5,'gold')),
+  'east-needle': site([13.65,0,-9.2], () => [
+    ...lanternSpire(1.3,13.5,5), primitive('teardrop',[0,19.65,0],[.58,1.1,.58],'ember'),
+  ]),
+  'star-bridge': site([0,0,18.4], () => [
+    ...stair(11,3.7,.075,.4),
+    ...[-1,1].flatMap(side => [
+      ...shift(planters(4,1),side*6.5,0,-5.27),
+      ...shift(armillary(1.22,1.25),side*2.3,0,-.16),
+      ...shift(planters(3,.84),side*4.6,0,.72),
+    ]),
+    ...[-1,1].flatMap(x => row(4,1.1).flatMap(z => shift(lantern(1.26),x*1.96,0,z-1.9))),
+  ]),
+  'celestial-gate': site([0,0,14.16], () => [
+    ...arch(3.9,3.15,1.36),
+    ...[-1,1].flatMap(side => shift(lanternSpire(1.54,4.3,2.35),side*2.44,0,0)),
+    ...shift(rose(.6),0,5.28,.73),
+    ...[-1,1].map(side => box([side*2.44,3,.86],[.67,1.73,.05],'banner')),
+  ]),
   // Outer Bailey & Moat
   'bailey-foundation': site([0, 0, -1], () => moat(10.9, 10.15, .72, .18, .36, 'stone')),
   'moat-excavation': site([0, 0, -1], () => moat(11.85, 11.42, 2.55, .043, .085, 'water')),

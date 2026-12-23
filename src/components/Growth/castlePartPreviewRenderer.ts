@@ -21,7 +21,7 @@ const patternKeys = new Set<CastleMaterial>(CASTLE_PATTERN_KEYS);
 function meshTriangles(shape: CastleShape) {
   let triangles = previewMeshes.get(shape);
   if (!triangles) {
-    const geometry = createCastleGeometry(shape);
+    const geometry = createCastleGeometry(shape, 'preview');
     const vertices = geometry.getAttribute('position');
     const index = geometry.getIndex();
     triangles = Array.from({ length: index?.count ?? vertices.count }, (_, offset): CastleVector => {
