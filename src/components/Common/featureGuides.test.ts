@@ -48,4 +48,10 @@ const anchor3 = { top: 200, bottom: 240, left: 950, right: 1010, width: 60, heig
 const pos3 = computeGuidePosition(anchor3, 280, 120, 1024, 768);
 assert.ok(pos3.left + 280 <= 1024 - 12, 'Must not overflow right edge');
 
+// Full-height anchor (e.g. castle hero on mobile): stays completely inside viewport
+const anchor4 = { top: 80, bottom: 780, left: 0, right: 390, width: 390, height: 700 } as DOMRect;
+const pos4 = computeGuidePosition(anchor4, 320, 200, 390, 800);
+assert.ok(pos4.top >= 12, 'Full-height anchor popup must stay below top margin');
+assert.ok(pos4.top + 200 <= 800 - 12, 'Full-height anchor popup must stay above bottom margin');
+
 console.log('Feature guides registry and positioning math passed.');

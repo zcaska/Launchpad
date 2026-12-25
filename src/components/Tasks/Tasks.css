@@ -87,19 +87,23 @@
 }
 @media (max-width:767px) {
   .task-inner { padding:0 0 56px; }
-  .task-outlook { padding:11px 14px; margin:0; border-radius:15px; background:var(--paper); color:var(--ink); border:1px solid var(--rule); }
+  .task-outlook { padding:14px 16px; margin:0; border-radius:15px; background:var(--paper); color:var(--ink); border:1px solid var(--rule); }
   .task-summary { max-width:none; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
-  .task-summary-label { color:var(--link); font-size:13px; gap:5px; }
-  .task-balance { margin:0; gap:5px; font-size:12px; }
-  .task-balance strong { font-size:18px; }
-  .task-figures, .task-meter { grid-column:1/-1; margin-top:6px; font-size:12px; color:var(--sub); }
+  .task-summary-label { color:var(--link); font-size:14px; gap:6px; }
+  .task-balance { margin:0; gap:5px; font-size:14px; }
+  .task-balance strong { font-size:22px; }
+  .task-figures, .task-meter { grid-column:1/-1; margin-top:8px; font-size:13px; color:var(--sub); }
   .task-figures b { color:var(--ink); }
-  .task-meter { height:4px; background:var(--muted); }
+  .task-meter { height:5px; background:var(--muted); }
   .task-meter span { background:var(--accent); }
-  .task-line { padding:8px 10px 13px; }
-  .task-line-head, .task-line-head > div:first-child { gap:4px; }
-  .task-line h3 { padding-top:10px; font-size:15px; }
-  .task-line .task-card-metadata { margin:4px 4px 0; font-size:12px; gap:5px 12px; }
+  .task-tabs button { font-size:14px; }
+  .tasks-list section h2, .task-completed { font-size:18px; }
+  .task-line { padding:12px 14px 16px; }
+  .task-line-head, .task-line-head > div:first-child { gap:6px; }
+  .task-line h3 { padding-top:8px; font-size:17px; line-height:1.35; }
+  .task-line .task-card-metadata { margin:8px 4px 0; font-size:13.5px; gap:6px 14px; }
+  .task-line .task-card-metadata .text-xs { font-size:inherit; }
+  .task-line .task-card-metadata svg { width:16px; height:16px; }
   .task-line .task-card-actions button, .task-line .task-card-check { width:38px; min-height:44px; }
 }
 

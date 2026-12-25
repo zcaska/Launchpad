@@ -98,6 +98,7 @@ export const FeatureGuidePopup: React.FC<FeatureGuidePopupProps> = ({ guide, pos
           top: `${position.top}px`,
           left: `${position.left}px`,
           width: '320px',
+          maxWidth: 'calc(100vw - 24px)',
         }}
         className="pointer-events-auto rounded-2xl border border-serene-border-light/80 dark:border-serene-border-dark/80 bg-white/95 dark:bg-[#12151b]/95 backdrop-blur-xl p-4 shadow-2xl text-serene-text-primary dark:text-serene-text-darkPrimary select-none w-[320px]"
       >
@@ -145,7 +146,8 @@ export const FeatureGuideProvider: React.FC<{ children: React.ReactNode }> = ({ 
     if (!FEATURE_GUIDES[id]) return;
     currentAnchorRef.current = anchorEl;
     const rect = anchorEl.getBoundingClientRect();
-    const pos = computeGuidePosition(rect, 320, 140, window.innerWidth, window.innerHeight);
+    const popupWidth = Math.min(320, Math.max(240, window.innerWidth - 24));
+    const pos = computeGuidePosition(rect, popupWidth, 200, window.innerWidth, window.innerHeight);
     setPopupPos(pos);
     setActiveGuideId(id);
   }, []);

@@ -120,14 +120,21 @@ export function computeGuidePosition(
   let left = anchorRect.left + anchorRect.width / 2 - popupWidth / 2;
   left = Math.max(margin, Math.min(viewportWidth - popupWidth - margin, left));
 
-  // Vertical: Default below, flip above if bottom overflows
+  // Vertical: Default below, flip above if bottom overflows, otherwise clamp safely inside viewport
   let placement: 'bottom' | 'top' = 'bottom';
   let top = anchorRect.bottom + gap;
 
-  if (top + popupHeight + margin > viewportHeight && anchorRect.top - popupHeight - gap >= margin) {
-    placement = 'top';
-    top = anchorRect.top - popupHeight - gap;
+  if (top + popupHeight + margin > viewportHeight) {
+    if (anchorRect.top - popupHeight - gap >= margin) {
+      placement = 'top';
+      top = anchorRect.top - popupHeight - gap;
+    } else {
+      top = (viewportHeight - popupHeight) / 2;
+    }
   }
+
+  const maxTop = Math.max(margin, viewportHeight - popupHeight - margin);
+  top = Math.max(margin, Math.min(maxTop, top));
 
   return { top: Math.round(top), left: Math.round(left), placement };
 }

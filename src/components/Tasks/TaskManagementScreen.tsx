@@ -399,7 +399,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     <SafeDescription
                       text={task.description}
                       lineClamp={3}
-                      className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary"
+                      className="text-[13.5px] md:text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary"
                     />
                   </div>
                 )}
@@ -433,7 +433,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           {hasMetadata && (
             <div className="task-card-metadata flex flex-wrap items-center gap-1.5 text-xs">
               {task.priority && (
-                <span className="task-priority">{task.priority === 'high' ? 'High priority' : task.priority}</span>
+                <span className="task-priority">{task.priority}</span>
               )}
               {/* Estimated Time Badge */}
               {task.durationMinutes && (
@@ -489,7 +489,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                 className="flex min-h-10 w-full items-center gap-2 text-left text-sm md:hidden"
               >
                 <span>Checklist</span>
-                <span className="mobile-metadata text-xs">{completedSubtasks} / {subtasks.length}</span>
+                <span className="mobile-metadata text-[13px]">{completedSubtasks} / {subtasks.length}</span>
                 <CaretDown aria-hidden="true" className={expandedChecklists[task.id] ? "ml-auto rotate-180" : "ml-auto"} />
               </button>
               <div className="hidden md:flex items-center justify-between text-xs font-semibold text-serene-text-muted mb-1.5">
@@ -519,7 +519,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     type="button"
                     onClick={() => onTaskAction(task.id, { kind: 'toggleSubtask', subtaskId: st.id })}
                     aria-pressed={st.isDone}
-                    className="task-checklist-item w-full flex items-center gap-2 py-0.5 px-1 rounded-md text-left text-xs hover:bg-black/5 dark:hover:bg-white/5 transition-colors group/sub"
+                    className="task-checklist-item w-full flex items-center gap-2 py-1 md:py-0.5 px-1 rounded-md text-left text-sm md:text-xs hover:bg-black/5 dark:hover:bg-white/5 transition-colors group/sub"
                   >
                     {st.isDone ? (
                       <CheckSquare className="w-3.5 h-3.5 text-serene-primary dark:text-serene-primary-dark shrink-0" />
