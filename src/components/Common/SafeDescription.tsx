@@ -121,7 +121,7 @@ export const SafeDescription: React.FC<SafeDescriptionProps> = ({
     : '';
 
   return (
-    <span className={`inline-block break-words whitespace-pre-line ${clampClass} ${className}`.trim()}>
+    <span className={`min-w-0 max-w-full [overflow-wrap:anywhere] whitespace-pre-line ${clampClass || 'block'} ${className}`.trim()}>
       {segments.map((seg, idx) => {
         if (seg.type === 'link' && seg.url) {
           return (
@@ -131,7 +131,7 @@ export const SafeDescription: React.FC<SafeDescriptionProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-0.5 text-serene-primary hover:text-serene-primary-dark dark:text-serene-primary-dark dark:hover:text-serene-primary underline font-medium transition-colors"
+              className="text-serene-primary hover:text-serene-primary-dark dark:text-serene-primary-dark dark:hover:text-serene-primary underline font-medium transition-colors"
               title={seg.url}
             >
               <span>{seg.content}</span>

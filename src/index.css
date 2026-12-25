@@ -108,6 +108,20 @@
 
 
 
+@media screen and (max-width: 767px) {
+  /* Keep browser chrome resizing and scroll chaining out of the page shell. */
+  html:has(.launchpad-shell), body:has(.launchpad-shell) {
+    overflow: hidden;
+    overscroll-behavior: none;
+    min-height: 0;
+  }
+  #root > .launchpad-shell {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+  }
+}
+
 @media (max-width: 767px) {
   * {
     scrollbar-width: none;
@@ -671,14 +685,6 @@
     line-height: 1.25;
   }
 
-  .growth-stats {
-    gap: 5px;
-  }
-
-  .growth-stats > div {
-    padding: 5px 8px;
-  }
-
   .growth-hero {
     padding: 10px;
     border-radius: 16px;
@@ -730,10 +736,6 @@
 
   .growth-progress > :not([hidden]) ~ :not([hidden]) {
     margin-top: 6px;
-  }
-
-  .dark .growth-stage-chip.opacity-75 {
-    color: #b1bac8;
   }
 
   .growth-stage-title {

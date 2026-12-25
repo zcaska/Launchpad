@@ -15,9 +15,9 @@ import {
   X
 } from '@phosphor-icons/react';
 import { QuickNote, TaskPriority } from '../../types';
-import { defaultPeriodRange, tasksInPeriod } from '../../utils/taskPeriod';
+import { defaultPeriodRange, getTaskPeriod, tasksInPeriod } from '../../utils/taskPeriod';
 import { parseDeadline } from '../../utils/taskDeadline';
-import { formatMinutesToHours } from '../../utils/timeBudget';
+import { calculateTaskLoad, formatMinutesToHours } from '../../utils/timeBudget';
 import {
   projectTasksToRadarCoordinates,
   RADAR_VIEWBOX,
@@ -32,6 +32,8 @@ export { formatTaskCountdown } from '../../utils/taskUrgency';
 
 export interface CommitmentRadarWidgetProps {
   todayBufferMinutes?: number;
+  schedule?: { startHour: number; endHour: number; workDays?: number[] };
+  initialPeriod?: RadarPeriod;
   tasks: QuickNote[];
   onSelectTask?: (id: string) => void;
   onPreviewTask?: (id: string, trigger: HTMLButtonElement | SVGGElement) => void;
@@ -40,7 +42,7 @@ export interface CommitmentRadarWidgetProps {
 }
 
 export type RadarViewMode = 'radar' | 'list';
-type RadarPeriod = 'Today' | 'Weekly' | 'Monthly' | 'All time';
+export type RadarPeriod = 'Today' | 'Weekly' | 'Monthly' | 'All time';
 
 /**
  * Visual styling token mapping aligned with Image 1 & Serene Hearth theme.
@@ -119,6 +121,8 @@ function truncateText(str: string, maxLength: number = 16): string {
 
 export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React.memo(({
   todayBufferMinutes,
+  schedule,
+  initialPeriod = 'Today',
   tasks,
   onSelectTask,
   onPreviewTask,
@@ -126,7 +130,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
   className = '',
 }) => {
   const [viewMode, setViewMode] = useState<RadarViewMode>('radar');
-  const [period, setPeriod] = useState<RadarPeriod>('Today');
+  const [period, setPeriod] = useState<RadarPeriod>(initialPeriod);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [selectedLegendTier, setSelectedLegendTier] = useState<UrgencyTier | null>(null);
   const [showHeaderTooltip, setShowHeaderTooltip] = useState(false);
@@ -262,6 +266,15 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
     };
   }, [projectedNodes]);
 
+  const periodBufferMinutes = useMemo(() => {
+    if (period === 'All time') return undefined;
+    if (period === 'Today' && todayBufferMinutes !== undefined) return todayBufferMinutes;
+    if (!schedule) return undefined;
+    const availableMinutes = getTaskPeriod(period, now, schedule).availableMinutes;
+    const pendingMinutes = calculateTaskLoad(pendingTasks).pendingMinutes;
+    return availableMinutes - pendingMinutes;
+  }, [period, todayBufferMinutes, schedule, now, pendingTasks]);
+
   // 4. Derive Overall Status headline & narrative
   const overallStatus = useMemo(() => {
     if (tierCounts.total === 0) {
@@ -280,9 +293,9 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       };
     }
 
-    if (period === 'Today' && todayBufferMinutes !== undefined && todayBufferMinutes < 0) {
+    if (periodBufferMinutes !== undefined && periodBufferMinutes < 0) {
       return {
-        title: `${formatMinutesToHours(-todayBufferMinutes)} over budget`,
+        title: `${formatMinutesToHours(-periodBufferMinutes)} over budget`,
         subtitle: 'Move a task or adjust your work schedule.',
         isOptimal: false,
       };
@@ -302,7 +315,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       subtitle: `${tierCounts.total} pending ${tierCounts.total === 1 ? 'commitment' : 'commitments'} ${period === 'Today' ? 'due today' : period === 'Weekly' ? 'due this week' : period === 'Monthly' ? 'due this month' : 'across all dates'}.`,
       isOptimal: true,
     };
-  }, [tierCounts, period, todayBufferMinutes]);
+  }, [tierCounts, period, periodBufferMinutes]);
 
   // Filtered nodes if a deadline tier is selected for interactive focus
   const visibleNodes = useMemo(() => {

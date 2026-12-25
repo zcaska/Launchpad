@@ -26,6 +26,12 @@ assert.equal(calculateDayTimeRemaining(new Date(2026, 11, 18, 18), 9, 17).totalM
 assert.match(screen([note('inbox', { deadline: undefined })]), /Set due today/);
 assert.match(screen([note('previous', {deadline:'2026-12-17'})]), /Review deadline/);
 assert.match(screen([note('filed', { isDone:true })]), /All done for today/);
+const rewarded = screen([note('study', {durationMinutes: 95, priority: 'high'})], {castle: true});
+assert.match(rewarded, /Estimated duration /);
+assert.match(rewarded, /\u2248/);
+assert.match(rewarded, /Estimated reward /);
+assert.doesNotMatch(screen([note('study', {durationMinutes: 95})]), /Estimated reward/);
+assert.match(screen([note('waiting', {isDone: true, pendingReflection: true})]), /Daily review pending/);
 const items = [note('first', {deadline:'21:30'}), note('second', {subtasks:[
   {id:'a',text:'Old step',isDone:true}, {id:'b',text:'Open workbook',isDone:false}
 ]})];

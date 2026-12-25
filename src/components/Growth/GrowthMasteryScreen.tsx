@@ -17,20 +17,19 @@ import {
   TrendUp as TrendingUp,
   Brain,
   EyeSlash,
-  Question,
   Clock,
   WarningCircle as AlertCircle,
 } from '@phosphor-icons/react';
-import { GamificationState, DailyGrowthRecord, HeroLevelDef, QuickNote } from '../../types';
+import { GamificationState, DailyGrowthRecord, HeroLevelDef } from '../../types';
 import { HERO_ROSTER, getHeroById } from '../../data/heroRoster';
 import { getCurrentSubLevel, getHeroVisibilityState } from '../../utils/gamification';
 import { WeeklyFocusChart } from './WeeklyFocusChart';
 import { MonthlyHeatmap } from './MonthlyHeatmap';
 import { YearlyGrowthView } from './YearlyGrowthView';
 import { CastlePanel, type CastleOperation } from './CastlePanel';
-import { DailyReviewPanel } from './DailyReviewPanel';
 import type { CastleEconomy } from '../../utils/castleEconomy';
 import { GuideTarget } from '../Common/GuideTarget';
+import './GrowthMasteryScreen.css';
 
 /**
  * Resolves local badge image paths reliably with Vite base path and URL encoding.
@@ -53,7 +52,6 @@ export interface GrowthMasteryScreenProps {
   castleEconomy?: CastleEconomy;
   today: string;
   onCastleChange: (operation: CastleOperation, onFailure: (message: string) => void) => void;
-  tasks: QuickNote[];
   onDailyReview: () => void;
   onCastleSceneChange?: (active: boolean) => void;
   treasuryRequest?: number;
@@ -72,21 +70,11 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
   castleEconomy,
   today,
   onCastleChange,
-  tasks,
   onDailyReview,
   onCastleSceneChange,
   treasuryRequest = 0,
   onTreasuryOpened,
 }) => {
-  const [showEarlierDailyReviews, setShowEarlierDailyReviews] = useState(false);
-  const completedReviewTasks = useMemo(
-    () => tasks.filter(task => task.isDone).map(task => ({
-      id: task.id,
-      title: task.text,
-      estimatedMinutes: task.durationMinutes,
-    })),
-    [tasks]
-  );
   const [showMilestoneDetails, setShowMilestoneDetails] = useState(false);
   const [showEarlierGrowth, setShowEarlierGrowth] = useState(false);
   useEffect(() => {
@@ -266,14 +254,11 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
     <div className="mobile-growth w-full h-full overflow-y-auto bg-serene-bg-light dark:bg-serene-bg-dark text-serene-text-primary dark:text-serene-text-darkPrimary pb-6 md:pb-12">
       <div className="growth-content max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 pt-4 space-y-6 md:pt-6 md:space-y-8">
         {castleEconomy && <button type="button" onClick={() => setShowEarlierGrowth(false)} className="rounded-lg px-3 py-2 text-sm font-semibold underline">Back to your castle</button>}
-        {showEarlierDailyReviews && (
-          <DailyReviewPanel completedTasks={completedReviewTasks} onClose={() => setShowEarlierDailyReviews(false)} />
-        )}
         {/* ========================================================= */}
         {/* 1. Header Bar                                             */}
         {/* ========================================================= */}
-        <header className="growth-heading flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-serene-border-light dark:border-serene-border-dark">
-          <div className="flex items-center gap-3">
+        <header className="growth-heading">
+          <div className="growth-title flex items-center gap-3">
             <GuideTarget id="header.brand" hoverLabel="Dashboard">
               <button
                 onClick={onBackToDashboard}
@@ -286,65 +271,49 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
             </GuideTarget>
 
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-card shrink-0">
+              <div className="growth-trophy w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-card shrink-0">
                 <Trophy className="w-5 h-5" />
               </div>
               <div>
                 <GuideTarget id="growth.analytics" hoverLabel="Growth & Mastery guide">
                   <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-2">
                     Growth & Mastery
-                    <Flame className="w-5 h-5 text-orange-500 fill-orange-500/20 animate-pulse" />
                   </h1>
                 </GuideTarget>
               </div>
             </div>
           </div>
 
-          {/* Quick Stats Pills */}
-          <div className="growth-stats flex flex-wrap items-center gap-2 sm:gap-3">
-            {/* Daily Review Button */}
-            <GuideTarget id="castle.reflection" hoverLabel="Daily review">
+          <GuideTarget id="castle.reflection" hoverLabel="Daily review">
               <button
                 type="button"
                 aria-haspopup="dialog"
                 onClick={onDailyReview}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 dark:bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20 text-xs font-semibold hover:bg-purple-500/20 transition-colors shadow-subtle"
+                className="growth-review"
               >
                 <Calendar className="w-4 h-4" />
                 <span>Daily review</span>
               </button>
             </GuideTarget>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => setShowEarlierDailyReviews(true)}
-              className="rounded-xl border border-serene-border-light px-3 py-1.5 text-xs font-semibold text-serene-text-secondary transition-colors hover:bg-serene-surfaceAlt-light dark:border-serene-border-dark dark:text-serene-text-darkSecondary dark:hover:bg-serene-surfaceAlt-dark"
-            >
-              Earlier review today
-            </button>
-            {/* Streak Pill */}
+          <div className="growth-stats">
             <GuideTarget id="growth.streak" hoverLabel="Daily streak record">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500/10 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/20 text-xs font-semibold shadow-subtle">
-                <Flame className="w-4 h-4 text-orange-500" />
-                <span>{gamification.currentStreak} Day Streak</span>
-                <span className="text-orange-400 dark:text-orange-500 text-[10px] font-normal ml-0.5">
-                  (Best: {gamification.longestStreak || gamification.currentStreak}d)
-                </span>
+              <div className="growth-stat">
+                <Flame aria-hidden="true" className="text-orange-400" />
+                <strong>{gamification.currentStreak} {gamification.currentStreak === 1 ? 'day' : 'days'}</strong>
+                <span>Streak (best {gamification.longestStreak || gamification.currentStreak}d)</span>
               </div>
             </GuideTarget>
-
-            {/* Lifetime XP Pill */}
             <GuideTarget id="growth.xp" hoverLabel="Lifetime XP">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-serene-primary/10 dark:bg-serene-primary-dark/15 text-serene-primary dark:text-serene-primary-dark border border-serene-primary/25 text-xs font-semibold shadow-subtle">
-                <Sparkles className="w-4 h-4" />
-                <span>{(gamification.currentXp || 0).toLocaleString()} XP</span>
+              <div className="growth-stat">
+                <Sparkles aria-hidden="true" className="text-emerald-300" />
+                <strong>{(gamification.currentXp || 0).toLocaleString()}</strong>
+                <span>Lifetime XP</span>
               </div>
             </GuideTarget>
-
-            {/* Unlocked Heroes Pill */}
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 dark:bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20 text-xs font-semibold shadow-subtle">
-              <Award className="w-4 h-4 text-purple-500" />
-              <span>{unlockedIds.length}/7 Heroes Unlocked</span>
+            <div className="growth-stat">
+              <Award aria-hidden="true" className="text-violet-300" />
+              <strong>{unlockedIds.length}/{HERO_ROSTER.length}</strong>
+              <span>Heroes unlocked</span>
             </div>
           </div>
         </header>
@@ -445,7 +414,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                             ? 'bg-serene-primary/15 border-serene-primary text-serene-primary dark:text-serene-primary-dark font-bold ring-1 ring-serene-primary/30'
                             : isAchieved
                             ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-semibold'
-                            : 'bg-white dark:bg-slate-900/60 border-serene-border-light dark:border-serene-border-dark text-serene-text-muted opacity-75'
+                            : 'bg-white dark:bg-slate-900/60 border-serene-border-light dark:border-serene-border-dark text-[var(--lp-sub)]'
                         }`}
                       >
                         <div className="flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider">
@@ -454,7 +423,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                           ) : null}
                           <span>Stage {st.roman}</span>
                         </div>
-                        <span className="growth-stage-title text-[9px] truncate max-w-full leading-tight font-medium">
+                        <span className="growth-stage-title text-xs max-w-full leading-snug font-medium">
                           {st.title}
                         </span>
                       </div>
@@ -495,7 +464,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                         style={{ width: `${activeSubLevel.progressPercent}%` }}
                       />
                     </div>
-                    <div className="flex justify-between items-center text-[10px] text-serene-text-muted">
+                    <div className="flex justify-between items-center text-xs text-[var(--lp-sub)]">
                       <span>
                         Streak: {gamification.currentStreak} / {activeSubLevel.nextStage.minStreakDays}d
                       </span>
@@ -543,10 +512,10 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
             <div>
               <h2 className="text-lg font-bold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-2">
                 <Activity className="w-5 h-5 text-serene-primary dark:text-serene-primary-dark" />
-                Multi-Horizon Growth Analytics
+                Activity history
               </h2>
               <p className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
-                Observe momentum across daily focus, monthly consistency, and annual trajectory
+                Focus time and completed tasks
               </p>
             </div>
 
@@ -615,14 +584,14 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
         </section>
 
         {/* ========================================================= */}
-        {/* 4. Hall of Heroes Codex (Roster)                          */}
+        {/* 4. Hall of Heroes (Roster)                          */}
         {/* ========================================================= */}
-        <section aria-label="Hall of Heroes Codex" className="space-y-4">
+        <section aria-label="Hall of Heroes" className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-2">
                 <Award className="w-5 h-5 text-serene-accent-amber" />
-                Hall of Heroes Codex
+                Hall of Heroes
               </h2>
               <p className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
                 All 7 Hero tiers and the real-life psychological milestones they embody
@@ -708,7 +677,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                         <div className="space-y-1.5 pt-1">
                           <div className="text-[10px] font-bold text-serene-text-secondary dark:text-serene-text-darkSecondary uppercase tracking-wider flex items-center justify-between">
                             <span>Mastery Sub-Levels</span>
-                            <span className="text-[9px] font-medium text-serene-text-muted">
+                            <span className="text-xs font-medium text-[var(--lp-sub)]">
                               {hero.subLevels.length} Stages
                             </span>
                           </div>
@@ -720,10 +689,10 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                               return (
                                 <div
                                   key={st.stage}
-                                  className={`px-1.5 py-1 rounded-lg text-center text-[10px] border truncate transition-all ${
+                                  className={`px-1.5 py-1 rounded-lg text-center text-xs border [overflow-wrap:anywhere] transition-all ${
                                     isStageDone
                                       ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-semibold'
-                                      : 'bg-serene-surfaceAlt-light/60 dark:bg-serene-surfaceAlt-dark/40 border-serene-border-light dark:border-serene-border-dark text-serene-text-muted'
+                                      : 'bg-serene-surfaceAlt-light/60 dark:bg-serene-surfaceAlt-dark/40 border-serene-border-light dark:border-serene-border-dark text-[var(--lp-sub)]'
                                   }`}
                                   title={`Stage ${st.roman}: ${st.title} (${st.minStreakDays}d streak or ${st.minLifetimeXp.toLocaleString()} XP)`}
                                 >
@@ -852,9 +821,9 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                             {hero.subLevels.map((_, idx) => (
                               <div
                                 key={idx}
-                                className="px-1.5 py-1 rounded-lg text-center text-[10px] border border-dashed border-amber-500/30 bg-amber-500/5 text-amber-400/70 font-medium"
+                                className="px-1.5 py-1 rounded-lg text-center text-xs border border-dashed border-amber-500/30 bg-amber-500/5 text-amber-300 font-medium"
                               >
-                                Stage {idx + 1}: ???
+                                <Lock className="inline-block mr-1" aria-hidden="true" />Stage {idx + 1}
                               </div>
                             ))}
                           </div>
@@ -904,7 +873,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
 
                       <div className="w-full py-2 px-3 rounded-xl bg-amber-500/10 text-amber-400 text-center text-xs font-semibold border border-amber-500/30 flex items-center justify-center gap-1.5 cursor-not-allowed">
                         <Lock className="w-3.5 h-3.5" />
-                        <span>Locked â€” Requires Discipline</span>
+                        <span>Locked</span>
                       </div>
                     </div>
                   </div>
@@ -917,74 +886,12 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
               return (
                 <div
                   key={hero.id}
-                  className="flex flex-col justify-between rounded-2xl border p-5 transition-all duration-200 bg-slate-50/50 dark:bg-slate-950/60 border-slate-200/60 dark:border-slate-800/60 opacity-60 hover:opacity-75"
+                  className="growth-locked"
                 >
-                  <div className="space-y-4">
-                    {/* Header: Mystery Question Icon, Level & Locked Tag */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="relative w-14 h-14 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-600 shrink-0">
-                          <Question className="w-7 h-7" />
-                          <span className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700 whitespace-nowrap">
-                            Lvl {hero.level}
-                          </span>
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                              Level {hero.level}
-                            </span>
-                            <span className="text-[10px] font-semibold px-2 py-0.2 rounded-full border bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700">
-                              Classified
-                            </span>
-                          </div>
-                          <h3 className="text-base font-bold text-slate-400 dark:text-slate-500 leading-tight">
-                            Uncharted Sovereign
-                          </h3>
-                        </div>
-                      </div>
-
-                      <div
-                        className="w-7 h-7 rounded-lg bg-slate-200/60 dark:bg-slate-800/60 text-slate-400 dark:text-slate-600 flex items-center justify-center shrink-0"
-                        title="Locked Mystery"
-                      >
-                        <Lock className="w-4 h-4" />
-                      </div>
-                    </div>
-
-                    {/* Title */}
-                    <div className="text-xs font-semibold text-slate-400 dark:text-slate-500">
-                      Undisclosed Mastery Tier
-                    </div>
-
-                    {/* Mystery Quote */}
-                    <p className="text-xs italic text-slate-400 dark:text-slate-500 border-l-2 border-slate-200 dark:border-slate-800 pl-2.5">
-                      "Future levels remain veiled in shadow. Conquer preceding milestones to pierce the veil."
-                    </p>
-
-                    {/* Meaning */}
-                    <div className="rounded-xl bg-slate-100/60 dark:bg-slate-900/40 p-3 border border-slate-200/60 dark:border-slate-800/60 text-[11px] text-slate-400 dark:text-slate-500">
-                      <span className="font-semibold text-slate-600 dark:text-slate-400 block mb-0.5">
-                        Long-Term Mastery Threshold:
-                      </span>
-                      Demands profound discipline ({hero.minStreakDays}d streak or {hero.minLifetimeXp.toLocaleString()} XP). Focus on your immediate micro-steps.
-                    </div>
-                  </div>
-
-                  {/* Footer: Locked Action */}
-                  <div className="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-                    <div className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center justify-between">
-                      <span>Requirement:</span>
-                      <span className="font-medium text-slate-500 dark:text-slate-400">
-                        {hero.minStreakDays}d streak or {hero.minLifetimeXp.toLocaleString()} XP
-                      </span>
-                    </div>
-
-                    <div className="w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-400 dark:text-slate-600 text-center text-xs font-medium border border-slate-200 dark:border-slate-800 flex items-center justify-center gap-1.5 cursor-not-allowed">
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>Locked Mystery</span>
-                    </div>
+                  <Lock size={22} aria-hidden="true" />
+                  <div>
+                    <h3>Level {hero.level} locked</h3>
+                    <p>Unlock with a {hero.minStreakDays}-day streak or {hero.minLifetimeXp.toLocaleString()} XP.</p>
                   </div>
                 </div>
               );

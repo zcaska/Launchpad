@@ -410,7 +410,7 @@ export const WeeklyFocusChart: React.FC<WeeklyFocusChartProps> = ({
                     <span>{day.tasksCompleted}</span>
                   </>
                 ) : (
-                  <span>0 slain</span>
+                  <span>0 done</span>
                 )}
               </span>
             </div>

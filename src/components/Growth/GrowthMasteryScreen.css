@@ -1,0 +1,89 @@
+.growth-content {
+  container: growth / inline-size;
+  overflow-wrap: anywhere;
+}
+
+.growth-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.growth-review {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: #a8efd7;
+  color: #0a3334;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.growth-review:hover { background: #c4f6e6; }
+
+.growth-stats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-block: 14px;
+  background: var(--lp-paper);
+  border: 1px solid var(--lp-rule);
+  border-radius: 16px;
+}
+
+.growth-stats > * + * { border-left: 1px solid var(--lp-rule); }
+.growth-stat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 12px;
+  padding-inline: clamp(14px, 3cqw, 36px);
+  min-width: 0;
+}
+.growth-stat svg { grid-row: span 2; width: 24px; height: 24px; }
+.growth-stat strong { font-size: 20px; line-height: 1.3; }
+.growth-stat span { color: var(--lp-sub); font-size: 14px; line-height: 1.4; }
+.growth-stage-title { overflow-wrap: anywhere; }
+
+@container growth (max-width: 620px) {
+  .growth-title .growth-trophy { display: none; }
+  .growth-title, .growth-title > div { gap: 6px; }
+  .growth-heading h1 { font-size: clamp(17px, 5cqw, 21px); }
+  .growth-review { padding-inline: 12px; }
+  .growth-stat {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  .growth-stats > * { align-items: start; }
+  .growth-stat svg { grid-row: auto; width: 20px; height: 20px; }
+  .growth-stat strong { font-size: 17px; }
+  .growth-stat span { font-size: 12px; text-wrap: balance; }
+}
+
+@container growth (max-width: 380px) {
+  .growth-heading { grid-template-columns: 1fr; gap: 12px; }
+  .growth-heading > [data-guide-id="castle.reflection"], .growth-review { width: 100%; }
+}
+
+.growth-locked {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--lp-rule);
+  border-radius: 16px;
+  color: var(--lp-sub);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.growth-locked svg { flex: none; }
+.growth-locked h3 { color: var(--lp-ink); font-weight: 600; }

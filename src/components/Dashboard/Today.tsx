@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookmarkSimple, CalendarBlank, Check, CheckCircle, Circle, Clock, Compass, Flag, List, NotePencil, PencilSimple, Play, Plus, Scan, Target, Tray, X } from '@phosphor-icons/react';
-import type { QuickNote } from '../../types';
+import { ArrowLeft, ArrowRight, BookmarkSimple, CalendarBlank, Check, CheckCircle, Circle, Clock, Compass, Flag, List, Money, NotePencil, PencilSimple, Play, Plus, Scan, Target, Tray, X } from '@phosphor-icons/react';
+import type { DaySchedule, QuickNote } from '../../types';
 import { formatEventTime } from '../../utils/textFormatting';
 import { formatMinutesToHours, type DayTimeRemaining, type TaskLoadSummary } from '../../utils/timeBudget';
 import { parseDeadline } from '../../utils/taskDeadline';
@@ -17,6 +17,7 @@ export type TodayProps = {
   today: QuickNote[];
   all: QuickNote[];
   plan: ReturnType<typeof collectLooseEnds>;
+  schedule?: DaySchedule;
   time: DayTimeRemaining;
   load: TaskLoadSummary;
   now: Date;
@@ -36,6 +37,7 @@ export type TodayProps = {
   onSchedule: (id: string) => void;
   onComplete: (task: QuickNote) => void;
   onStep: (id: string, step: string) => void;
+  onReview?: () => void;
   onIdea: () => void;
 };
 
@@ -131,7 +133,8 @@ export function Today(p: TodayProps) {
     heading.current?.focus({preventScroll: true});
   }
   function choose(id: string) { onSelect(id); returnToTop(); }
-  const title = task?.text ?? (done.length ? 'All done for today' : 'What’s first today?');
+  const awaitingReview = done.some(item => item.pendingReflection);
+  const title = task?.text ?? (awaitingReview ? 'Daily review pending' : done.length ? 'All done for today' : 'What’s first today?');
   return <div className="lp-today" ref={scroll} data-quiet={quiet}>
     <div className="lp-inner">
       <div className="lp-datebar">
@@ -144,7 +147,7 @@ export function Today(p: TodayProps) {
           </div>}
       </div>
       {!quiet && radar ? <Suspense fallback={<ViewPlaceholder label="Radar"/>}>
-        <Radar tasks={all} todayBufferMinutes={p.time.totalMinutes - load.pendingMinutes}
+        <Radar schedule={p.schedule} tasks={all} todayBufferMinutes={p.time.totalMinutes - load.pendingMinutes}
           onPreviewTask={onOpen} onSelectTask={onSelect} onOpenTasks={() => onTasks('All time')}/>
       </Suspense> : <>
         <section className="lp-hero" aria-label="Current focus">
@@ -152,14 +155,14 @@ export function Today(p: TodayProps) {
           <div className="lp-story">
             <div className="lp-kicker">
               {cue ? <BookmarkSimple weight="fill"/> : done.length && !task ? <CheckCircle/> : <Target/>}
-              {cue ? 'Pick up where you left off' : quiet ? 'In focus' : active ? 'Your focus' : task ? (due ? 'Past due' : 'From undated tasks') : done.length ? 'Plan complete' : 'A clear day'}
+              {cue ? 'Pick up where you left off' : quiet ? 'In focus' : active ? 'Your focus' : task ? (due ? 'Past due' : 'From undated tasks') : awaitingReview ? 'Tasks finished' : done.length ? 'Plan complete' : 'A clear day'}
             </div>
             <h2 ref={heading} tabIndex={-1} aria-live="polite">{title}</h2>
             {task && <div className="lp-meta">
-              <span><Clock/>{formatMinutesToHours(duration)} estimated</span>
+              <span title="Estimated duration"><b aria-hidden="true">≈</b><span className="sr-only">Estimated duration </span>{formatMinutesToHours(duration)}</span>
               {due && <span data-late={remaining <= duration*60000}><CalendarBlank/>{remaining < 0 ? 'Past due' : 'Due'} {active ? formatEventTime(due,p.clock) : due.toLocaleDateString(undefined,{day:'numeric',month:'short'})}</span>}
-              {task.priority && <span><Flag/>{task.priority[0].toUpperCase()+task.priority.slice(1)}</span>}
-              {cash && <span>Est. reward {cash}</span>}
+              {task.priority && <span><Flag aria-hidden="true"/><span className="sr-only">Priority </span>{task.priority[0].toUpperCase()+task.priority.slice(1)}</span>}
+              {cash && <span className="lp-reward" title="Estimated reward"><Money weight="duotone" aria-hidden="true"/><span className="sr-only">Estimated reward </span>{cash}</span>}
             </div>}
             {cue && <div className="lp-cue"><span>{cue}</span><button aria-label="Clear return note" onClick={() => p.onResume(null)}><X size={17}/></button></div>}
             {step && (quiet || !cue) && <div className="lp-next"><strong>Next step</strong> {step.text}</div>}
@@ -177,7 +180,9 @@ export function Today(p: TodayProps) {
                 <CalendarBlank/>{task.deadline ? 'Review deadline' : 'Set due today'}</button>
               <button className="lp-text" onClick={e => onOpen(task.id,e.currentTarget)}>View task <ArrowRight/></button>
             </div> : done.length ? <div className="lp-actions">
-              <button className="lp-primary" onClick={p.onIdea}><Compass/>Explore an idea</button>
+              {awaitingReview && p.onReview
+                ? <button className="lp-primary" onClick={p.onReview}><NotePencil/>Review tasks</button>
+                : <button className="lp-primary" onClick={p.onIdea}><Compass/>Explore an idea</button>}
               <button className="lp-text" onClick={p.onAdd}><Plus/>New task</button>
             </div> : <Capture onToday={p.onToday} onAdd={p.onAdd} text={draft} setText={setDraft}/>}
           </div>

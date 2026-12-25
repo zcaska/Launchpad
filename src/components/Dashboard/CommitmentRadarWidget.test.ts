@@ -253,6 +253,64 @@ try {
     }));
     assert(status.includes(expected), `Single task with ${todayBufferMinutes}m left shows ${expected}`);
   }
+
+  // 10. Longer Radar periods compare against the matching period budget.
+  // renderDate is Tuesday 2026-10-13 12:00. With a Mon/Tue short workweek (9..17), 5h (300m) remain in the week.
+  const shortWeekSchedule = { startHour: 9, endHour: 17, workDays: [1, 2] };
+  const largeWeeklyTask: QuickNote = {
+    id: 'weekly-large',
+    text: 'Large weekly deliverable',
+    isDone: false,
+    createdAt: renderDate.getTime(),
+    deadline: '2026-10-16T16:00:00',
+    durationMinutes: 480,
+  };
+  const weeklyOverBudget = renderToStaticMarkup(createElement(CommitmentRadarWidget, {
+    ...validProps,
+    tasks: [largeWeeklyTask],
+    initialPeriod: 'Weekly',
+    schedule: shortWeekSchedule,
+  }));
+  assert(weeklyOverBudget.includes('3h over budget'), 'Weekly period flags a single large task exceeding a short workweek budget');
+  assert(!weeklyOverBudget.includes('On track'), 'Weekly period does not claim On track when over budget');
+
+  const smallWeeklyTask: QuickNote = {
+    ...largeWeeklyTask,
+    id: 'weekly-small',
+    durationMinutes: 120,
+  };
+  const weeklyOnTrack = renderToStaticMarkup(createElement(CommitmentRadarWidget, {
+    ...validProps,
+    tasks: [smallWeeklyTask],
+    initialPeriod: 'Weekly',
+    schedule: shortWeekSchedule,
+  }));
+  assert(weeklyOnTrack.includes('On track'), 'Weekly period shows On track when within the short workweek budget');
+
+  // Remaining October days in Mon/Tue workweek from Tue Oct 13 12:00: Oct 13 (5h) + Oct 19,20,26,27 (4 * 8h = 32h) = 37h (2220m).
+  const hugeMonthlyTask: QuickNote = {
+    id: 'monthly-huge',
+    text: 'Huge monthly deliverable',
+    isDone: false,
+    createdAt: renderDate.getTime(),
+    deadline: '2026-10-28T16:00:00',
+    durationMinutes: 2400,
+  };
+  const monthlyOverBudget = renderToStaticMarkup(createElement(CommitmentRadarWidget, {
+    ...validProps,
+    tasks: [hugeMonthlyTask],
+    initialPeriod: 'Monthly',
+    schedule: shortWeekSchedule,
+  }));
+  assert(monthlyOverBudget.includes('3h over budget'), 'Monthly period flags a single large task exceeding remaining monthly budget');
+
+  const allTimeStatus = renderToStaticMarkup(createElement(CommitmentRadarWidget, {
+    ...validProps,
+    tasks: [hugeMonthlyTask],
+    initialPeriod: 'All time',
+    schedule: shortWeekSchedule,
+  }));
+  assert(allTimeStatus.includes('On track'), 'All time does not inherit a fixed period budget warning');
 } finally {
   RealDate.prototype.setHours = setHours;
   globalThis.Date = RealDate;

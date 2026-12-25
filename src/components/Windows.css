@@ -22,6 +22,14 @@
 }
 .lp-time-entry form { max-height:80dvh; display:flex; flex-direction:column; }
 .lp-time-entry form > div:first-of-type { min-height:0; overscroll-behavior:contain; }
+.lp-time-entry output {
+  position:sticky;
+  top:0;
+  z-index:2;
+  background:var(--lp-paper, #132126);
+  color:var(--lp-ink, #eff6f5);
+  padding-block:6px;
+}
 .lp-time-entry form > div:last-child { margin-top:14px; flex-shrink:0; }
 #reflection-answer { font-size:16px; line-height:1.75; background:var(--lp-bg); }
 @media (min-width:768px) {

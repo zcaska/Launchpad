@@ -81,10 +81,16 @@ export function getReflectionTasks(notes: QuickNote[], now: Date, economy?: Cast
 export function resetReflectionTasks(notes: QuickNote[], now: Date, economy?: CastleEconomy, taskIds?: string[]): QuickNote[] {
   const ids = new Set(taskIds ?? getReflectionTasks(notes, now, economy).map(task => task.id));
   if (ids.size === 0) return notes;
-  return notes.map(task => ids.has(task.id) && task.isDone ? {
-    ...task, isDone: false, pendingReflection: false, completedOn: undefined, actualMinutes: undefined,
-    subtasks: task.subtasks?.map(subtask => ({ ...subtask, isDone: false })),
-  } : task);
+  let changed = false;
+  const next = notes.map(task => {
+    if (!ids.has(task.id) || !task.isDone || !task.pendingReflection) return task;
+    changed = true;
+    return {
+      ...task, isDone: false, pendingReflection: false, completedOn: undefined, actualMinutes: undefined,
+      subtasks: task.subtasks?.map(subtask => ({ ...subtask, isDone: false })),
+    };
+  });
+  return changed ? next : notes;
 }
 
 function validReflection(questions: string[], answers: string[]): boolean {

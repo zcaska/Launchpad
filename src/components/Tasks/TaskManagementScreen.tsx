@@ -398,7 +398,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                   <div className={`mt-1 leading-relaxed ${task.isDone ? 'line-through opacity-70' : ''}`}>
                     <SafeDescription
                       text={task.description}
-                      className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary line-clamp-3"
+                      lineClamp={3}
+                      className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary"
                     />
                   </div>
                 )}
@@ -589,7 +590,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   };
 
   return (
-    <div className="task-workspace w-full h-full overflow-y-auto">
+    <div className="task-workspace w-full h-full">
       <div className="task-inner">
       <header className="tasks-toolbar">
         <div data-date-range={hasPeriodBudget && period !== "Today" ? true : undefined} className="tasks-toolbar-heading w-full min-w-0 flex items-center justify-between gap-2 sm:gap-4">

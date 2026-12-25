@@ -2,7 +2,7 @@
 .lp-today, .task-workspace {
   --ink:var(--lp-ink); --sub:var(--lp-sub); --rule:var(--lp-rule); --paper:var(--lp-paper);
   --link:var(--lp-link); --accent:#247c70; --muted:#e4edec;
-  height:100%; overflow:auto; position:relative; z-index:1;
+  height:100%; overflow-y:auto; overflow-x:hidden; position:relative; z-index:1;
   color:var(--ink); background:var(--lp-bg); container: today / inline-size;
 }
 .dark .lp-today, .dark .task-workspace {
@@ -24,7 +24,7 @@
 .lp-date h2 {font-weight:650;font-size:clamp(25px,3cqw,34px);letter-spacing:-.045em;line-height:1.15}
 .lp-date span,.lp-hint {color:var(--sub); font-size:14px}
 .lp-switch {gap:3px;padding:3px;background:var(--muted);border-radius:13px}
-.lp-switch button,.lp-primary,.lp-text,.lp-link,.lp-tools button,.lp-meta span,.lp-kicker,.lp-capacity h3,.lp-step {
+.lp-switch button,.lp-primary,.lp-text,.lp-link,.lp-tools button,.lp-meta > span,.lp-kicker,.lp-capacity h3,.lp-step {
   display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-size:14px;font-weight:500;
 }
 .lp-switch button {border-radius:10px;color:var(--sub);padding:0 16px;min-height:38px}
@@ -45,9 +45,11 @@
 .lp-story h2 {text-wrap:balance; font-size:clamp(28px,3.5cqw,46px);font-weight:600;line-height:1.19;letter-spacing:-.033em;margin:13px 0 16px}
 .lp-story h2:focus {outline:none}
 .lp-meta {gap:8px 21px;flex-wrap:wrap;color:#d5e6eb}
-.lp-meta span {min-height:22px;font-size:14px;font-weight:400;gap:6px}
-.lp-meta span[data-late=true]{color:#ffc69e;font-weight:600}
-.lp-meta svg {width:17px;height:17px}
+.lp-meta > span {min-height:26px;font-size:15px;font-weight:500;gap:7px;justify-content:flex-start;min-width:0;font-variant-numeric:tabular-nums}
+.lp-meta > span[data-late=true]{color:#ffc69e;font-weight:600}
+.lp-meta svg,.lp-kicker svg {width:20px;height:20px;flex:none}
+.lp-meta b {width:20px;font:600 23px/1 system-ui;text-align:center}
+.lp-reward {color:#a8efd7}
 .lp-actions {flex-wrap:wrap;gap:8px 22px;margin-top:25px}
 .lp-primary {background:#a8efd7;color:#0a3334;border-radius:13px;font-weight:600;min-height:48px;padding:0 21px;gap:10px}
 .lp-primary:enabled:hover {background:#d0ffef;box-shadow:0 3px 16px #70facc22}
@@ -130,15 +132,15 @@
   .lp-date span {font-size:12px}
   .lp-switch button {padding:0 10px;min-height:40px;gap:5px;font-size:13px}
   .lp-hero {border-radius:21px;min-height:0;align-items:flex-start}
-  .lp-sky {width:100%;height:148px;top:0;background:linear-gradient(0deg,var(--night) 0%,transparent 51%),linear-gradient(90deg,var(--night) 0%,transparent 78%),url('./launch-horizon.svg') right 40% / cover no-repeat}
+  .lp-sky {width:100%;height:148px;top:0;background:linear-gradient(0deg,var(--night) 0%,rgba(13,41,54,.72) 44%,transparent 82%),linear-gradient(90deg,var(--night) 0%,transparent 78%),url('./launch-horizon.svg') right 40% / cover no-repeat}
   .lp-story {padding:24px 20px;width:100%}
   .lp-today[data-quiet=true] .lp-story {padding:24px 20px}
-  .lp-kicker {font-size:14px;max-width:59%;text-shadow:0 1px 6px #07232e}
-  .lp-story h2 {margin:73px 0 12px;font-size:clamp(24px,6cqw,30px)}
+  .lp-kicker {font-size:17px;font-weight:600;max-width:72%;text-shadow:0 1px 6px #07232e}
+  .lp-story h2 {margin:32px 0 16px;font-size:clamp(27px,7.6cqw,34px);text-shadow:0 1px 7px #07232e}
   .lp-today[data-quiet=true] .lp-story h2 {margin-top:14px}
   .lp-today[data-quiet=true] .lp-kicker {max-width:none}
-  .lp-meta {gap:6px 14px}
-  .lp-meta span {font-size:13px}
+  .lp-meta {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:8px 10px}
+  .lp-meta > span {font-size:clamp(14px,4cqw,16px);line-height:1.4}
   .lp-actions {margin-top:18px}
   .lp-primary {padding:0 14px}
   .lp-tools {gap:0 14px}
@@ -151,7 +153,7 @@
   .lp-net strong {font-size:16px}
   .lp-story,.lp-today[data-quiet=true] .lp-story {padding:20px 16px}
   .lp-actions {gap:4px 12px}
-  .lp-text,.lp-primary {font-size:13px;gap:6px}
+  .lp-text,.lp-primary {font-size:14px;gap:6px}
   .lp-primary {padding:0 12px}
   .lp-date span {font-size:11px}
 }

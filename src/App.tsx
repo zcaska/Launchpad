@@ -1059,7 +1059,6 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                   onTreasuryOpened={() => setTreasuryRequest(0)}
                   onCastleSceneChange={setCastleSceneActive}
                   castleEconomy={appData.castleEconomy}
-                  tasks={appData.quickNotes}
                   onDailyReview={openDailyReflection}
                   today={dayKey}
                   onCastleChange={(operation, onFailure) => setAppData(prev => {
@@ -1128,7 +1127,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               exit="exit"
               className={`launchpad-print-view relative flex-1 h-full min-w-0 overflow-hidden @container ${appData.castleEconomy ? 'dashboard-with-castle' : ''}`}
             >
-              <Today today={dashboardTodayTasks} all={appData.quickNotes} plan={plan} time={timeRemaining}
+              <Today schedule={appData.settings.daySchedule} today={dashboardTodayTasks} all={appData.quickNotes} plan={plan} time={timeRemaining}
                 load={todayTaskLoad} now={now} clock={appData.settings.clockFormat} castle={!!appData.castleEconomy}
                 selected={selectedFocusTaskId} quiet={quiet} onFocus={setQuietMode} resume={resume} onResume={saveResume}
                 onSelect={setSelectedFocusTaskId} onOpen={openTaskDetails} onEdit={handleOpenTaskEditFromFocus}
@@ -1141,6 +1140,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                     ? { ...note, deadline: today } : note));
                   setSavedTaskId(id);
                 }}
+                onReview={reflectionReady ? openDailyReflection : undefined}
                 onComplete={completeFocusTask} onStep={toggleFocusSubtask} onIdea={handleOpenSparkIdea}
               />
             </motion.main>
@@ -1320,7 +1320,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       {pendingTaskCompletion && (
         <ActualTimeDialog
           tasks={[pendingTaskCompletion.previewTask]}
-          description="Enter the total time spent on this task, including any previously recorded work."
+          description={appData.settings.dailyReviewRequired === false
+            ? 'Enter the total time spent on this task, including any previously recorded work.'
+            : 'Enter total time, including earlier work. Completion requires 5 reflection answers of at least 150 words each. Leaving the reflection unfinished resets pending tasks.'}
           submitLabel="Mark complete"
           onCancel={() => cancelTaskCompletion(pendingTaskCompletion)}
           onSave={minutes => confirmTaskCompletion(pendingTaskCompletion, minutes[pendingTaskCompletion.originalTask.id])}

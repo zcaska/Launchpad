@@ -336,4 +336,11 @@ assert.deepEqual(getReflectionTasks(blockedRollover.quickNotes, tomorrow, blocke
 assert.equal(taskReflection.applyCompletedTaskReflection(blockedRollover, tomorrow, tomorrow, questions, answers, queuedSettled.quickNotes), blockedRollover);
 const midnightBlocked = { ...finalData, quickNotes: [...finalData.quickNotes, task('tomorrow-open', '2026-11-11')] };
 assert.equal(taskReflection.applyCompletedTaskReflection(midnightBlocked, justBeforeMidnight, justAfterMidnight, questions, answers, finalData.quickNotes), midnightBlocked, 'a review started yesterday cannot bypass active tasks on its submission day');
+
+const nonPendingDone = task('already-done', '2026-11-10', true, false);
+const nonPendingList = [nonPendingDone];
+assert.equal(resetReflectionTasks(nonPendingList, now, undefined, ['already-done']), nonPendingList, 'resetReflectionTasks preserves completed tasks not awaiting reflection and keeps array identity');
+const openWithPartial: QuickNote = { ...task('partial-open', '2026-11-09'), pendingProgress: [{ id: 'p1', date: '2026-11-09', minutes: 15 }] };
+const openPartialList = [openWithPartial];
+assert.equal(resetReflectionTasks(openPartialList, now), openPartialList, 'resetReflectionTasks preserves open partial-progress tasks and keeps array identity');
 console.log('Required-review reward deferral, durable partial queues, setting changes, and rollover tests passed.');
