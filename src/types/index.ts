@@ -134,7 +134,10 @@ export interface PersonalSource {
   durationEstimateMinutes: number;
 }
 
+export type ReadingMode = 'light' | 'long';
+
 export interface RecommendationCandidate {
+  readingMode?: ReadingMode;
   id: string;
   title: string;
   url?: string;

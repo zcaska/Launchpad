@@ -1,5 +1,6 @@
 import { AppData, QuickNote } from '../types';
 import { normalizePersonalSources } from './personalSources';
+import { SUGGESTION_HISTORY_AGE_MS, SUGGESTION_HISTORY_LIMIT } from './suggestionHistory';
 import { DEFAULT_SEED_DATA, DEFAULT_INITIAL_PREFERENCES } from '../data/seedData';
 import { validateCastleEconomy } from './castleEconomy';
 import { isValidLocalDate, parseLocalDate } from './taskPeriod';
@@ -252,6 +253,9 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
               id: typeof s.id === 'string' && s.id ? s.id : `subtask-${sIdx}`,
               text: typeof s.text === 'string' ? s.text : typeof s.title === 'string' ? s.title : 'Procedure step',
               isDone: Boolean(s.isDone),
+              ...(Number.isFinite(s.durationMinutes) && s.durationMinutes > 0 && s.durationMinutes <= 525600
+                ? { durationMinutes: Math.round(s.durationMinutes) }
+                : {}),
             }))
           : [],
       }))
@@ -261,8 +265,8 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
   const learnedPreferences = {
     ...savedPreferences,
     recentShown: (Array.isArray(savedPreferences.recentShown) ? savedPreferences.recentShown : [])
-      .filter((item: any) => item && typeof item.id === 'string' && Number.isFinite(item.timestamp) && item.timestamp > Date.now() - 7 * 86400000)
-      .slice(0, 50),
+      .filter((item: any) => item && typeof item.id === 'string' && Number.isFinite(item.timestamp) && item.timestamp > Date.now() - SUGGESTION_HISTORY_AGE_MS)
+      .slice(0, SUGGESTION_HISTORY_LIMIT),
   };
 
   const { googleCalendar: _retiredCalendar, ...savedSettings } = parsed.settings || {};

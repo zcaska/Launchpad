@@ -4,6 +4,8 @@ import {
   recordApproval,
   recordRejection,
   getRankedRecommendations,
+  buildReadingLibraries,
+  rankReadingSources,
   recordSuggestionShown,
   SUGGESTION_HISTORY_LIMIT,
 } from './recommender';
@@ -31,6 +33,61 @@ function assertEqual<T>(actual: T, expected: T, message: string) {
 }
 
 console.log('--- Testing recommender.ts ---');
+
+{
+  const prefs = {
+    ...DEFAULT_INITIAL_PREFERENCES,
+    categoryWeights: { Academia: 10000, Economics: 10000 },
+    recentShown: [],
+  };
+  const libraries = buildReadingLibraries();
+  const all = [...libraries.light, ...libraries.long];
+  for (const [mode, sources] of Object.entries(libraries)) {
+    const publishers = new Set(sources.map(source => new URL(source.url!).hostname.replace(/^www\./, '')));
+    assert(publishers.size >= 120, `${mode} offers at least 120 distinct source domains (got ${publishers.size})`);
+    assert(sources.every(source => source.title.trim() && !source.url?.includes('#') && source.durationEstimateMinutes > 0),
+      `${mode} sources have a name, a usable reading estimate and a direct destination`);
+  }
+  assert(all.length <= SUGGESTION_HISTORY_LIMIT, 'History covers both built-in libraries');
+  assertEqual(new Set(all.map(item => item.id)).size, all.length, 'Unique stable source IDs');
+  assertEqual(new Set(all.map(item => item.url)).size, all.length, 'No duplicate destinations across libraries');
+  assert(all.every(item => item.kind === 'web' && item.url?.startsWith('https://') && item.recurrence === 'ongoing'
+    && item.description && item.category), 'Sources are ongoing collections with topic and description');
+  assert(libraries.light.every(item => item.readingMode === 'light' && item.durationEstimateMinutes <= 5)
+    && libraries.long.every(item => item.readingMode === 'long' && item.durationEstimateMinutes > 5),
+    'Short and long sources are kept separate even under strong academic preferences');
+
+  const first = libraries.light[0];
+  const before = JSON.stringify(prefs);
+  const rejected = recordRejection(prefs, first, 'morning');
+  assert(rankReadingSources(libraries.light, rejected, 'morning')[libraries.light.length - 1].id === first.id,
+    'Rejected sources are suppressed even for favourite subjects');
+  recordApproval(prefs, first, 'morning');
+  assertEqual(JSON.stringify(prefs), before, 'Feedback does not mutate previous time preferences');
+
+  let history: typeof DEFAULT_INITIAL_PREFERENCES = prefs;
+  const shown = new Set<string>();
+  for (let i = 0; i < Math.max(libraries.light.length, libraries.long.length); i++) {
+    for (const sources of [libraries.light, libraries.long]) {
+      if (i >= sources.length) continue;
+      const next = rankReadingSources(sources, history, 'morning')[0];
+      shown.add(next.id);
+      history = recordSuggestionShown(history, next.id);
+    }
+  }
+  assertEqual(shown.size, all.length, 'Alternating modes visits all sources without repeats');
+  for (const sources of [libraries.light, libraries.long]) {
+    const recycled = rankReadingSources(sources, history, 'morning')[0];
+    const lastTen = history.recentShown?.filter(item => sources.some(source => source.id === item.id)).slice(0, 10);
+    assert(!lastTen?.some(entry => entry.id === recycled.id), 'After rotation older sources return first');
+  }
+  assertEqual(history.rejectionsCount, prefs.rejectionsCount, 'Browsing is neutral');
+  const personal = buildReadingLibraries([5, 6].map(minutes => ({
+    title: 'Personal', id: String(minutes), url: 'https://example.com/' + minutes, durationEstimateMinutes: minutes, tags: [],
+  })));
+  assert(personal.light.some(item => item.id === 'personal:5') && personal.long.some(item => item.id === 'personal:6'),
+    'Personal source duration selects the library');
+}
 
 // 1. Candidate pool generation
 {
@@ -181,7 +238,7 @@ console.log('--- Testing recommender.ts ---');
   assertEqual(prefs.rejectionsCount, DEFAULT_INITIAL_PREFERENCES.rejectionsCount, 'Display tracking does not count as rejection');
   prefs = recordSuggestionShown(prefs, pool[0].id, now + 2);
   assertEqual(prefs.recentShown?.filter(item => item.id === pool[0].id).length, 1, 'Display history deduplicates repeated items');
-  for (let i = 0; i < 80; i++) prefs = recordSuggestionShown(prefs, `history-${i}`);
+  for (let i = 0; i < SUGGESTION_HISTORY_LIMIT + 1; i++) prefs = recordSuggestionShown(prefs, `history-${i}`);
   assertEqual(prefs.recentShown?.length, SUGGESTION_HISTORY_LIMIT, 'Display history remains bounded');
   const boosted = { ...DEFAULT_INITIAL_PREFERENCES, categoryWeights: { [pool[0].category || '']: 10000 }, recentShown: [{ id: pool[0].id, timestamp: now }] };
   assert(getRankedRecommendations(pool, boosted)[0].id !== pool[0].id, 'Strong learned weight cannot immediately repeat a shown item');

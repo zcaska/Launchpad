@@ -24,7 +24,7 @@ export const FEATURE_GUIDES: Record<string, FeatureGuideItem> = {
     id: 'header.sparkIdea',
     title: 'Spark Idea',
     category: 'Creativity',
-    summary: 'Jot down sudden thoughts and inspiration into your idea backlog without breaking flow.',
+    summary: 'Switch between light reading and long form, or browse the sources in either library by topic.',
   },
   'header.starredSites': {
     id: 'header.starredSites',

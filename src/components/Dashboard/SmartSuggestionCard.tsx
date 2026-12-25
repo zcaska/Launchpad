@@ -105,8 +105,41 @@ interface SmartSuggestionCardProps {
   onFetchAiIdea?: () => void;
   isOpenRouterEnabled?: boolean;
   isAiLoading?: boolean;
-  approvalsCount: number;
-  rejectionsCount: number;
+  approvalsCount?: number;
+  rejectionsCount?: number;
+}
+
+function ReadingSourceCard({ candidate, onApprove, onReject, onNext, onToggleStar, isStarred, compact }: SmartSuggestionCardProps & { candidate: RecommendationCandidate }) {
+  return (
+    <section className={compact ? 'light-read light-read-small' : 'light-read'} aria-label="Suggested reading source">
+      <div className="flex items-center gap-2 text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
+        <Clock size={16} aria-hidden="true" />
+        <span title="Estimated reading time per visit">~{candidate.durationEstimateMinutes} min</span>
+        <span aria-hidden="true">·</span>
+        <span>{candidate.category}</span>
+        {onToggleStar && (
+          <button type="button" className="ml-auto grid place-items-center w-10 h-10 rounded-lg hover:bg-amber-500/10"
+            aria-pressed={!!isStarred} aria-label={isStarred ? 'Unsave source' : 'Save source'}
+            onClick={() => onToggleStar(candidate)}>
+            <Star size={19} weight={isStarred ? 'fill' : 'regular'} className={isStarred ? 'text-amber-500' : ''} />
+          </button>
+        )}
+      </div>
+      <div aria-live="polite">
+        <h4>{candidate.title}</h4>
+        {candidate.description && <p>{candidate.description}</p>}
+      </div>
+      <button type="button" className="light-read-action" onClick={() => onApprove(candidate)}>
+        Open source <ExternalLink size={16} aria-hidden="true" />
+      </button>
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <button type="button" onClick={() => onReject(candidate)} className="min-h-11 text-serene-text-muted hover:underline">Less like this</button>
+        {onNext && <button type="button" onClick={onNext} className="flex items-center gap-1.5 min-h-11 font-medium">
+          <RotateCw size={15} aria-hidden="true" /> Next
+        </button>}
+      </div>
+    </section>
+  );
 }
 
 export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
@@ -138,14 +171,15 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
     );
   }
 
-  const isHabit = candidate.kind === 'habit' || !candidate.url;
+  if (candidate.readingMode) {
+    return <ReadingSourceCard key={candidate.id} candidate={candidate} compact={compact} onApprove={onApprove}
+      onNext={onNext} onReject={onReject} onToggleStar={onToggleStar} isStarred={isStarred} />;
+  }
 
+  const isHabit = candidate.kind === 'habit' || !candidate.url;
   const handleApproveClick = () => {
     setIsApproving(true);
     onApprove(candidate);
-    if (candidate.url) {
-      window.open(candidate.url, '_blank', 'noopener,noreferrer');
-    }
     setTimeout(() => setIsApproving(false), 500);
   };
 
@@ -221,7 +255,7 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
                   ) : (
                     <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                   )}
-                  <span className="truncate">Approve</span>
+                  <span className="truncate">{isHabit ? 'Try this' : 'Open'}</span>
                 </button>
 
                 {candidate.recurrence === 'one-time' && onComplete && (
@@ -253,8 +287,8 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
             <button
               type="button"
               onClick={handleRejectClick}
-              title="Don't suggest this again (dislike)"
-              aria-label="Don't suggest this again"
+              title="Less like this"
+              aria-label="Less like this"
               className={`absolute -top-1 -right-1 h-10 w-10 md:h-8 md:w-8 rounded-lg flex items-center justify-center text-serene-text-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer shrink-0 ${
                 compact ? 'md:top-0 md:right-0' : 'md:top-2.5 md:right-2.5'
               }`}

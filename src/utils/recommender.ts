@@ -4,14 +4,24 @@ import {
   PersonalSource,
   LearnedPreferences, 
   RecommendationCandidate, 
+  ReadingMode,
   TimeOfDayBucket 
 } from '../types';
 import { CURATED_FOCUS_SUGGESTIONS } from '../data/curatedCatalog';
+import { LIGHT_BUSINESS, LONG_BUSINESS, type ReadingSource } from '../data/readingSources';
+import { LIGHT_CULTURE } from '../data/lightCulture';
+import { LIGHT_MARKETS } from '../data/lightBusiness';
+import { LIGHT_DISCOVERIES } from '../data/lightDiscoveries';
+import { LIGHT_IDEAS } from '../data/lightIdeas';
+import { LONG_READS } from '../data/longReads';
+import { LONG_IDEAS } from '../data/longIdeas';
+import { LONG_SOCIETY } from '../data/longSociety';
+import { LONG_INDUSTRY } from '../data/longIndustry';
 import { getTimeOfDayBucket } from './timeBudget';
 import { normalizePersonalSources } from './personalSources';
 
-export const SUGGESTION_HISTORY_LIMIT = 50;
-const SUGGESTION_HISTORY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+import { SUGGESTION_HISTORY_LIMIT, SUGGESTION_HISTORY_AGE_MS } from './suggestionHistory';
+export { SUGGESTION_HISTORY_LIMIT };
 
 /** Keep display history separate from preference feedback: seeing an item is not a rejection. */
 export function recordSuggestionShown(
@@ -40,6 +50,61 @@ export function generateCandidatePool(
       rationale: 'From your personal sources.',
     })),
   ];
+}
+
+function readingSource([slug, title, url, category, description, durationEstimateMinutes]: ReadingSource,
+  readingMode: ReadingMode): RecommendationCandidate {
+  return {
+    id: `source:${readingMode}:${slug}`, title, url, category, description, durationEstimateMinutes,
+    readingMode, tags: [category], kind: 'web', sourceType: 'curated_web', recurrence: 'ongoing',
+    rationale: description,
+  };
+}
+
+export function buildReadingLibraries(personalSources: PersonalSource[] = []) {
+  const libraries = {
+    light: [...LIGHT_BUSINESS, ...LIGHT_CULTURE, ...LIGHT_MARKETS, ...LIGHT_DISCOVERIES, ...LIGHT_IDEAS]
+      .map(item => readingSource(item, 'light')),
+    long: [...LONG_BUSINESS, ...LONG_READS, ...LONG_IDEAS, ...LONG_SOCIETY, ...LONG_INDUSTRY]
+      .map(item => readingSource(item, 'long')),
+  };
+  const urls = new Set([...libraries.light, ...libraries.long].map(item => new URL(item.url!).href));
+  for (const source of normalizePersonalSources(personalSources)) {
+    if (urls.has(source.url)) continue;
+    urls.add(source.url);
+    const readingMode = source.durationEstimateMinutes <= 5 ? 'light' : 'long';
+    libraries[readingMode].push({
+      ...source, id: `personal:${source.id}`, category: source.category || 'My sources',
+      readingMode, kind: 'web', sourceType: 'personal', recurrence: 'ongoing', rationale: 'From your sources.',
+    });
+  }
+  return libraries;
+}
+
+export function rankReadingSources(sources: RecommendationCandidate[], prefs: LearnedPreferences, time: TimeOfDayBucket) {
+  const now = Date.now();
+  const byId = new Map(sources.map(idea => [idea.id, idea]));
+  const recent = (prefs.recentShown ?? [])
+    .filter(entry => entry.timestamp > now - SUGGESTION_HISTORY_AGE_MS && byId.has(entry.id))
+    .map(entry => byId.get(entry.id)!);
+  // After a full rotation, let preferences reorder the least recently shown third.
+  const cooldown = new Map(recent.map((idea, index) => [
+    idea.id, 1 + Math.max(0, Math.ceil(sources.length * 2 / 3) - index),
+  ]));
+  const rejected = new Set(prefs.recentRejections
+    .filter(entry => entry.timestamp > now - 7200000).map(entry => entry.id));
+
+  return sources.map(idea => {
+    const affinity = Math.tanh((scoreCandidate(idea, prefs, time) - 6) / 8);
+    const sameSubject = recent[0]?.category === idea.category;
+    const ease = idea.readingMode === 'light' ? (4 - idea.durationEstimateMinutes) * 0.15 : 0;
+    const score = affinity + ease + Math.random() - (sameSubject ? 1.5 : 0);
+    return { ...idea, score };
+  }).sort((a, b) =>
+    Number(rejected.has(a.id)) - Number(rejected.has(b.id)) ||
+    (cooldown.get(a.id) ?? 0) - (cooldown.get(b.id) ?? 0) ||
+    b.score - a.score
+  );
 }
 
 export function scoreCandidate(
@@ -156,7 +221,7 @@ export function recordApproval(
 ): LearnedPreferences {
   const newCategoryWeights = { ...prevPrefs.categoryWeights };
   const newTagWeights = { ...prevPrefs.tagWeights };
-  const newTimeAffinity = { ...prevPrefs.timeOfDayAffinity };
+  const newTimeAffinity = { ...prevPrefs.timeOfDayAffinity, [timeOfDay]: { ...prevPrefs.timeOfDayAffinity[timeOfDay] } };
 
   const categoryKey = candidate.category || candidate.folderName || candidate.folderId;
 
@@ -192,7 +257,7 @@ export function recordRejection(
 ): LearnedPreferences {
   const newCategoryWeights = { ...prevPrefs.categoryWeights };
   const newTagWeights = { ...prevPrefs.tagWeights };
-  const newTimeAffinity = { ...prevPrefs.timeOfDayAffinity };
+  const newTimeAffinity = { ...prevPrefs.timeOfDayAffinity, [timeOfDay]: { ...prevPrefs.timeOfDayAffinity[timeOfDay] } };
 
   const categoryKey = candidate.category || candidate.folderName || candidate.folderId;
 

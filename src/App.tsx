@@ -13,6 +13,7 @@ import {
 import { 
   AppData, 
   RecommendationCandidate,
+  ReadingMode,
   PersonalSource,
   StarredSuggestion,
   PetSettings,
@@ -44,6 +45,7 @@ import { readResume, writeResume } from './components/Dashboard/focusResume';
 import { TaskPreviewPopUp } from './components/Tasks/TaskPreviewPopUp';
 import { isTaskDialogOpen, type TaskDialogTrigger } from './components/Tasks/TaskDialog';
 import { SmartSuggestionCard } from './components/Dashboard/SmartSuggestionCard';
+import { ReadingDirectory, ReadingSwitch } from './components/Dashboard/ReadingLibrary';
 import LaunchpadPet from './components/Pet/LaunchpadPet';
 import { usePetController } from './components/Pet/usePetController';
 import { petTierForStreak, petTaskChanges } from './utils/petState';
@@ -400,14 +402,16 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     });
     return () => { cancelled = true; };
   }, []);
-  const candidatePool = useMemo(() => recommender?.generateCandidatePool(undefined, undefined, appData.personalSources), [recommender, appData.personalSources]);
-
-  const [selectedSuggestionId, setSelectedSuggestionId] = useState<string | null>(null);
+  const libraries = useMemo(() => recommender?.buildReadingLibraries(appData.personalSources), [recommender, appData.personalSources]);
+  const [readingMode, setReadingMode] = useState<ReadingMode>('light');
+  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const [readingSelections, setReadingSelections] = useState<Partial<Record<ReadingMode, string>>>({});
+  const selectedSuggestionId = readingSelections[readingMode];
 
   const rankedSuggestions = useMemo(() => {
-    if (!recommender || !candidatePool) return [];
-    return recommender.getRankedRecommendations(candidatePool, appData.learnedPreferences, timeOfDay, candidatePool.length || 50, appData.completedSuggestions);
-  }, [recommender, candidatePool, appData.learnedPreferences, appData.completedSuggestions, timeOfDay]);
+    if (!recommender || !libraries) return [];
+    return recommender.rankReadingSources(libraries[readingMode], appData.learnedPreferences, timeOfDay);
+  }, [recommender, libraries, appData.learnedPreferences, timeOfDay, readingMode]);
 
   const currentSuggestion = useMemo(() => {
     if (rankedSuggestions.length === 0) return null;
@@ -415,8 +419,10 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   }, [rankedSuggestions, selectedSuggestionId]);
 
   useEffect(() => {
-    if (currentSuggestion && currentSuggestion.id !== selectedSuggestionId) setSelectedSuggestionId(currentSuggestion.id);
-  }, [currentSuggestion, selectedSuggestionId]);
+    if (currentSuggestion && currentSuggestion.id !== selectedSuggestionId) {
+      setReadingSelections(prev => ({ ...prev, [readingMode]: currentSuggestion.id }));
+    }
+  }, [currentSuggestion, selectedSuggestionId, readingMode]);
   const lastRecordedSuggestion = useRef<string | null>(null);
   const [suggestionViewport, setSuggestionViewport] = useState(() => ({
     desktop: window.innerWidth >= 768,
@@ -431,7 +437,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       document.removeEventListener('visibilitychange', update);
     };
   }, []);
-  const suggestionVisible = isSparkIdeaModalOpen || (!quiet && !sidebarCollapsed && suggestionViewport.desktop);
+  const suggestionVisible = isSparkIdeaModalOpen ? !directoryOpen : !quiet && !sidebarCollapsed && suggestionViewport.desktop;
   useEffect(() => {
     if (!recommender || !currentSuggestion || !suggestionVisible || !suggestionViewport.visible) return;
     if (lastRecordedSuggestion.current === currentSuggestion.id) return;
@@ -442,8 +448,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
   const handleNextSuggestion = useCallback(() => {
     const next = rankedSuggestions.find(item => item.id !== currentSuggestion?.id);
-    if (next) setSelectedSuggestionId(next.id);
-  }, [rankedSuggestions, currentSuggestion]);
+    if (next) setReadingSelections(prev => ({ ...prev, [readingMode]: next.id }));
+  }, [rankedSuggestions, currentSuggestion, readingMode]);
 
   const handleRejectSuggestion = useCallback((candidate: RecommendationCandidate) => {
     if (!recommender) return;
@@ -458,19 +464,19 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     if (!recommender) return;
     setAppData((prev) => ({
       ...prev,
-      learnedPreferences: recommender.recordApproval(prev.learnedPreferences, candidate, timeOfDay),
+      learnedPreferences: recommender.recordApproval(
+        recommender.recordSuggestionShown(prev.learnedPreferences, candidate.id), candidate, timeOfDay),
     }));
     if (candidate.url) {
       window.open(candidate.url, '_blank', 'noopener,noreferrer');
     }
-    handleNextSuggestion();
-  }, [recommender, timeOfDay, handleNextSuggestion]);
+    if (candidate.id === currentSuggestion?.id) handleNextSuggestion();
+  }, [recommender, timeOfDay, handleNextSuggestion, currentSuggestion]);
 
-  const handleCompleteSuggestion = useCallback((candidate: RecommendationCandidate) => {
-    if (candidate.recurrence !== 'one-time') return;
-    setAppData(prev => ({ ...prev, completedSuggestions: { ...prev.completedSuggestions, [candidate.id]: Date.now() } }));
-  }, []);
-  const completedExperiences = (candidatePool ?? []).filter(item => item.recurrence === 'one-time' && appData.completedSuggestions?.[item.id]);
+  // Preserve access to completed projects without mixing them into either rotation.
+  const completedExperiences = useMemo(() => recommender?.generateCandidatePool().filter(
+    item => item.recurrence === 'one-time' && appData.completedSuggestions?.[item.id]) ?? [],
+  [recommender, appData.completedSuggestions]);
 
   const starredSuggestions = appData.starredSuggestions ?? [];
   const starredSuggestionIds = useMemo(
@@ -740,7 +746,10 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     setActiveView('growth');
   }, []);
   const handleOpenStarredSites = useCallback(() => setIsStarredSitesOpen(true), []);
-  const handleOpenSparkIdea = useCallback(() => setIsSparkIdeaModalOpen(true), []);
+  const handleOpenSparkIdea = useCallback(() => {
+    setDirectoryOpen(false);
+    setIsSparkIdeaModalOpen(true);
+  }, []);
   const handleOpenSources = useCallback(() => setIsSourcesOpen(true), []);
   const handleToggleScratchpad = useCallback(() => setIsQuickNotesOpen(open => !open), []);
   const handleCloseQuickAdd = useCallback(() => setIsQuickAddTaskOpen(false), []);
@@ -1012,6 +1021,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           gamification={appData.gamification}
           castleActive={!!appData.castleEconomy}
           suggestionCandidate={currentSuggestion}
+          readingMode={readingMode}
+          onReadingModeChange={setReadingMode}
           onApproveSuggestion={handleApproveSuggestion}
           onRejectSuggestion={handleRejectSuggestion}
           onNextSuggestion={handleNextSuggestion}
@@ -1245,7 +1256,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              aria-label="Focus inspiration and ideas" className="lp-ideas relative w-full max-w-lg bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl shadow-modal overflow-hidden z-[101] p-5"
+              aria-label="Spark idea" className="lp-ideas relative w-full max-w-lg bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl shadow-modal overflow-hidden z-[101] p-5"
             >
               <div className="flex items-center justify-between mb-3 pb-2 border-b border-serene-border-light/60 dark:border-serene-border-dark/60">
                 <div className="flex items-center gap-2">
@@ -1253,18 +1264,20 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                     <Lightbulb className="w-4 h-4" />
                   </div>
                   <h3 className="text-sm font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                    Focus Inspiration & Ideas
+                    Reading suggestions
                   </h3>
                 </div>
                 <button
                   onClick={handleCloseSparkIdea}
+                  aria-label="Close suggestions"
                   className="p-1.5 rounded-lg text-serene-text-muted hover:text-serene-text-primary hover:bg-black/5 dark:hover:bg-white/10"
                 >
                   <CloseIcon className="w-4 h-4" />
                 </button>
               </div>
 
-              <SmartSuggestionCard
+              <ReadingSwitch mode={readingMode} onChange={setReadingMode} />
+              {!directoryOpen && <SmartSuggestionCard
                 candidate={currentSuggestion}
                 onApprove={(c) => {
                   handleApproveSuggestion(c);
@@ -1272,13 +1285,15 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                 }}
                 onReject={handleRejectSuggestion}
                 onNext={handleNextSuggestion}
-                onComplete={handleCompleteSuggestion}
                 isStarred={Boolean(currentSuggestion && starredSuggestionIds.has(currentSuggestion.id))}
                 onToggleStar={handleToggleStarSuggestion}
                 approvalsCount={appData.learnedPreferences.approvalsCount}
                 rejectionsCount={appData.learnedPreferences.rejectionsCount}
-              />
-              {completedExperiences.length > 0 && (
+              />}
+              {libraries && <ReadingDirectory key={readingMode} sources={libraries[readingMode]}
+                open={directoryOpen} onToggle={() => setDirectoryOpen(open => !open)}
+                onOpen={source => { handleApproveSuggestion(source); handleCloseSparkIdea(); }} />}
+              {readingMode === 'long' && completedExperiences.length > 0 && (
                 <details className="mt-4 border-t border-serene-border-light dark:border-serene-border-dark pt-3 text-sm">
                   <summary className="cursor-pointer font-semibold">Completed experiences ({completedExperiences.length})</summary>
                   <ul className="mt-2 space-y-3">

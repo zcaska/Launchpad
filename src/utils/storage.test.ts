@@ -145,6 +145,16 @@ const mockStorage = new MockLocalStorage();
   assertEqual(migrated.links?.length ?? 0, 0, 'Links are cleanly removed in v3');
 }
 
+// A reload partway through both libraries must not truncate history at the old 150-source cap.
+{
+  mockStorage.clear();
+  const recentShown = Array.from({ length: 300 }, (_, index) => ({
+    id: `source:${index % 2 ? 'light' : 'long'}:${index}`, timestamp: Date.now() - index,
+  }));
+  saveAppData({ ...DEFAULT_SEED_DATA, learnedPreferences: { ...DEFAULT_SEED_DATA.learnedPreferences, recentShown } });
+  assertEqual(loadAppData().learnedPreferences.recentShown?.length, recentShown.length, 'Full reading rotation survives reloading');
+}
+
 // 3. Test QuotaExceededError detection and self-healing
 {
   mockStorage.clear();
@@ -236,7 +246,10 @@ const mockStorage = new MockLocalStorage();
     source: 'ticktick' as const, ticktickTaskId: 'remote-1',
     ticktickProjectId: 'project-1', ticktickLastModified: 2000,
     syncStatus: 'synced' as const,
-    subtasks: [{ id: 'sub-1', text: 'Read introduction', isDone: false }],
+    subtasks: [
+      { id: 'sub-1', text: 'Read introduction', isDone: false, durationMinutes: 25 },
+      { id: 'sub-2', text: 'Skim appendix', isDone: false, durationMinutes: 0 },
+    ],
   };
   saveAppData({ ...DEFAULT_SEED_DATA, quickNotes: [linkedTask] });
   const restored = loadAppData().quickNotes[0];
@@ -246,6 +259,8 @@ const mockStorage = new MockLocalStorage();
   assertEqual(mockStorage.getItem('launchpad_ticktick_settings_v1'), null, 'reload removes retired TickTick credentials');
   assertEqual(mockStorage.getItem('launchpad_gcal_token_v1'), null, 'reload removes retired calendar credentials');
   assertEqual(restored.subtasks?.[0].text, 'Read introduction', 'reload retains subtask text');
+  assertEqual(restored.subtasks?.[0].durationMinutes, 25, 'reload retains valid subtask durationMinutes');
+  assertEqual(restored.subtasks?.[1].durationMinutes, undefined, 'reload omits zero subtask durationMinutes');
 }
 
 // Test clearAllLocalData

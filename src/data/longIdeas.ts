@@ -1,0 +1,31 @@
+﻿import type { ReadingSource } from './readingSources';
+
+// Recurring, free-to-read long-form sections and archives. Times are typical visits.
+export const LONG_IDEAS: ReadingSource[] = [
+  ['behavioral-scientist', 'Behavioral Scientist', 'https://behavioralscientist.org/', 'Psychology', 'Research-based essays on judgment, habits, groups and how behavior changes.', 15],
+  ['the-transmitter', 'The Transmitter', 'https://www.thetransmitter.org/features/', 'Psychology', 'Features and perspectives on neuroscience, research culture and the brain.', 15],
+  ['undark', 'Undark Magazine', 'https://undark.org/stories/', 'Science', 'Reported features and essays on the human side of science and medicine.', 18],
+  ['astrobites', 'Astrobites', 'https://astrobites.org/', 'Science', 'Accessible explanations of astronomy research written by graduate students.', 10],
+  ['ars-technica-science', 'Ars Technica · Science', 'https://arstechnica.com/science/', 'Science', 'Clear, detailed reporting on scientific discoveries and the technology behind them.', 12],
+  ['engineering-com', 'Engineering.com', 'https://www.engineering.com/', 'Engineering', 'Industry features about manufacturing, design tools and engineering practice.', 12],
+  ['engineering-meta', 'Engineering at Meta', 'https://engineering.fb.com/', 'Engineering', 'Technical stories about the systems, products and infrastructure behind Meta.', 15],
+  ['deepmind-blog', 'Google DeepMind · Blog', 'https://deepmind.google/blog/', 'Science', 'Research stories about AI, games and the scientific questions behind new systems.', 15],
+  ['yc-library', 'Y Combinator · Startup Library', 'https://www.ycombinator.com/library', 'Startups', 'Founder lessons and practical essays from Y Combinator’s public startup archive.', 15],
+  ['first-round-review', 'First Round Review', 'https://review.firstround.com/', 'Startups', 'Detailed lessons from founders and operators on building early-stage companies.', 20],
+  ['nfx-essays', 'NFX · Essays', 'https://www.nfx.com/essays', 'Startups', 'Founder-focused essays on company building, networks and early growth.', 15],
+  ['a16z-ideas', 'Andreessen Horowitz', 'https://a16z.com/news-content/', 'Startups', 'Perspectives from builders on technology shifts, products and starting companies.', 15],
+  ['lit-hub', 'Literary Hub', 'https://lithub.com/', 'Literature', 'Literary essays, interviews and criticism from a wide range of writers and editors.', 12],
+  ['guernica-essays', 'Guernica · Essays', 'https://www.guernicamag.com/format/essay/', 'Humanities', 'Literary essays that bring personal experience into conversation with culture and society.', 20],
+  ['words-without-borders', 'Words Without Borders', 'https://wordswithoutborders.org/', 'Literature', 'Writing and interviews that open a window onto literature across languages and places.', 15],
+  ['yale-review', 'The Yale Review', 'https://yalereview.org/', 'Literature', 'Essays, criticism and literary writing from a long-running journal.', 20],
+  ['brevity-craft', 'Brevity · Craft Essays', 'https://brevitymag.com/craft-essays/', 'Writing', 'Concise nonfiction craft essays about voice, structure and the writing process.', 10],
+  ['bomb-magazine', 'BOMB Magazine', 'https://bombmagazine.org/', 'Arts', 'Artist-to-artist interviews and essays on visual art, literature and performance.', 20],
+  ['the-baffler', 'The Baffler', 'https://thebaffler.com/', 'Culture', 'Literary criticism and essays examining art, media and contemporary culture.', 15],
+  ['brooklyn-rail', 'The Brooklyn Rail', 'https://brooklynrail.org/', 'Arts', 'Interviews, essays and criticism across contemporary art, literature and performance.', 20],
+  ['hyperallergic', 'Hyperallergic', 'https://hyperallergic.com/', 'Arts', 'Independent criticism and reporting on art, museums and creative communities.', 12],
+  ['eflux-journal', 'e-flux Journal', 'https://www.e-flux.com/journal/', 'Arts', 'International essays and critical writing on contemporary art and visual culture.', 20],
+  ['places-journal', 'Places Journal', 'https://placesjournal.org/', 'Design', 'Long-form essays about architecture, landscapes and the design of public life.', 20],
+  ['design-observer', 'Design Observer', 'https://designobserver.com/', 'Design', 'Essays and criticism on graphic design, visual culture and the built environment.', 12],
+  ['emergence', 'Emergence Magazine', 'https://emergencemagazine.org/', 'Arts', 'Multimedia literary essays on ecology, culture and the relationship between people and nature.', 20],
+  ['terrain', 'Terrain.org', 'https://www.terrain.org/', 'Literature', 'A journal of place-based writing, essays and art about the natural world.', 15],
+];

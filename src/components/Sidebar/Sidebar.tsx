@@ -4,29 +4,15 @@ import {
   CaretLeft as ChevronLeft,
   CaretRight as ChevronRight,
   CheckSquare,
-  X,
   Compass,
   Trophy,
   CastleTurret,
   Lightbulb,
-  Sparkle as Sparkles,
-  ArrowClockwise as RotateCw,
-  ArrowSquareOut as ExternalLink,
-  Check,
-  Clock,
-  EnvelopeSimple as Mail,
-  Coffee,
-  Bank,
-  ChartLineUp,
-  Article,
-  GraduationCap,
-  Scales,
   BookOpenText,
-  Brain,
-  Headphones,
-  Code
 } from '@phosphor-icons/react';
-import { Folder, LinkItem, GamificationState, RecommendationCandidate } from '../../types';
+import { SmartSuggestionCard } from '../Dashboard/SmartSuggestionCard';
+import { Folder, LinkItem, GamificationState, RecommendationCandidate, ReadingMode } from '../../types';
+import { ReadingSwitch } from '../Dashboard/ReadingLibrary';
 import { getHeroById } from '../../data/heroRoster';
 import { getCurrentSubLevel } from '../../utils/gamification';
 
@@ -40,6 +26,8 @@ export interface SidebarProps {
   castleActive?: boolean;
   userEmail?: string;
   suggestionCandidate?: RecommendationCandidate | null;
+  readingMode?: ReadingMode;
+  onReadingModeChange?: (mode: ReadingMode) => void;
   onApproveSuggestion?: (candidate: RecommendationCandidate) => void;
   onRejectSuggestion?: (candidate: RecommendationCandidate) => void;
   onNextSuggestion?: () => void;
@@ -81,6 +69,8 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
   gamification,
   castleActive = false,
   suggestionCandidate,
+  readingMode,
+  onReadingModeChange,
   onApproveSuggestion,
   onRejectSuggestion,
   onNextSuggestion,
@@ -108,47 +98,6 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
       ? `Lvl ${activeHero.level}.${subLevelInfo.currentStage.stage}`
       : `Lvl ${activeHero.level}`
     : 'Lvl 1.1';
-
-  const getSuggestionIcon = (cand: RecommendationCandidate) => {
-    const text = (cand.title + ' ' + (cand.category || '') + ' ' + (cand.tags || []).join(' ')).toLowerCase();
-    if (cand.category === 'Finance' || text.includes('finance') || text.includes('investing') || text.includes('markets')) {
-      return <Bank className="w-4.5 h-4.5 text-emerald-500" />;
-    }
-    if (cand.category === 'Economics' || text.includes('economics') || text.includes('trade')) {
-      return <ChartLineUp className="w-4.5 h-4.5 text-teal-500" />;
-    }
-    if (cand.category === 'Journalism' || text.includes('journalism') || text.includes('investigative') || text.includes('news')) {
-      return <Article className="w-4.5 h-4.5 text-blue-500" />;
-    }
-    if (cand.category === 'Academia' || text.includes('courseware') || text.includes('lecture') || text.includes('university')) {
-      return <GraduationCap className="w-4.5 h-4.5 text-indigo-500" />;
-    }
-    if (cand.category === 'Philosophy' || text.includes('philosophy') || text.includes('ethics') || text.includes('rationality')) {
-      return <Scales className="w-4.5 h-4.5 text-purple-500" />;
-    }
-    if (cand.category === 'Literature' || text.includes('book') || text.includes('reading') || text.includes('literature') || text.includes('poetry')) {
-      return <BookOpenText className="w-4.5 h-4.5 text-amber-500" />;
-    }
-    if (cand.category === 'Psychology' || text.includes('psychology') || text.includes('neuroscience') || text.includes('brain') || text.includes('behavior')) {
-      return <Brain className="w-4.5 h-4.5 text-rose-500" />;
-    }
-    if (cand.category === 'Focus' && (text.includes('audio') || text.includes('sound') || text.includes('lofi') || text.includes('noise'))) {
-      return <Headphones className="w-4.5 h-4.5 text-amber-500" />;
-    }
-    if (cand.category === 'Technology' || cand.category === 'Engineering' || text.includes('code') || text.includes('tech')) {
-      return <Code className="w-4.5 h-4.5 text-slate-500" />;
-    }
-    if (text.includes('mail') || text.includes('inbox')) return <Mail className="w-4.5 h-4.5 text-sky-500" />;
-    if (text.includes('posture') || text.includes('hydrate') || text.includes('breath') || text.includes('coffee') || text.includes('water')) {
-      return <Coffee className="w-4.5 h-4.5 text-emerald-500" />;
-    }
-    if (text.includes('walk') || text.includes('outside') || text.includes('optic flow')) {
-      return <Compass className="w-4.5 h-4.5 text-teal-500" />;
-    }
-    return <Sparkles className="w-4.5 h-4.5 text-amber-500" />;
-  };
-
-  const isHabit = suggestionCandidate?.kind === 'habit' || !suggestionCandidate?.url;
 
   return (
     <>
@@ -313,85 +262,16 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
           <div className="flex-1 flex flex-col justify-start min-h-0">
             {!isCollapsed ? (
               suggestionCandidate ? (
-                <div className="rounded-2xl bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 p-3.5 flex flex-col justify-between shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="p-1.5 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                        {getSuggestionIcon(suggestionCandidate)}
-                      </span>
-                      <span className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                        Focus Spark
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {onNextSuggestion && (
-                        <button
-                          type="button"
-                          onClick={onNextSuggestion}
-                          title="Shuffle next suggestion (no penalty)"
-                          aria-label="Shuffle next suggestion"
-                          className="p-1 rounded-md text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition-colors cursor-pointer"
-                        >
-                          <RotateCw className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-serene-text-muted">
-                        <Clock className="w-3.5 h-3.5" />
-                        {suggestionCandidate.durationEstimateMinutes}m
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h4 className="text-sm font-bold text-serene-text-primary dark:text-serene-text-darkPrimary leading-snug line-clamp-2">
-                      {suggestionCandidate.title}
-                    </h4>
-                    {suggestionCandidate.description && (
-                      <p className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 line-clamp-2 leading-relaxed">
-                        {suggestionCandidate.description}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-amber-500/15">
-                    <button type="button" onClick={onManageSources} className="px-2 py-1.5 rounded-lg text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary hover:bg-stone-200/60 dark:hover:bg-stone-800/60">My sources</button>
-                    <button
-                      type="button"
-                      onClick={onNextSuggestion || (() => onRejectSuggestion?.(suggestionCandidate))}
-                      title="Next focus suggestion without penalty"
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary hover:bg-stone-200/60 dark:hover:bg-stone-800/60 transition-colors flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <RotateCw className="w-3.5 h-3.5" />
-                      <span>Next Idea</span>
-                    </button>
-                    <div className="flex items-center gap-1">
-                      {onRejectSuggestion && (
-                        <button
-                          type="button"
-                          onClick={() => onRejectSuggestion(suggestionCandidate)}
-                          title="Don't suggest this again (dislike)"
-                          aria-label="Don't suggest this again"
-                          className="p-1.5 rounded-lg text-xs font-medium text-serene-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onApproveSuggestion?.(suggestionCandidate);
-                          if (suggestionCandidate.url) {
-                            window.open(suggestionCandidate.url, '_blank', 'noopener,noreferrer');
-                          }
-                        }}
-                        title={isHabit ? "Commit to this habit" : "Open resource"}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-serene-primary hover:bg-serene-primary-hover text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                      >
-                        {isHabit ? <Check className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
-                        <span>{isHabit ? "I'll do this" : "Open"}</span>
-                      </button>
-                    </div>
-                  </div>
+                <div className="rounded-2xl bg-amber-500/5 border border-amber-500/20 p-3">
+                  {readingMode && onReadingModeChange && <ReadingSwitch mode={readingMode} onChange={onReadingModeChange} />}
+                  <SmartSuggestionCard compact candidate={suggestionCandidate}
+                    onApprove={item => onApproveSuggestion?.(item)}
+                    onReject={item => onRejectSuggestion?.(item)}
+                    onNext={onNextSuggestion} />
+                  <button type="button" onClick={onManageSources}
+                    className="w-full pt-2 border-t border-amber-500/15 text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary hover:underline">
+                    My sources
+                  </button>
                 </div>
               ) : (
                 <div className="p-4 text-center rounded-2xl border border-dashed border-serene-border-light dark:border-serene-border-dark text-xs text-serene-text-muted">

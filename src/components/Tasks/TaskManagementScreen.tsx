@@ -467,16 +467,15 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
             </div>
           </div>
 
-          {/* Badges & Links Row: Unified, compact, wrapping cleanly */}
           {hasMetadata && (
-            <div className="task-card-metadata flex flex-wrap items-center gap-1.5 text-xs">
+            <div className="task-card-metadata">
               {task.priority && (
                 <span className="task-priority">{task.priority}</span>
               )}
               <div className="task-facts">
                 {/* Estimated Time Badge */}
-                {effectiveDuration && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono font-medium bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border border-serene-border-light dark:border-serene-border-dark">
+                {!!effectiveDuration && (
+                  <span className="task-duration max-md:font-mono font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary">
                     <Clock className="w-3 h-3 text-serene-text-muted" />
                     {formatMinutesToHours(effectiveDuration)}
                   </span>
@@ -484,13 +483,18 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
 
                 {castleActive && (
                   <span title={cashEstimate ? 'Estimated cash value. Earnings use the actual time you report.' : 'Add an estimated duration to see the cash value.'}
-                    className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-300">
+                    className="task-earnings text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-300">
                     {cashEstimate ? (
                       <>
                         <Money size={15} aria-hidden="true" />
                         {cashEstimate.replace(/^\$/, '')}
                       </>
-                    ) : 'Add time estimate for cash value'}
+                    ) : (
+                      <>
+                        <span className="md:sr-only">Add time estimate for cash value</span>
+                        <span aria-hidden="true" className="hidden md:inline text-serene-text-muted">—</span>
+                      </>
+                    )}
                   </span>
                 )}
 
@@ -519,39 +523,24 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
 
           {/* Subtasks Checklist Section */}
           {subtasks.length > 0 && (
-            <div className="task-checklist pt-2 border-t border-serene-border-light/50 dark:border-serene-border-dark/50">
+            <div className="task-checklist">
               <button
                 type="button"
                 aria-expanded={Boolean(expandedChecklists[task.id])}
                 aria-controls={"task-checklist-" + task.id}
                 onClick={() => setExpandedChecklists((current) => ({ ...current, [task.id]: !current[task.id] }))}
-                className="flex min-h-10 w-full items-center gap-2 text-left text-sm md:hidden"
+                className="flex min-h-10 w-full items-center gap-2 text-left text-sm"
               >
                 <span>Checklist</span>
+                <span aria-hidden="true" className="task-checklist-progress">
+                  <span style={{ width: `${(completedSubtasks / subtasks.length) * 100}%` }} />
+                </span>
                 <span className="mobile-metadata text-[13px]">{completedSubtasks} / {subtasks.length}</span>
                 <CaretDown aria-hidden="true" className={expandedChecklists[task.id] ? "ml-auto rotate-180" : "ml-auto"} />
               </button>
-              <div className="hidden md:flex items-center justify-between text-xs font-semibold text-serene-text-muted mb-1.5">
-                <span className="flex items-center gap-1">
-                  Checklist
-                </span>
-                <div className="flex items-center gap-2">
-                  <div className="w-14 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark h-1 rounded-full overflow-hidden">
-                    <div
-                      className="bg-serene-primary dark:bg-serene-primary-dark h-full transition-all duration-300"
-                      style={{
-                        width: `${(completedSubtasks / subtasks.length) * 100}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="font-mono text-[11px]">
-                    {completedSubtasks}/{subtasks.length} done
-                  </span>
-                </div>
-              </div>
 
               {/* Subtasks checklist items */}
-              <div id={"task-checklist-" + task.id} className={expandedChecklists[task.id] ? "space-y-1" : "hidden space-y-1 md:block"}>
+              <div id={"task-checklist-" + task.id} className={expandedChecklists[task.id] ? "space-y-1" : "hidden"}>
                 {subtasks.map((st) => (
                   <button
                     key={st.id}
