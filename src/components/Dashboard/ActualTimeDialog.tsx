@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { QuickNote } from '../../types';
-import { DurationDial, type DurationUnit } from '../Common/DurationDial';
+import type { DurationUnit } from '../Common/DurationDial';
+import { CombinedDurationDial } from '../Common/CombinedDurationDial';
 
 interface ActualTimeDialogProps {
   tasks: QuickNote[];
@@ -118,9 +119,15 @@ export function ActualTimeDialog({
                   {value === undefined ? 'No duration selected' : `${hours} h ${minutes} min`}
                 </output>
                 {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
-                <div className="mt-2 flex flex-wrap justify-center gap-3">
-                  <DurationDial unit="hours" value={fields.hours} maximum={Math.floor((maxMinutes - minutes) / 60)} onChange={next => select('hours', next)} />
-                  <DurationDial unit="minutes" value={fields.minutes} maximum={maxMinutes - hours * 60} onChange={next => select('minutes', next)} />
+                <div className="mt-3 flex justify-center">
+                  <CombinedDurationDial
+                    hours={fields.hours}
+                    minutes={fields.minutes}
+                    maxHours={Math.floor((maxMinutes - minutes) / 60)}
+                    maxMinutes={maxMinutes - hours * 60}
+                    onHoursChange={next => select('hours', next)}
+                    onMinutesChange={next => select('minutes', next)}
+                  />
                 </div>
               </fieldset>
             );

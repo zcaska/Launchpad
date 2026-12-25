@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatMinutesToHours } from '../../utils/timeBudget';
 import { MAX_ESTIMATED_MINUTES, updateEstimatedHours, updateEstimatedMinutes } from '../../utils/estimatedDuration';
-import { DurationDial } from './DurationDial';
+import { CombinedDurationDial } from './CombinedDurationDial';
 
 interface EstimatedDurationPickerProps {
   minutes: number;
@@ -51,18 +51,14 @@ export function EstimatedDurationPicker({ minutes, onChange, label = 'Estimated 
             Done
           </button>
         </div>
-        <div className="mt-4 flex max-h-[70dvh] flex-wrap items-start justify-center gap-3 overflow-y-auto sm:gap-4">
-          <DurationDial
-            unit="hours"
-            value={String(hours)}
-            maximum={Math.floor((maxMinutes - minutePart) / 60)}
-            onChange={value => onChange(updateEstimatedHours(minutes, Number(value)))}
-          />
-          <DurationDial
-            unit="minutes"
-            value={String(minutePart)}
-            maximum={Math.min(59, maxMinutes - hours * 60)}
-            onChange={value => onChange(updateEstimatedMinutes(minutes, Math.min(59, Number(value))))}
+        <div className="mt-4 flex max-h-[70dvh] justify-center overflow-y-auto">
+          <CombinedDurationDial
+            hours={String(hours)}
+            minutes={String(minutePart)}
+            maxHours={Math.floor((maxMinutes - minutePart) / 60)}
+            maxMinutes={Math.min(59, maxMinutes - hours * 60)}
+            onHoursChange={value => onChange(updateEstimatedHours(minutes, Number(value)))}
+            onMinutesChange={value => onChange(updateEstimatedMinutes(minutes, Math.min(59, Number(value))))}
           />
         </div>
       </dialog>

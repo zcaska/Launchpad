@@ -41,19 +41,141 @@ export type TodayProps = {
   onIdea: () => void;
 };
 
-function Capacity({ time, load, onTasks }: Pick<TodayProps, 'time' | 'load' | 'onTasks'>) {
+const PRIORITY_PALETTES: Record<string, string[]> = {
+  urgent: ['#e05252', '#f07167', '#c43e4b', '#ff8b7b'],
+  high:   ['#e08e36', '#f2a65a', '#c8712b', '#f4c078'],
+  medium: ['#248f7d', '#2ea89c', '#3b7ea1', '#5bb8a7'],
+  low:    ['#6b82a8', '#8398bd', '#566d91', '#9db0cf'],
+};
+
+function segmentColor(priority: QuickNote['priority'] | undefined, indexInPriority: number) {
+  const palette = PRIORITY_PALETTES[priority ?? 'medium'] ?? PRIORITY_PALETTES.medium;
+  return palette[indexInPriority % palette.length];
+}
+
+function Capacity({ time, load, tasks, activeId, onSelect, onTasks }: Pick<TodayProps, 'time' | 'load' | 'onTasks' | 'onSelect'> & {
+  tasks: QuickNote[];
+  activeId?: string;
+}) {
   const free = time.totalMinutes - load.pendingMinutes;
-  const fraction = Math.min(1, load.pendingMinutes / Math.max(time.totalMinutes, 1));
+  const over = free < 0;
+  const scaleTotal = Math.max(time.totalMinutes, load.pendingMinutes, 1);
+  const budgetMark = over ? (time.totalMinutes / scaleTotal) * 100 : null;
+
+  const MAX_INDIVIDUAL = tasks.length <= 5 ? tasks.length : 4;
+  const visibleTasks = tasks.slice(0, MAX_INDIVIDUAL);
+  const overflowTasks = tasks.slice(MAX_INDIVIDUAL);
+  const overflowMinutes = overflowTasks.reduce((sum, t) => sum + (t.durationMinutes || 30), 0);
+  const taskMinutesSum = tasks.reduce((sum, t) => sum + (t.durationMinutes || 30), 0);
+  const extraMinutes = Math.max(0, load.pendingMinutes - taskMinutesSum);
+
+  const priorityCounts: Record<string, number> = {};
+  const segments: Array<{
+    key: string;
+    label: string;
+    minutes: number;
+    color: string;
+    taskId?: string;
+    isActive?: boolean;
+  }> = visibleTasks.map(t => {
+    const key = t.priority ?? 'medium';
+    const count = priorityCounts[key] ?? 0;
+    priorityCounts[key] = count + 1;
+    return {
+      key: t.id,
+      label: t.text,
+      minutes: t.durationMinutes || 30,
+      color: segmentColor(t.priority, count),
+      taskId: t.id,
+      isActive: t.id === activeId,
+    };
+  });
+
+  if (overflowMinutes > 0) {
+    segments.push({
+      key: 'overflow',
+      label: `${overflowTasks.length} more task${overflowTasks.length === 1 ? '' : 's'}`,
+      minutes: overflowMinutes,
+      color: 'var(--sub)',
+    });
+  }
+  if (extraMinutes > 0) {
+    segments.push({
+      key: 'focus-extra',
+      label: 'Daily focus',
+      minutes: extraMinutes,
+      color: 'var(--accent)',
+    });
+  }
+
   return <section className="lp-capacity" aria-label="Time budget">
     <h3><Clock size={20} />Time budget</h3>
     {time.isDayOff && <p className="text-xs">Today is a day off. You can change workdays in Settings.</p>}
-    <div className="lp-net"><strong>{formatMinutesToHours(Math.abs(free))}</strong> {free < 0 ? 'over budget' : 'to spare'}</div>
-    <div className="lp-meter" aria-hidden="true"><span style={{width: (100 * fraction) + '%'}} data-over={free < 0}/></div>
+    <div className="lp-net"><strong>{formatMinutesToHours(Math.abs(free))}</strong> {over ? 'over budget' : 'to spare'}</div>
+
+    <div className="lp-meter-wrap">
+      <div className="lp-meter" role="group" aria-label="Planned task durations compared to available time">
+        {segments.map(seg => {
+          const width = Math.max(0, (seg.minutes / scaleTotal) * 100);
+          const label = `${seg.label} · ${formatMinutesToHours(seg.minutes)}`;
+          if (seg.taskId) {
+            return (
+              <button
+                key={seg.key}
+                type="button"
+                className="lp-meter-seg"
+                data-active={seg.isActive || undefined}
+                style={{ width: `${width}%`, backgroundColor: seg.color }}
+                title={label}
+                aria-label={`Focus on ${label}`}
+                onClick={() => onSelect(seg.taskId!)}
+              />
+            );
+          }
+          return (
+            <span
+              key={seg.key}
+              className="lp-meter-seg"
+              style={{ width: `${width}%`, backgroundColor: seg.color, opacity: 0.55 }}
+              title={label}
+            />
+          );
+        })}
+      </div>
+      {budgetMark !== null && (
+        <span
+          className="lp-meter-limit"
+          style={{ left: `${budgetMark}%` }}
+          title={`Available budget: ${time.formatted}`}
+          aria-hidden="true"
+        />
+      )}
+    </div>
+
+    {segments.length > 0 && (
+      <ul className="lp-breakdown" aria-label="Task time breakdown">
+        {segments.map(seg => (
+          <li key={seg.key}>
+            <span className="lp-breakdown-dot" style={{ backgroundColor: seg.color }} aria-hidden="true" />
+            <span className="lp-breakdown-name" data-active={seg.isActive || undefined}>{seg.label}</span>
+            <span className="lp-breakdown-time">{formatMinutesToHours(seg.minutes)}</span>
+          </li>
+        ))}
+        {!over && free > 0 && (
+          <li className="lp-breakdown-free">
+            <span className="lp-breakdown-dot lp-breakdown-dot--free" aria-hidden="true" />
+            <span className="lp-breakdown-name">Free time</span>
+            <span className="lp-breakdown-time">{formatMinutesToHours(free)}</span>
+          </li>
+        )}
+      </ul>
+    )}
+
     <dl>
       <div><dt>Work planned</dt><dd>{load.formattedPending}</dd></div>
       <div><dt>Time available</dt><dd>{time.formatted}</dd></div>
     </dl>
-    {free < 0 && <button className="lp-link" onClick={() => onTasks('Today')}>Review today’s plan <ArrowRight /></button>}
+    {over && <button className="lp-link" onClick={() => onTasks('Today')}>Review today’s plan <ArrowRight /></button>}
   </section>;
 }
 
@@ -194,7 +316,8 @@ export function Today(p: TodayProps) {
           <TaskLinks links={active.attachedUrls} variant="plain" />
         </div>}
         {checklist && active?.subtasks?.map(s => <button className="lp-step" key={s.id} aria-pressed={s.isDone} onClick={() => p.onStep(active.id,s.id)}>
-          {s.isDone ? <CheckCircle weight="fill"/> : <Circle/>}{s.text}</button>)}
+          {s.isDone ? <CheckCircle weight="fill"/> : <Circle/>}<span className="flex-1 text-left">{s.text}</span>
+          {s.durationMinutes ? <small className="ml-auto tabular-nums text-xs opacity-75">{formatMinutesToHours(s.durationMinutes)}</small> : null}</button>)}
         {!quiet && <div className="lp-deck">
           <section className="lp-queue" aria-label="Day plan">
             <div className="lp-section-title"><h3>{queue.length ? 'Up next' : upcoming.length ? 'Coming up' : 'Today’s list'}</h3>
@@ -220,7 +343,7 @@ export function Today(p: TodayProps) {
             </div>
             {!!done.length && <details><summary>Completed today ({done.length})</summary>{done.map(t => <button className="lp-step" key={t.id} onClick={e => onOpen(t.id,e.currentTarget)}><CheckCircle/>{t.text}</button>)}</details>}
           </section>
-          <Capacity time={p.time} load={load} onTasks={onTasks}/>
+          <Capacity time={p.time} load={load} tasks={ranked} activeId={active?.id} onSelect={choose} onTasks={onTasks}/>
         </div>}
       </>}
     </div>

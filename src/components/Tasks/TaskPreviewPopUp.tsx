@@ -2,6 +2,7 @@ import { useId, type RefObject } from 'react';
 import { CheckCircle, Circle, PencilSimple, NoteBlank, X } from '@phosphor-icons/react';
 import type { QuickNote } from '../../types';
 import { formatElapsed } from '../../utils/focusTimer';
+import { sumSubtaskMinutes } from '../../utils/estimatedDuration';
 import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
 import { formatTaskCountdown, parseTaskDeadline } from '../../utils/taskUrgency';
 import { formatEventDuration, formatEventTime, isSafeUrl } from '../../utils/textFormatting';
@@ -35,6 +36,8 @@ export function TaskPreviewPopUp({
   const createdAt = new Date(task.createdAt);
   const subtasks = task.subtasks ?? [];
   const completedSubtasks = subtasks.filter((subtask) => subtask.isDone).length;
+  const subtaskTotalMinutes = sumSubtaskMinutes(subtasks);
+  const effectiveDuration = subtaskTotalMinutes ?? task.durationMinutes;
   const links = task.attachedUrls?.filter((link) => isSafeUrl(link.url));
 
   return (
@@ -70,8 +73,10 @@ export function TaskPreviewPopUp({
               <dd className="font-semibold capitalize">{task.priority ?? 'Unspecified'}</dd>
             </div>
             <div>
-              <dt className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">Estimate</dt>
-              <dd className="font-semibold tabular-nums">{task.durationMinutes == null ? 'Unspecified' : formatEventDuration(task.durationMinutes)}</dd>
+              <dt className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                Estimate{subtaskTotalMinutes != null ? ' (sum of subtasks)' : ''}
+              </dt>
+              <dd className="font-semibold tabular-nums">{effectiveDuration == null ? 'Unspecified' : formatEventDuration(effectiveDuration)}</dd>
             </div>
             {cashEstimate && (
               <div>
@@ -129,7 +134,12 @@ export function TaskPreviewPopUp({
                       ? <CheckCircle size={16} className="mt-0.5 shrink-0 text-serene-primary dark:text-serene-primary-dark" aria-hidden="true" />
                       : <Circle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}
                     <span className="sr-only">{subtask.isDone ? 'Completed: ' : 'Pending: '}</span>
-                    <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{subtask.text}</span>
+                    <span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{subtask.text}</span>
+                    {subtask.durationMinutes ? (
+                      <span className="shrink-0 text-xs tabular-nums text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                        {formatEventDuration(subtask.durationMinutes)}
+                      </span>
+                    ) : null}
                   </li>
                 ))}
               </ul>

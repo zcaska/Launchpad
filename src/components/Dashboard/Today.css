@@ -95,11 +95,22 @@
 .lp-capacity h3 svg {color:var(--link)}
 .lp-net {display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px;font-size:14px;color:var(--sub);margin:4px 0 12px}
 .lp-net strong {font-size:clamp(24px,2.7cqw,34px);font-weight:600;color:var(--ink);letter-spacing:-.03em}
-.lp-meter {background:var(--muted);height:9px;border-radius:9px;overflow:hidden}
-.lp-meter span {display:block;height:100%;background:var(--accent);border-radius:9px}
-.lp-meter span[data-over=true]{background:#e49c65}
-.lp-capacity dl {margin-top:16px;font-size:14px}
-.lp-capacity dl div {display:flex;justify-content:space-between;margin-top:8px}
+.lp-meter-wrap {position:relative; width:100%}
+.lp-meter {display:flex; align-items:stretch; gap:2px; background:var(--muted); height:14px; border-radius:8px; padding:2px; overflow:hidden}
+.lp-meter-seg {display:block; height:100%; min-width:4px; border-radius:5px; border:0; padding:0; opacity:.82; transition:opacity .14s, transform .14s}
+button.lp-meter-seg:hover, button.lp-meter-seg:focus-visible {opacity:1; transform:scaleY(1.12)}
+.lp-meter-seg[data-active=true] {opacity:1; box-shadow:0 0 0 1.5px var(--paper), 0 0 0 3px var(--ink)}
+.lp-meter-limit {position:absolute; top:-3px; bottom:-3px; width:2px; border-radius:2px; background:#e06c5b; transform:translateX(-1px); pointer-events:none; box-shadow:0 0 0 1px var(--paper)}
+.lp-breakdown {list-style:none; margin:12px 0 0; padding:0; display:grid; gap:5px; font-size:12.5px}
+.lp-breakdown li {display:grid; grid-template-columns:8px minmax(0,1fr) auto; align-items:center; gap:8px}
+.lp-breakdown-dot {width:8px; height:8px; border-radius:3px}
+.lp-breakdown-dot--free {background:var(--muted); box-shadow:inset 0 0 0 1px var(--rule)}
+.lp-breakdown-name {min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--sub)}
+.lp-breakdown-name[data-active=true] {color:var(--ink); font-weight:600}
+.lp-breakdown-time {font-variant-numeric:tabular-nums; color:var(--ink); font-weight:500}
+.lp-breakdown-free .lp-breakdown-time {color:var(--sub); font-weight:400}
+.lp-capacity dl {margin-top:12px; padding-top:10px; border-top:1px solid var(--rule); font-size:13.5px}
+.lp-capacity dl div {display:flex; justify-content:space-between; margin-top:5px}
 .lp-capacity dt {color:var(--sub)}
 .lp-capacity dd {font-weight:600;font-variant-numeric:tabular-nums}
 .lp-today[data-quiet=true] .lp-inner {max-width:890px;padding-top:clamp(24px,10vh,120px)}
@@ -121,8 +132,10 @@
   .lp-capacity h3 {font-size:14px;justify-content:start}
   .lp-net {margin:0;font-size:12px;gap:5px}
   .lp-net strong {font-size:19px}
-  .lp-meter,.lp-capacity dl,.lp-capacity button {grid-column:1/-1}
-  .lp-capacity dl {display:flex;flex-wrap:wrap;justify-content:space-between;margin:0;font-size:12px}
+  .lp-meter-wrap,.lp-breakdown,.lp-capacity dl,.lp-capacity button {grid-column:1/-1}
+  .lp-meter-wrap {margin-top:8px}
+  .lp-breakdown {margin-top:8px; font-size:12px}
+  .lp-capacity dl {display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:8px;padding-top:8px;font-size:12px}
   .lp-capacity dl div {gap:6px}
 }
 @container today (max-width:610px) {

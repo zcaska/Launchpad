@@ -50,6 +50,7 @@ export interface Subtask {
   id: string;
   text: string;
   isDone: boolean;
+  durationMinutes?: number;
 }
 
 export interface QuickNote {

@@ -22,11 +22,14 @@ import { formatMinutesToHours } from '../../utils/timeBudget';
 import { taskPeriods, formatPeriodMinutes, addMonthsInclusive, type TaskPeriod } from '../../utils/taskPeriod';
 import type { TaskViewState } from './useTaskView';
 import { projectTaskList, selectTaskRows, taskDeadlineBadge, taskFilterTabs, taskTabCount, type FilterTab, type TaskRow } from './taskListProjection';
-import { staggerItemVariants, staggerContainerVariants } from '../../utils/motion';
+import { staggerContainerVariants } from '../../utils/motion';
+import { SwipeTaskRow } from './SwipeTaskRow';
+import { createPortal } from 'react-dom';
 import { SafeDescription } from '../Common/SafeDescription';
 import { TaskLinks } from './TaskLinks';
 import { TaskEditorDialog } from './TaskEditorDialog';
 import { EstimatedDurationPicker } from '../Common/EstimatedDurationPicker';
+import { sumSubtaskMinutes } from '../../utils/estimatedDuration';
 import { formatLocalYMD, projectDeadlineEditor } from './taskDeadlineEditor';
 import type { TaskDialogTrigger } from './TaskDialog';
 import type { TaskAction } from '../../utils/taskCompletion';
@@ -124,6 +127,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   // Subtasks form state
   const [formSubtasks, setFormSubtasks] = useState<Subtask[]>([]);
   const [subtaskInput, setSubtaskInput] = useState('');
+  const [subtaskDurationInput, setSubtaskDurationInput] = useState('');
+  const subtaskTotalMinutes = sumSubtaskMinutes(formSubtasks);
 
   // Quick stats
   const loadSummary = periodLoad;
@@ -207,6 +212,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     setUrlAddressInput('');
     setUrlError('');
     setSubtaskInput('');
+    setSubtaskDurationInput('');
     setIsFormOpen(true);
   }, []);
 
@@ -231,6 +237,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     setUrlAddressInput('');
     setUrlError('');
     setSubtaskInput('');
+    setSubtaskDurationInput('');
     setIsFormOpen(true);
   };
 
@@ -283,13 +290,28 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   // Add Subtask
   const handleAddSubtask = () => {
     if (!subtaskInput.trim()) return;
+    const parsedMinutes = parseInt(subtaskDurationInput, 10);
+    const durationMinutes = Number.isFinite(parsedMinutes) && parsedMinutes > 0 ? Math.min(525600, parsedMinutes) : undefined;
     const newSub: Subtask = {
       id: `sub-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       text: subtaskInput.trim(),
       isDone: false,
+      ...(durationMinutes !== undefined ? { durationMinutes } : {}),
     };
     setFormSubtasks([...formSubtasks, newSub]);
     setSubtaskInput('');
+    setSubtaskDurationInput('');
+  };
+
+  const handleUpdateSubtaskDuration = (id: string, raw: string) => {
+    const cleaned = raw.trim();
+    const parsed = cleaned === '' ? undefined : parseInt(cleaned, 10);
+    const nextDuration = parsed !== undefined && Number.isFinite(parsed) && parsed > 0
+      ? Math.min(525600, parsed)
+      : undefined;
+    setFormSubtasks(current => current.map(s =>
+      s.id === id ? { ...s, durationMinutes: nextDuration } : s
+    ));
   };
 
   const handleRemoveSubtask = (id: string) => {
@@ -304,7 +326,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     const fields = {
       text: formTitle.trim(),
       description: formDescription.trim() || undefined,
-      durationMinutes: formDuration,
+      durationMinutes: subtaskTotalMinutes ?? formDuration,
       priority: formPriority,
       deadline: deadlineFields.value,
       attachedUrls: formUrls.length > 0 ? formUrls : undefined,
@@ -327,8 +349,28 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     setIsFormOpen(false);
   };
 
-  // Direct In-Card Actions
+  const [deleted, setDeleted] = useState<{ task: QuickNote; index: number }[]>([]);
+  useEffect(() => {
+    if (!deleted.length) return;
+    const timeout = window.setTimeout(() => setDeleted([]), 8000);
+    return () => window.clearTimeout(timeout);
+  }, [deleted]);
+
+  const undoDeletion = () => {
+    onUpdateNotes(current => {
+      const restored = [...current];
+      for (const { task, index } of [...deleted].reverse()) {
+        if (!restored.some(note => note.id === task.id)) restored.splice(index, 0, task);
+      }
+      return restored;
+    });
+    setDeleted([]);
+  };
+
   const handleDeleteTask = (taskId: string) => {
+    const index = notes.findIndex(note => note.id === taskId);
+    if (index < 0) return;
+    setDeleted(previous => [...previous, { task: notes[index], index }]);
     onUpdateNotes(current => current.filter(note => note.id !== taskId));
   };
 
@@ -346,21 +388,17 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     const cashEstimate = castleActive ? formatTaskCashEstimate(task, now) : undefined;
     const subtasks = task.subtasks || [];
     const completedSubtasks = subtasks.filter((s) => s.isDone).length;
-    const hasMetadata = !!(castleActive || task.priority || task.durationMinutes || deadlineInfo || (task.attachedUrls && task.attachedUrls.length > 0));
+    const effectiveDuration = sumSubtaskMinutes(subtasks) ?? task.durationMinutes;
+    const hasMetadata = !!(castleActive || task.priority || effectiveDuration || deadlineInfo || (task.attachedUrls && task.attachedUrls.length > 0));
 
     return (
-      <motion.div
-        layout
+      <SwipeTaskRow
         key={task.id}
-        variants={staggerItemVariants}
-        onClick={(event) => {
-          if (!(event.target instanceof Element) || event.target.closest("button, a, input, label")) return;
-          if (window.getSelection()?.isCollapsed === false) return;
-          onViewTask(task.id, event.currentTarget.querySelector<HTMLButtonElement>('h3 button'));
-        }}
-        className="task-line group cursor-pointer" data-priority={task.priority} data-done={task.isDone}
+        task={task}
+        onView={trigger => onViewTask(task.id, trigger)}
+        onEdit={trigger => handleOpenEditForm(task, trigger)}
+        onDelete={() => handleDeleteTask(task.id)}
       >
-        <div className="task-line-body">
           {/* Top Row: Checkbox, Title & Actions */}
           <div className="task-line-head">
             <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0">
@@ -406,7 +444,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               </div>
             </div>
 
-            {/* Edit & Delete Actions: Always neatly pinned at top-right of card */}
+            {/* Also available to keyboard and screen reader users on phones. */}
             <div className="task-card-actions flex items-center">
               <button
                 type="button"
@@ -435,43 +473,44 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               {task.priority && (
                 <span className="task-priority">{task.priority}</span>
               )}
-              {/* Estimated Time Badge */}
-              {task.durationMinutes && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono font-medium bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border border-serene-border-light dark:border-serene-border-dark">
-                  <Clock className="w-3 h-3 text-serene-text-muted" />
-                  {formatMinutesToHours(task.durationMinutes)}
-                </span>
-              )}
+              <div className="task-facts">
+                {/* Estimated Time Badge */}
+                {effectiveDuration && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono font-medium bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border border-serene-border-light dark:border-serene-border-dark">
+                    <Clock className="w-3 h-3 text-serene-text-muted" />
+                    {formatMinutesToHours(effectiveDuration)}
+                  </span>
+                )}
 
-              {castleActive && (
-                <span title={cashEstimate ? 'Estimated cash value. Earnings use the actual time you report.' : 'Add an estimated duration to see the cash value.'}
-                  className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-300">
-                  {cashEstimate ? (
-                    <>
-                      <Money size={15} aria-hidden="true" />
-                      {cashEstimate.replace(/^\$/, '')}
-                    </>
-                  ) : 'Add time estimate for cash value'}
-                </span>
-              )}
+                {castleActive && (
+                  <span title={cashEstimate ? 'Estimated cash value. Earnings use the actual time you report.' : 'Add an estimated duration to see the cash value.'}
+                    className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-300">
+                    {cashEstimate ? (
+                      <>
+                        <Money size={15} aria-hidden="true" />
+                        {cashEstimate.replace(/^\$/, '')}
+                      </>
+                    ) : 'Add time estimate for cash value'}
+                  </span>
+                )}
 
-              {/* Deadline Badge */}
-              {deadlineInfo && (
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium border ${
-                    deadlineInfo.isOverdue
-                      ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/50'
-                      : deadlineInfo.isDueSoon
-                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/50'
-                      : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border-serene-border-light dark:border-serene-border-dark'
-                  }`}
-                >
-                  <Calendar className="w-3 h-3" />
-                  {deadlineInfo.label}
-                </span>
-              )}
-
-              {/* Attached URLs link pills (integrated right in the metadata row) */}
+                {/* Deadline Badge */}
+                {deadlineInfo && (
+                  <span
+                    className={`task-deadline inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium border ${
+                      deadlineInfo.isOverdue
+                        ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/50'
+                        : deadlineInfo.isDueSoon
+                        ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/50'
+                        : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border-serene-border-light dark:border-serene-border-dark'
+                    }`}
+                  >
+                    <Calendar className="w-3 h-3" />
+                    {deadlineInfo.label}
+                  </span>
+                )}
+              </div>
+              {/* Attached resources */}
               {task.attachedUrls && task.attachedUrls.length > 0 && (
                 <TaskLinks links={task.attachedUrls} compact />
               )}
@@ -480,7 +519,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
 
           {/* Subtasks Checklist Section */}
           {subtasks.length > 0 && (
-            <div className="pt-2 border-t border-serene-border-light/50 dark:border-serene-border-dark/50">
+            <div className="task-checklist pt-2 border-t border-serene-border-light/50 dark:border-serene-border-dark/50">
               <button
                 type="button"
                 aria-expanded={Boolean(expandedChecklists[task.id])}
@@ -527,7 +566,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                       <Square className="w-3.5 h-3.5 text-serene-text-muted shrink-0" />
                     )}
                     <span
-                      className={`min-w-0 break-words whitespace-pre-line ${
+                      className={`min-w-0 flex-1 break-words whitespace-pre-line ${
                         st.isDone
                           ? 'line-through text-serene-text-muted dark:text-serene-text-darkMuted'
                           : 'text-serene-text-primary dark:text-serene-text-darkPrimary'
@@ -535,13 +574,17 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     >
                       {st.text}
                     </span>
+                    {st.durationMinutes ? (
+                      <span className="shrink-0 font-mono text-[11px] text-serene-text-muted tabular-nums">
+                        {formatMinutesToHours(st.durationMinutes)}
+                      </span>
+                    ) : null}
                   </button>
                 ))}
               </div>
             </div>
           )}
-        </div>
-      </motion.div>
+      </SwipeTaskRow>
     );
   };
 
@@ -709,20 +752,33 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               <strong>{hasPeriodBudget ? formatPeriodMinutes(Math.abs(periodBuffer.bufferMinutes)) : loadSummary.formattedPending}</strong>
               {hasPeriodBudget ? periodBuffer.bufferMinutes < 0 ? 'over budget' : 'to spare' : 'pending'}
             </div>
-            {hasPeriodBudget && (
-              <div className="task-meter" aria-hidden="true">
-                <span style={{width: Math.min(100, 100 * periodLoad.pendingMinutes / Math.max(1, range.availableMinutes)) + '%'}} />
-              </div>
-            )}
-            <div className="task-figures">
-              {hasPeriodBudget ? <>
-                <span><b>{formatPeriodMinutes(periodLoad.pendingMinutes)}</b> planned</span>
-                <span><b>{formatPeriodMinutes(range.availableMinutes)}</b> available</span>
-              </> : <>
+            {hasPeriodBudget && (() => {
+              const planned = periodLoad.pendingMinutes;
+              const available = Math.max(0, range.availableMinutes);
+              const over = planned > available;
+              const fillPct = Math.min(100, (planned / Math.max(1, available)) * 100);
+              const usedPct = available > 0 ? Math.round((planned / available) * 100) : planned > 0 ? 100 : 0;
+              return (
+                <>
+                  <div className="task-meter-row">
+                    <div className="task-meter" data-over={over || undefined} aria-hidden="true">
+                      <span style={{ width: `${fillPct}%` }} />
+                    </div>
+                    <span className="task-meter-pct" data-over={over || undefined}>{usedPct}% used</span>
+                  </div>
+                  <div className="task-figures">
+                    <span><b>{formatPeriodMinutes(planned)}</b> planned</span>
+                    <span><b>{formatPeriodMinutes(available)}</b> available</span>
+                  </div>
+                </>
+              );
+            })()}
+            {!hasPeriodBudget && (
+              <div className="task-figures">
                 <span><b>{loadSummary.pendingCount}</b> remaining</span>
                 <span><b>{totalCompleted}</b> completed</span>
-              </>}
-            </div>
+              </div>
+            )}
           </div>
         </section>
         {period === 'Undated' && <p className="text-sm mt-2">Add a due date to include these tasks in your time budget.</p>}
@@ -845,6 +901,12 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
       </div>
       </div>
 
+      {deleted.length > 0 && createPortal(
+        <div role="status" className="task-delete-notice">
+          <span>{deleted.length === 1 ? 'Task deleted' : `${deleted.length} tasks deleted`}</span>
+          <button type="button" onClick={undoDeletion}>{deleted.length === 1 ? 'Undo' : 'Undo all'}</button>
+        </div>, document.body
+      )}
       {/* 3. MODAL: TASK CREATION & EDITING */}
       {isFormOpen && (
         <TaskEditorDialog
@@ -875,7 +937,18 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     ))}
                   </div>
                 </fieldset>
-                <EstimatedDurationPicker minutes={formDuration} onChange={setFormDuration} label="Estimate" />
+                {subtaskTotalMinutes !== undefined ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                      Estimate <span className="font-normal text-serene-text-muted">(from subtasks)</span>
+                    </span>
+                    <span className="min-h-10 inline-flex items-center rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-3 py-1.5 text-sm font-semibold tabular-nums text-serene-primary dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark dark:text-serene-primary-dark">
+                      {formatMinutesToHours(subtaskTotalMinutes)}
+                    </span>
+                  </div>
+                ) : (
+                  <EstimatedDurationPicker minutes={formDuration} onChange={setFormDuration} label="Estimate" />
+                )}
               </div>
               <div className="composer-deadline">
                 <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
@@ -1016,9 +1089,24 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                         key={st.id}
                         className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark text-xs"
                       >
-                        <span className="text-serene-text-primary dark:text-serene-text-darkPrimary truncate">
+                        <span className="flex-1 text-serene-text-primary dark:text-serene-text-darkPrimary truncate">
                           {st.text}
                         </span>
+                        <label className="flex items-center gap-1 shrink-0 text-[11px] text-serene-text-muted">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label={`Estimated minutes for ${st.text}`}
+                            value={st.durationMinutes ?? ''}
+                            placeholder="min"
+                            onChange={(e) => {
+                              const val = e.currentTarget.value.trim();
+                              if (/^[0-9]*$/.test(val)) handleUpdateSubtaskDuration(st.id, val);
+                            }}
+                            className="w-12 rounded-md border border-serene-border-light dark:border-serene-border-dark bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 px-1.5 py-0.5 text-center text-[11px] tabular-nums text-serene-text-primary dark:text-serene-text-darkPrimary placeholder:text-serene-text-muted focus:outline-none"
+                          />
+                          <span>m</span>
+                        </label>
                         <button
                           type="button"
                           aria-label={`Remove item ${st.text}`} onClick={() => handleRemoveSubtask(st.id)}
@@ -1042,7 +1130,25 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                       }
                     }}
                     placeholder="Add a step"
-                    className="flex-1 px-3 py-1.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary placeholder:text-serene-text-muted focus:outline-none"
+                    className="flex-1 min-w-0 px-3 py-1.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary placeholder:text-serene-text-muted focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    aria-label="Estimated minutes for new checklist item"
+                    value={subtaskDurationInput}
+                    onChange={(e) => {
+                      const val = e.currentTarget.value.trim();
+                      if (/^[0-9]*$/.test(val)) setSubtaskDurationInput(val);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddSubtask();
+                      }
+                    }}
+                    placeholder="min"
+                    className="w-14 shrink-0 px-2 py-1.5 text-center bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs tabular-nums text-serene-text-primary dark:text-serene-text-darkPrimary placeholder:text-serene-text-muted focus:outline-none"
                   />
                   <button
                     type="button"
