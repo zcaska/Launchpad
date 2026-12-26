@@ -202,7 +202,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                 </>
               ) : (
                 pendingTasksCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-teal-100 text-teal-900 font-mono font-bold text-[10px] flex items-center justify-center shadow-xs">
+                  <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-teal-100 text-teal-900 font-mono font-bold text-[0.625rem] flex items-center justify-center shadow-xs">
                     {pendingTasksCount > 99 ? '99+' : pendingTasksCount}
                   </span>
                 )

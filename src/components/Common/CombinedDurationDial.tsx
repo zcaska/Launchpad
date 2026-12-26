@@ -191,7 +191,7 @@ export function CombinedDurationDial({
                   isSelected
                     ? 'z-10 bg-serene-primary text-white shadow-sm dark:bg-serene-primary-dark dark:text-serene-bg-dark'
                     : 'text-serene-text-primary enabled:hover:bg-serene-primary/15 dark:text-serene-text-darkPrimary dark:enabled:hover:bg-serene-primary-dark/20'
-                } ${mark > 999 ? 'text-[9px]' : 'text-xs sm:text-[13px]'}`}
+                } ${mark > 999 ? 'text-[0.5625rem]' : 'text-xs sm:text-[0.8125rem]'}`}
                 style={{ left: `${left}%`, top: `${top}%` }}
               >
                 {mark}
@@ -215,7 +215,7 @@ export function CombinedDurationDial({
                 aria-label={`Set minutes to ${mark}`}
                 aria-pressed={isSelected}
                 onClick={() => onMinutesChange(String(mark))}
-                className={`absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-[11px] font-semibold tabular-nums transition-colors focus-visible:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-30 dark:focus-visible:outline-emerald-400 sm:size-7 ${
+                className={`absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-[0.6875rem] font-semibold tabular-nums transition-colors focus-visible:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-30 dark:focus-visible:outline-emerald-400 sm:size-7 ${
                   isSelected
                     ? 'z-10 bg-emerald-600 text-white shadow-sm dark:bg-emerald-400 dark:text-stone-950'
                     : 'text-serene-text-secondary enabled:hover:bg-emerald-500/15 dark:text-serene-text-darkSecondary dark:enabled:hover:bg-emerald-400/20'

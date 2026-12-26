@@ -1,8 +1,8 @@
-.source-feedback-controls { font-size:12px; padding:4px 0 8px; color:var(--lp-sub); }
+.source-feedback-controls { font-size:0.75rem; padding:4px 0 8px; color:var(--lp-sub); }
 .source-feedback-controls summary, .source-feedback-manager summary { cursor:pointer; min-height:32px; display:list-item; padding:7px 4px; }
 .source-feedback-controls div { display:flex; flex-wrap:wrap; gap:6px; }
 .source-feedback-controls div button { min-height:40px; border:1px solid var(--lp-rule); border-radius:6px; padding:6px 10px; }
-.source-feedback-controls p, .source-feedback-manager p, .source-feedback-message { font-size:12px; padding:8px 4px; line-height:1.6; color:var(--lp-sub); }
+.source-feedback-controls p, .source-feedback-manager p, .source-feedback-message { font-size:0.75rem; padding:8px 4px; line-height:1.6; color:var(--lp-sub); }
 .source-feedback-manager { margin:8px 0; border:1px solid var(--lp-rule); padding:4px 8px; border-radius:8px; }
 .reading-directory .source-feedback-manager li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:4px 0; }
 .reading-directory .source-feedback-manager li > span { min-width:0; overflow-wrap:anywhere; }

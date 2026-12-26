@@ -105,12 +105,12 @@ export const FeatureGuidePopup: React.FC<FeatureGuidePopupProps> = ({ guide, pos
         <div className="flex items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-2">
             {getCategoryIcon(guide.category)}
-            <span className="text-[11px] font-bold uppercase tracking-wider text-serene-text-muted">
+            <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-serene-text-muted">
               {guide.category}
             </span>
           </div>
           {guide.shortcut && (
-            <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-serene-text-muted">
+            <span className="text-[0.625rem] font-mono font-medium px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-serene-text-muted">
               {guide.shortcut}
             </span>
           )}
@@ -121,7 +121,7 @@ export const FeatureGuidePopup: React.FC<FeatureGuidePopupProps> = ({ guide, pos
         <p className="text-xs leading-relaxed text-serene-text-secondary dark:text-gray-300">
           {guide.summary}
         </p>
-        <div className="mt-3 pt-2.5 border-t border-serene-border-light/60 dark:border-white/10 flex items-center justify-between text-[10px] text-serene-text-muted">
+        <div className="mt-3 pt-2.5 border-t border-serene-border-light/60 dark:border-white/10 flex items-center justify-between text-[0.625rem] text-serene-text-muted">
           <span>Right-click again to dismiss</span>
           <span className="text-serene-text-muted/60">Esc</span>
         </div>

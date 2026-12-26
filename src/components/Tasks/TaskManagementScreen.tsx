@@ -470,7 +470,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               
               <div className="flex-1 min-w-0">
                 <h3
-                  className={`text-[15px] font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary leading-snug break-words ${
+                  className={`text-[0.9375rem] font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary leading-snug break-words ${
                     task.isDone
                       ? 'line-through text-serene-text-muted dark:text-serene-text-darkMuted'
                       : ''
@@ -489,7 +489,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     <SafeDescription
                       text={task.description}
                       lineClamp={3}
-                      className="text-[13.5px] md:text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary"
+                      className="text-[0.8438rem] md:text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary"
                     />
                   </div>
                 )}
@@ -587,7 +587,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                 <span aria-hidden="true" className="task-checklist-progress">
                   <span style={{ width: `${(completedSubtasks / subtasks.length) * 100}%` }} />
                 </span>
-                <span className="mobile-metadata text-[13px]">{completedSubtasks} / {subtasks.length}</span>
+                <span className="mobile-metadata text-[0.8125rem]">{completedSubtasks} / {subtasks.length}</span>
                 <CaretDown aria-hidden="true" className={expandedChecklists[task.id] ? "ml-auto rotate-180" : "ml-auto"} />
               </button>
 
@@ -616,7 +616,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                       {st.text}
                     </span>
                     {st.durationMinutes ? (
-                      <span className="shrink-0 font-mono text-[11px] text-serene-text-muted tabular-nums">
+                      <span className="shrink-0 font-mono text-[0.6875rem] text-serene-text-muted tabular-nums">
                         {formatMinutesToHours(st.durationMinutes)}
                       </span>
                     ) : null}
@@ -1019,7 +1019,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeadlineDateChange(todayYMD)}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${
+                      className={`px-2 py-0.5 rounded-md text-[0.6875rem] font-medium border transition-colors ${
                         deadlineFields.date === todayYMD
                           ? 'bg-serene-primary text-white border-serene-primary'
                           : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted hover:text-serene-text-primary border-serene-border-light dark:border-serene-border-dark'
@@ -1030,7 +1030,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeadlineDateChange(tomorrowYMD)}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${
+                      className={`px-2 py-0.5 rounded-md text-[0.6875rem] font-medium border transition-colors ${
                         deadlineFields.date === tomorrowYMD
                           ? 'bg-serene-primary text-white border-serene-primary'
                           : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted hover:text-serene-text-primary border-serene-border-light dark:border-serene-border-dark'
@@ -1042,7 +1042,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => setFormDeadline('')}
-                        className="px-1.5 py-0.5 text-[11px] text-serene-text-muted hover:text-rose-500 transition-colors"
+                        className="px-1.5 py-0.5 text-[0.6875rem] text-serene-text-muted hover:text-rose-500 transition-colors"
                       >
                         Clear
                       </button>
@@ -1142,7 +1142,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     </button>
                   </div>
                 </div>
-                {urlError && <p className="text-[11px] text-rose-500">{urlError}</p>}
+                {urlError && <p className="text-[0.6875rem] text-rose-500">{urlError}</p>}
               </details>
               {/* Subtasks Builder */}
               <details className="composer-extra">
@@ -1157,7 +1157,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                         <span className="flex-1 text-serene-text-primary dark:text-serene-text-darkPrimary truncate">
                           {st.text}
                         </span>
-                        <label className="flex items-center gap-1 shrink-0 text-[11px] text-serene-text-muted">
+                        <label className="flex items-center gap-1 shrink-0 text-[0.6875rem] text-serene-text-muted">
                           <input
                             type="text"
                             inputMode="numeric"
@@ -1168,7 +1168,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                               const val = e.currentTarget.value.trim();
                               if (/^[0-9]*$/.test(val)) handleUpdateSubtaskDuration(st.id, val);
                             }}
-                            className="w-12 rounded-md border border-serene-border-light dark:border-serene-border-dark bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 px-1.5 py-0.5 text-center text-[11px] tabular-nums text-serene-text-primary dark:text-serene-text-darkPrimary placeholder:text-serene-text-muted focus:outline-none"
+                            className="w-12 rounded-md border border-serene-border-light dark:border-serene-border-dark bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 px-1.5 py-0.5 text-center text-[0.6875rem] tabular-nums text-serene-text-primary dark:text-serene-text-darkPrimary placeholder:text-serene-text-muted focus:outline-none"
                           />
                           <span>m</span>
                         </label>

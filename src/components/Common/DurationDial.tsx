@@ -102,7 +102,7 @@ export function DurationDial({ unit, value, maximum, onChange, showExactInput = 
               aria-label={`Set ${unit} to ${mark}`}
               aria-pressed={isSelected}
               onClick={() => onChange(String(mark))}
-              className={`absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full font-semibold tabular-nums focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-serene-primary disabled:opacity-35 dark:focus-visible:outline-serene-primary-dark sm:size-7 ${isSelected ? 'bg-serene-primary text-white dark:bg-serene-primary-dark dark:text-serene-bg-dark' : 'enabled:hover:bg-serene-primary/15 dark:enabled:hover:bg-serene-primary-dark/15'} ${mark > 999 ? 'text-[9px]' : 'text-xs'}`}
+              className={`absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full font-semibold tabular-nums focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-serene-primary disabled:opacity-35 dark:focus-visible:outline-serene-primary-dark sm:size-7 ${isSelected ? 'bg-serene-primary text-white dark:bg-serene-primary-dark dark:text-serene-bg-dark' : 'enabled:hover:bg-serene-primary/15 dark:enabled:hover:bg-serene-primary-dark/15'} ${mark > 999 ? 'text-[0.5625rem]' : 'text-xs'}`}
               style={{ left: `${left}%`, top: `${top}%` }}
             >
               {isHours ? mark : String(mark).padStart(2, '0')}

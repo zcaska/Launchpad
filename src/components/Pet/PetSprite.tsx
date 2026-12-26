@@ -558,8 +558,8 @@ function PetSpriteComponent({
           style={{ animationDuration: '3s' }}
           aria-hidden="true"
         >
-          <span className="text-[10px] font-bold text-stone-400 dark:text-stone-300">z</span>
-          <span className="text-[8px] font-bold text-stone-400 dark:text-stone-400 -mt-1">z</span>
+          <span className="text-[0.625rem] font-bold text-stone-400 dark:text-stone-300">z</span>
+          <span className="text-[0.5rem] font-bold text-stone-400 dark:text-stone-400 -mt-1">z</span>
         </div>
       )}
 

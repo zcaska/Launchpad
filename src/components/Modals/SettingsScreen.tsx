@@ -21,6 +21,20 @@ import type { CloudWorkspace } from '../../services/cloudWorkspace';
 import type { useCloudSync } from '../../services/useCloudSync';
 import { activateEconomy, changeDailyGoal } from '../../utils/castleEconomy';
 import { formatDateKey } from '../../utils/gamification';
+import {
+  FONT_SCALE_DEFAULT,
+  FONT_SCALE_MAX,
+  FONT_SCALE_MIN,
+  FONT_SCALE_STEP,
+  applyFontScale,
+  loadFontScale,
+  saveFontScale,
+} from '../../utils/fontScale';
+import {
+  formatDeviceSummary,
+  readDeviceContext,
+  subscribeDeviceContext,
+} from '../../utils/deviceContext';
 
 interface SettingsScreenProps {
   onClose: () => void;
@@ -53,6 +67,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 }) => {
   const [isMascotShowcaseOpen, setIsMascotShowcaseOpen] = useState(false);
   const [confettiPreview, setConfettiPreview] = useState<{ style: ConfettiStyle; key: number } | null>(null);
+  const [fontScale, setFontScale] = useState<number>(() => loadFontScale());
+  const [deviceInfo, setDeviceInfo] = useState(() => readDeviceContext());
+  useEffect(() => subscribeDeviceContext(setDeviceInfo), []);
+  const handleFontScaleChange = (nextScale: number) => {
+    const applied = applyFontScale(saveFontScale(nextScale));
+    setFontScale(applied);
+  };
   const [isClearingData, setIsClearingData] = useState(false);
   const currentGoal = (appData.castleEconomy?.goalChanges.at(-1)?.amountCents ?? appData.settings.plannedDailyGoalCents ?? 5000) / 100;
   const [dailyGoal, setDailyGoal] = useState(() => String(currentGoal));
@@ -471,7 +492,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </fieldset>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-3 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-1.5">
-                <label htmlFor="schedule-start" className="block text-[11px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                <label htmlFor="schedule-start" className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
                   Day Start Hour (Wake/Work)
                 </label>
                 <select
@@ -487,7 +508,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </div>
 
               <div className="p-3 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-1.5">
-                <label htmlFor="schedule-end" className="block text-[11px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                <label htmlFor="schedule-end" className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
                   Day Cutoff Hour (Bedtime / End of Day)
                 </label>
                 <select
@@ -516,13 +537,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <button
                 type="button"
                 onClick={handleResetLearningWeights}
-                className="text-[10px] text-rose-600 dark:text-rose-400 hover:underline font-semibold"
+                className="text-[0.625rem] text-rose-600 dark:text-rose-400 hover:underline font-semibold"
               >
                 Reset Learning
               </button>
             </div>
             
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="grid grid-cols-2 gap-2 text-[0.6875rem]">
               <div className="p-2.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark">
                 <span className="text-serene-text-muted">Total Approvals:</span>
                 <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono text-sm">
@@ -551,7 +572,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <h4 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
                     OpenRouter API Fallback (Optional)
                   </h4>
-                  <p className="text-[10px] text-serene-text-muted">
+                  <p className="text-[0.625rem] text-serene-text-muted">
                     Fetch AI web ideas for fresh focus inspirations.
                   </p>
                 </div>
@@ -575,7 +596,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             {draftSettings.openRouter.enabled && (
               <div className="space-y-3 pt-2 animate-fadeIn">
                 <div>
-                  <label className="block text-[11px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1 flex items-center gap-1">
+                  <label className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1 flex items-center gap-1">
                     <Key className="w-3 h-3" /> OpenRouter API Key
                   </label>
                   <input
@@ -589,7 +610,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
                       Model
                     </label>
                     <select
@@ -605,7 +626,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
                       Daily Limit (Rate Guard)
                     </label>
                     <input
@@ -641,7 +662,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>Local Storage Health</span>
                     </span>
-                    <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary font-mono text-[11px]">
+                    <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary font-mono text-[0.6875rem]">
                       {metrics.usedFormatted} used ({metrics.quotaUsagePercent}%)
                     </span>
                   </div>
@@ -657,7 +678,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       style={{ width: `${Math.max(2, metrics.quotaUsagePercent)}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[10px] text-serene-text-muted">
+                  <div className="flex items-center justify-between text-[0.625rem] text-serene-text-muted">
                     <span>{metrics.taskCount} active tasks · Focus queue active</span>
                     <span>{metrics.hasBackup ? '✓ Rolling backup active' : 'Backup pending'}</span>
                   </div>
@@ -677,7 +698,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
                     Export Backup (.json)
                   </div>
-                  <div className="text-[10px] text-serene-text-muted">Download all data & learning weights</div>
+                  <div className="text-[0.625rem] text-serene-text-muted">Download all data & learning weights</div>
                 </div>
               </button>
 
@@ -692,7 +713,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
                     Import Backup (.json)
                   </div>
-                  <div className="text-[10px] text-serene-text-muted">Restore data from file</div>
+                  <div className="text-[0.625rem] text-serene-text-muted">Restore data from file</div>
                 </div>
               </button>
 
@@ -713,13 +734,63 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </h3>
 
             <div className="space-y-2.5">
+              {/* Device-local text size slider (never synced across devices) */}
+              <div className="space-y-2.5 p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label htmlFor="launchpad-font-scale" className="block font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                      Text Size
+                    </label>
+                    <div className="text-[0.6875rem] text-serene-text-muted">
+                      Saved only on this device (not synced to your account).
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-[3.25rem] rounded-md border border-serene-border-light bg-white px-2 py-1 text-center font-mono text-xs font-semibold text-serene-text-primary dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary">
+                      {fontScale}%
+                    </span>
+                    <button
+                      type="button"
+                      disabled={fontScale === FONT_SCALE_DEFAULT}
+                      onClick={() => handleFontScaleChange(FONT_SCALE_DEFAULT)}
+                      className="rounded-md border border-serene-border-light px-2.5 py-1 text-xs font-semibold text-serene-text-secondary hover:bg-white disabled:opacity-40 dark:border-serene-border-dark dark:text-serene-text-darkSecondary dark:hover:bg-serene-surface-dark cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-medium text-serene-text-muted" aria-hidden="true">A</span>
+                  <input
+                    id="launchpad-font-scale"
+                    type="range"
+                    min={FONT_SCALE_MIN}
+                    max={FONT_SCALE_MAX}
+                    step={FONT_SCALE_STEP}
+                    value={fontScale}
+                    onChange={(event) => handleFontScaleChange(Number(event.target.value))}
+                    aria-valuetext={`${fontScale}% text size`}
+                    className="lp-font-slider w-full cursor-pointer"
+                  />
+                  <span className="text-lg font-medium text-serene-text-muted" aria-hidden="true">A</span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-serene-border-light/70 bg-white/70 px-3 py-2 dark:border-serene-border-dark/70 dark:bg-serene-surface-dark/70">
+                  <span className="text-sm text-serene-text-primary dark:text-serene-text-darkPrimary">
+                    Preview: Complete daily review · 25 min
+                  </span>
+                  <span className="text-[0.6875rem] font-mono text-serene-text-muted">
+                    {formatDeviceSummary(deviceInfo)}
+                  </span>
+                </div>
+              </div>
+
               {/* Clock format */}
               <div className="flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
                 <div>
                   <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
                     Clock Format
                   </div>
-                  <div className="text-[10px] text-serene-text-muted">Switch between 12-hour and 24-hour clock</div>
+                  <div className="text-[0.625rem] text-serene-text-muted">Switch between 12-hour and 24-hour clock</div>
                 </div>
                 <button
                   onClick={() => updateSetting('clockFormat', draftSettings.clockFormat === '12h' ? '24h' : '12h')}
@@ -735,7 +806,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
                     Open Links in New Tab
                   </div>
-                  <div className="text-[10px] text-serene-text-muted">Keep LaunchPad open in background</div>
+                  <div className="text-[0.625rem] text-serene-text-muted">Keep LaunchPad open in background</div>
                 </div>
                 <button
                   onClick={() => updateSetting('openInNewTab', !draftSettings.openInNewTab)}
@@ -757,7 +828,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
                     Confetti Celebration
                   </div>
-                  <div className="text-[10px] text-serene-text-muted">Choose a style to preview its celebration animation</div>
+                  <div className="text-[0.625rem] text-serene-text-muted">Choose a style to preview its celebration animation</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {([
@@ -771,7 +842,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         updateSetting('confettiStyle', id);
                         setConfettiPreview({ style: id, key: Date.now() });
                       }}
-                      className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-md border transition-all ${
+                      className={`px-2.5 py-1.5 text-[0.6875rem] font-semibold rounded-md border transition-all ${
                         (draftSettings.confettiStyle || 'cascade') === id
                           ? 'bg-serene-primary text-white border-serene-primary shadow-2xs'
                           : 'bg-white dark:bg-serene-surface-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border-serene-border-light dark:border-serene-border-dark hover:border-serene-primary/40'
@@ -795,12 +866,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => setIsMascotShowcaseOpen(true)}
-                        className="text-[10px] px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 hover:bg-orange-500/25 transition-colors font-medium"
+                        className="text-[0.625rem] px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 hover:bg-orange-500/25 transition-colors font-medium"
                       >
                         Model Sheet & Assets →
                       </button>
                     </div>
-                    <div className="text-[10px] text-serene-text-muted">Floating-pebble companion that reacts to tasks & focus</div>
+                    <div className="text-[0.625rem] text-serene-text-muted">Floating-pebble companion that reacts to tasks & focus</div>
                   </div>
                 </div>
                 <button
@@ -824,7 +895,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
                     Pet Movement
                   </div>
-                  <div className="text-[10px] text-serene-text-muted">Let it wander, or keep it sitting still</div>
+                  <div className="text-[0.625rem] text-serene-text-muted">Let it wander, or keep it sitting still</div>
                 </div>
                 <button
                   onClick={() => updatePetSetting('paused', !draftSettings.pet?.paused)}
@@ -848,7 +919,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
                     Streak Celebrations
                   </div>
-                  <div className="text-[10px] text-serene-text-muted">Crown animation at 3, 7, 14-day milestones</div>
+                  <div className="text-[0.625rem] text-serene-text-muted">Crown animation at 3, 7, 14-day milestones</div>
                 </div>
                 <button
                   onClick={() => updatePetSetting('streakCelebrationsEnabled', !(draftSettings.pet?.streakCelebrationsEnabled !== false))}
@@ -874,22 +945,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <span>Keyboard Shortcuts</span>
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[0.6875rem]">
               <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
                 <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">New task</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[10px]">N</kbd>
+                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">N</kbd>
               </div>
               <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
                 <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Close dialog or settings</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[10px]">Esc</kbd>
+                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">Esc</kbd>
               </div>
               <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
                 <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Next visible suggestion</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[10px]">Ctrl+R</kbd>
+                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">Ctrl+R</kbd>
               </div>
               <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
                 <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Toggle Scratchpad</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[10px]">Ctrl+Q</kbd>
+                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">Ctrl+Q</kbd>
               </div>
             </div>
           </div>
@@ -901,7 +972,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <Trash className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                 <span>Clear All Data</span>
               </div>
-              <div className="text-[10px] text-rose-600 dark:text-rose-400 mt-0.5">
+              <div className="text-[0.625rem] text-rose-600 dark:text-rose-400 mt-0.5">
                 {workspace ? 'Clear synced tasks, castle progress, and growth records across devices, and this browser’s workspace data. Your account stays signed in.' : 'Clear tasks, notes, reflections, and progress from this browser’s local workspace.'}
               </div>
             </div>

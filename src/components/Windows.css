@@ -4,17 +4,17 @@
   background-image:radial-gradient(ellipse at top left, #efb75214, transparent 55%);
 }
 .light-read { color:var(--lp-ink); overflow-wrap:anywhere; }
-.light-read h4 { margin:6px 0 8px; font-size:clamp(19px,4vw,24px); line-height:1.32; letter-spacing:-.025em; font-weight:600; }
-.light-read p { color:var(--lp-sub); font-size:15px; line-height:1.55; margin-bottom:18px; }
+.light-read h4 { margin:6px 0 8px; font-size:clamp(1.1875rem,4vw,1.5rem); line-height:1.32; letter-spacing:-.025em; font-weight:600; }
+.light-read p { color:var(--lp-sub); font-size:0.9375rem; line-height:1.55; margin-bottom:18px; }
 .reading-switch {
   display:grid; grid-template-columns:1fr 1fr; padding:4px; gap:4px; border-radius:13px;
-  background:var(--lp-bg); margin-bottom:10px; font-size:14px;
+  background:var(--lp-bg); margin-bottom:10px; font-size:0.875rem;
 }
 .reading-switch button { color:var(--lp-sub); min-height:40px; border-radius:10px; font-weight:500; }
 .reading-switch button[aria-pressed=true] { color:var(--lp-link); background:var(--lp-control); }
-aside .reading-switch { font-size:12px; }
+aside .reading-switch { font-size:0.75rem; }
 aside .reading-switch button { min-height:34px; }
-.reading-directory { border-top:1px solid var(--lp-rule); margin-top:6px; color:var(--lp-ink); font-size:14px; }
+.reading-directory { border-top:1px solid var(--lp-rule); margin-top:6px; color:var(--lp-ink); font-size:0.875rem; }
 .reading-directory:has(.reading-toggle[aria-expanded=true]) { border-top:0; }
 .reading-toggle { display:flex; width:100%; align-items:center; gap:9px; padding-top:6px; min-height:44px; cursor:pointer; }
 .reading-toggle[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
@@ -25,26 +25,26 @@ aside .reading-switch button { min-height:34px; }
 .reading-directory li button { display:flex; gap:4px 12px; justify-content:space-between; align-items:center; flex-wrap:wrap; width:100%; text-align:left; padding:12px 4px; overflow-wrap:anywhere; }
 .reading-directory li svg { display:inline; vertical-align:middle; color:var(--lp-link); }
 .reading-directory li button:hover { color:var(--lp-link); }
-.reading-directory small { color:var(--lp-sub); font-size:12px; }
+.reading-directory small { color:var(--lp-sub); font-size:0.75rem; }
 .reading-directory button:focus-visible { outline-offset:-2px; }
-.light-read-small p { font-size:13px; margin-bottom:12px; }
+.light-read-small p { font-size:0.8125rem; margin-bottom:12px; }
 @media (max-width:480px) {
-  .reading-filters { grid-template-columns:1fr; font-size:16px; }
+  .reading-filters { grid-template-columns:1fr; font-size:1rem; }
   .lp-ideas { padding:15px; }
 }
 .light-read-action {
   display:flex; justify-content:center; align-items:center; gap:8px;
   width:100%; min-height:46px; border-radius:12px; padding:10px 14px;
-  font-size:15px; font-weight:600; background:var(--lp-link); color:var(--lp-bg);
+  font-size:0.9375rem; font-weight:600; background:var(--lp-link); color:var(--lp-bg);
 }
 .light-read-action:hover { filter:brightness(1.07); }
 .light-read > div:last-child button { color:var(--lp-sub); }
 .light-read > div:last-child button:last-child { color:var(--lp-link); }
-.light-read-small h4 { margin:10px 0; font-size:16px; }
-.light-read-small button { font-size:13px; }
+.light-read-small h4 { margin:10px 0; font-size:1rem; }
+.light-read-small button { font-size:0.8125rem; }
 .light-read-small .light-read-action { min-height:38px; padding:8px; }
 .lp-notebook textarea {
-  font-size:16px;
+  font-size:1rem;
   line-height:30px;
   border:0;
   color:var(--lp-ink);
@@ -56,7 +56,7 @@ aside .reading-switch button { min-height:34px; }
 .lp-notebook textarea::placeholder { color:var(--lp-sub); }
 .lp-time-entry output, .lp-estimate h2 + p {
   color:var(--lp-link);
-  font-size:22px;
+  font-size:1.375rem;
   font-weight:600;
   letter-spacing:-.025em;
 }
@@ -71,7 +71,7 @@ aside .reading-switch button { min-height:34px; }
   padding-block:6px;
 }
 .lp-time-entry form > div:last-child { margin-top:14px; flex-shrink:0; }
-#reflection-answer { font-size:16px; line-height:1.75; background:var(--lp-bg); }
+#reflection-answer { font-size:1rem; line-height:1.75; background:var(--lp-bg); }
 @media (min-width:768px) {
   .mobile-growth .growth-content { max-width:1180px; padding:clamp(18px,3vw,42px) clamp(20px,4vw,52px); }
 }

@@ -118,7 +118,7 @@
   #root > .launchpad-shell {
     position: fixed;
     inset: 0;
-    height: 100dvh;
+    height: var(--lp-vv-height, 100dvh);
   }
 }
 
@@ -382,7 +382,7 @@
     border: 1.5px solid var(--color-border-subtle);
     border-radius: 9px;
     background: var(--color-surface-primary);
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.25;
   }
 
@@ -759,7 +759,7 @@
     margin-top: 12px;
   }
 
-  .mobile-settings-content :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  .mobile-settings-content :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
     min-width: 0;
     min-height: 44px;
     font-size: 1rem;
@@ -787,5 +787,31 @@
   .commitment-radar--scenic .radar-status-description { white-space: normal; }
   .commitment-radar--scenic .radar-status-counts > div { padding-block: 4px; }
   .commitment-radar--scenic .radar-caption { line-height: 1.5; }
+}
+
+/* Adaptive layout polish driven by detected local device capabilities. */
+html[data-keyboard="open"] .mobile-navigation {
+  display: none;
+}
+
+html[data-device-size="compact"] .mobile-home,
+html[data-device-size="compact"] .mobile-settings {
+  padding-inline: 8px;
+}
+
+html[data-device-size="compact"] .launchpad-header-inner {
+  padding-inline: 8px;
+}
+
+html[data-device-size="wide"] .preferences-settings {
+  max-width: 54rem;
+}
+
+html[data-display-mode="standalone"] body {
+  overscroll-behavior: none;
+}
+
+html[data-input="touch"] :is(button, select, input[type="range"]):not(.h-3):not(.w-3):not(.h-4):not(.w-4):not(.h-5) {
+  touch-action: manipulation;
 }
 

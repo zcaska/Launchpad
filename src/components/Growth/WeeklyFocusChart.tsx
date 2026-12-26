@@ -322,7 +322,7 @@ export const WeeklyFocusChart: React.FC<WeeklyFocusChartProps> = ({
               <div className="font-semibold flex items-center gap-1.5 text-white/90">
                 <span>{activeDay.dayName}, {activeDay.dateLabel}</span>
                 {activeDay.isToday && (
-                  <span className="px-1.5 py-0.2 bg-serene-primary/80 rounded text-[10px] text-white">
+                  <span className="px-1.5 py-0.2 bg-serene-primary/80 rounded text-[0.625rem] text-white">
                     Today
                   </span>
                 )}
@@ -342,7 +342,7 @@ export const WeeklyFocusChart: React.FC<WeeklyFocusChartProps> = ({
                 </span>
               </div>
               {activeDay.dailyGoalCompleted && (
-                <div className="flex items-center gap-1 text-[11px] text-amber-400 font-medium mt-0.5">
+                <div className="flex items-center gap-1 text-[0.6875rem] text-amber-400 font-medium mt-0.5">
                   <CheckCircle2 className="w-3 h-3" />
                   Daily Goal Achieved!
                 </div>
@@ -381,13 +381,13 @@ export const WeeklyFocusChart: React.FC<WeeklyFocusChartProps> = ({
               </span>
 
               {/* Date */}
-              <span className="text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted mb-1">
+              <span className="text-[0.625rem] text-serene-text-muted dark:text-serene-text-darkMuted mb-1">
                 {day.dateLabel}
               </span>
 
               {/* Focus Duration Badge */}
               <span
-                className={`text-[10px] md:text-xs font-medium px-1.5 py-0.5 rounded-md mb-1 ${
+                className={`text-[0.625rem] md:text-xs font-medium px-1.5 py-0.5 rounded-md mb-1 ${
                   day.focusMinutes > 0
                     ? 'bg-serene-primary/10 dark:bg-serene-primary-dark/15 text-serene-primary dark:text-serene-primary-dark'
                     : 'text-serene-text-muted dark:text-serene-text-darkMuted'
@@ -398,7 +398,7 @@ export const WeeklyFocusChart: React.FC<WeeklyFocusChartProps> = ({
 
               {/* Completed Tasks Badge */}
               <span
-                className={`text-[9px] md:text-[10px] px-1 md:px-1.5 py-0.2 rounded-full flex items-center gap-0.5 ${
+                className={`text-[0.5625rem] md:text-[0.625rem] px-1 md:px-1.5 py-0.2 rounded-full flex items-center gap-0.5 ${
                   day.tasksCompleted > 0
                     ? 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-medium'
                     : 'text-serene-text-muted/70 dark:text-serene-text-darkMuted/60'

@@ -170,7 +170,7 @@ export const MonthlyHeatmap: React.FC<MonthlyHeatmapProps> = ({
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-500/20 text-xs">
             <Flame className="w-4 h-4 text-amber-500 animate-pulse" />
             <div className="flex flex-col">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-amber-700/80 dark:text-amber-400/80 leading-none">
+              <span className="text-[0.625rem] uppercase font-bold tracking-wider text-amber-700/80 dark:text-amber-400/80 leading-none">
                 Current
               </span>
               <span className="font-bold text-amber-700 dark:text-amber-300 text-xs">
@@ -183,7 +183,7 @@ export const MonthlyHeatmap: React.FC<MonthlyHeatmapProps> = ({
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-yellow-500/10 to-amber-500/10 border border-yellow-500/20 text-xs">
             <Trophy className="w-4 h-4 text-yellow-500" />
             <div className="flex flex-col">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-yellow-700/80 dark:text-yellow-400/80 leading-none">
+              <span className="text-[0.625rem] uppercase font-bold tracking-wider text-yellow-700/80 dark:text-yellow-400/80 leading-none">
                 Longest
               </span>
               <span className="font-bold text-yellow-700 dark:text-yellow-300 text-xs">
@@ -194,7 +194,7 @@ export const MonthlyHeatmap: React.FC<MonthlyHeatmapProps> = ({
 
           {/* Active Days Badge */}
           <div className="px-3 py-1.5 rounded-xl bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark text-xs flex flex-col justify-center">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-serene-text-muted dark:text-serene-text-darkMuted leading-none">
+            <span className="text-[0.625rem] uppercase font-bold tracking-wider text-serene-text-muted dark:text-serene-text-darkMuted leading-none">
               Activity
             </span>
             <span className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary text-xs">
@@ -228,15 +228,15 @@ export const MonthlyHeatmap: React.FC<MonthlyHeatmapProps> = ({
                   aria-label={`${day.dateKey}: ${day.record.focusMinutes}m focus, ${day.record.tasksCompleted} tasks`}
                 >
                   {/* Day Number */}
-                  <span className="text-[10px] sm:text-xs font-semibold leading-none">
+                  <span className="text-[0.625rem] sm:text-xs font-semibold leading-none">
                     {day.dayNumber}
                   </span>
 
                   {/* Icon Indicator for Daily Goal or Tasks */}
                   {day.record.dailyGoalCompleted ? (
-                    <span className="text-[9px] leading-none">🎯</span>
+                    <span className="text-[0.5625rem] leading-none">🎯</span>
                   ) : day.record.tasksCompleted > 0 ? (
-                    <span className="text-[8px] sm:text-[9px] leading-none opacity-90 font-medium">
+                    <span className="text-[0.5rem] sm:text-[0.5625rem] leading-none opacity-90 font-medium">
                       {day.record.tasksCompleted}✓
                     </span>
                   ) : (
@@ -279,7 +279,7 @@ export const MonthlyHeatmap: React.FC<MonthlyHeatmapProps> = ({
               <span>More</span>
             </div>
 
-            <div className="text-[11px] text-serene-text-muted dark:text-serene-text-darkMuted">
+            <div className="text-[0.6875rem] text-serene-text-muted dark:text-serene-text-darkMuted">
               Total {totalMonthHours}h focus • {totalMonthTasks} tasks slain
             </div>
           </div>
@@ -297,12 +297,12 @@ export const MonthlyHeatmap: React.FC<MonthlyHeatmapProps> = ({
                   year: 'numeric',
                 })}
               </span>
-              <span className="text-[11px] text-serene-text-muted dark:text-serene-text-darkMuted">
+              <span className="text-[0.6875rem] text-serene-text-muted dark:text-serene-text-darkMuted">
                 {displayedDay.isToday ? 'Today (In Progress)' : 'Activity Snapshot'}
               </span>
             </div>
             {displayedDay.record.dailyGoalCompleted && (
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold flex items-center gap-1">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[0.625rem] font-bold flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />
                 Goal Won
               </span>
@@ -362,7 +362,7 @@ export const MonthlyHeatmap: React.FC<MonthlyHeatmapProps> = ({
             </div>
           </div>
 
-          <p className="text-[11px] text-serene-text-muted dark:text-serene-text-darkMuted italic text-center mt-1">
+          <p className="text-[0.6875rem] text-serene-text-muted dark:text-serene-text-darkMuted italic text-center mt-1">
             Hover or click any calendar square to inspect details.
           </p>
         </div>

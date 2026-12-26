@@ -229,7 +229,7 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
                 <WarningCircle size={18} weight="fill" className="shrink-0 text-amber-400 mt-0.5" />
                 <div>
                   <p className="font-semibold">A reflection already exists for {dayKey} with different content.</p>
-                  <p className="text-[11px] text-amber-400/90 mt-0.5">
+                  <p className="text-[0.6875rem] text-amber-400/90 mt-0.5">
                     Submissions are permanent and immutable, so your attempted answers below were NOT submitted. Nothing was overwritten.
                   </p>
                 </div>
@@ -242,7 +242,7 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
                   Saved submission ({new Date(conflict.committedSubmittedAt).toLocaleString()})
                 </div>
                 {REVIEW_QUESTIONS.map((q, idx) => (
-                  <div key={q.key} className="text-[11px]">
+                  <div key={q.key} className="text-[0.6875rem]">
                     <span className="text-serene-text-darkMuted font-medium">{idx + 1}. {q.title}</span>
                     <p className="text-serene-text-darkMuted whitespace-pre-wrap">{conflict.committedAnswers[idx]?.trim() || '[Not answered]'}</p>
                   </div>
@@ -253,14 +253,14 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
               <div className="p-3 rounded-lg bg-serene-bg-dark/80 border border-serene-border-dark space-y-2">
                 <div className="text-xs font-semibold text-amber-300">Your attempted answers (not saved — different content)</div>
                 {REVIEW_QUESTIONS.map((q, idx) => (
-                  <div key={q.key} className="text-[11px]">
+                  <div key={q.key} className="text-[0.6875rem]">
                     <span className="text-serene-text-darkMuted font-medium">{idx + 1}. {q.title}</span>
                     <p className="text-serene-text-darkMuted whitespace-pre-wrap">{conflict.attempted.answers[idx]?.trim() || '[Not answered]'}</p>
                   </div>
                 ))}
               </div>
 
-              <p className="text-[11px] text-serene-text-darkMuted">
+              <p className="text-[0.6875rem] text-serene-text-darkMuted">
                 To keep your attempted answers, copy them elsewhere now — the day stays permanently saved with the existing submission.
               </p>
 
@@ -280,7 +280,7 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
                 <CheckCircle size={18} weight="fill" className="shrink-0 text-emerald-400 mt-0.5" />
                 <div>
                   <p className="font-semibold">Review saved for {reflection.dayKey}</p>
-                  <p className="text-[11px] text-emerald-400/90 mt-0.5">
+                  <p className="text-[0.6875rem] text-emerald-400/90 mt-0.5">
                     Submitted {new Date(reflection.submittedAt).toLocaleString()} • Submissions are permanent and cannot be edited. No XP or rewards are awarded from this review.
                   </p>
                 </div>
@@ -305,7 +305,7 @@ export const DailyReviewPanel: React.FC<DailyReviewPanelProps> = ({
                 ))}
               </div>
 
-              <div className="p-3 rounded-lg bg-serene-bg-dark/40 border border-serene-border-dark/80 text-[11px] text-serene-text-darkMuted flex items-start gap-2">
+              <div className="p-3 rounded-lg bg-serene-bg-dark/40 border border-serene-border-dark/80 text-[0.6875rem] text-serene-text-darkMuted flex items-start gap-2">
                 <Lock size={16} className="text-serene-text-darkMuted shrink-0 mt-0.5" />
                 <p>
                   These answers are stored permanently in the local review database. Reopening the review for {dayKey} will always show this saved submission.

@@ -259,7 +259,7 @@ export const YearlyGrowthView: React.FC<YearlyGrowthViewProps> = ({
                 }`}
               >
                 {/* Value on top (desktop only) */}
-                <span className="text-[10px] font-medium text-serene-text-muted dark:text-serene-text-darkMuted mb-2 h-4 flex items-center">
+                <span className="text-[0.625rem] font-medium text-serene-text-muted dark:text-serene-text-darkMuted mb-2 h-4 flex items-center">
                   {m.focusHours > 0
                     ? m.focusHours >= 24
                       ? Math.round(m.focusHours % 24) > 0
@@ -301,7 +301,7 @@ export const YearlyGrowthView: React.FC<YearlyGrowthViewProps> = ({
 
                 {/* Current Tag */}
                 {m.isCurrentMonth && (
-                  <span className="text-[9px] text-serene-primary dark:text-serene-primary-dark font-bold leading-none mt-0.5">
+                  <span className="text-[0.5625rem] text-serene-primary dark:text-serene-primary-dark font-bold leading-none mt-0.5">
                     Now
                   </span>
                 )}

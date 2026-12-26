@@ -282,13 +282,13 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
               <ListChecks size={15} className="text-serene-primary-dark" />
               Marked Completed ({completedTasks.length}) — no completion timestamps
             </span>
-            <span className="text-[11px] text-amber-400/90 font-mono">
+            <span className="text-[0.6875rem] text-amber-400/90 font-mono">
               Self-Reported • Not Verified
             </span>
           </div>
 
           {completedTasks.length === 0 ? (
-            <p className="text-serene-text-darkMuted italic text-[11px]">
+            <p className="text-serene-text-darkMuted italic text-[0.6875rem]">
               No tasks marked completed today. You can still complete your daily reflection.
             </p>
           ) : (
@@ -303,7 +303,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
                     {task.title}
                   </span>
                   {typeof task.estimatedMinutes === 'number' && task.estimatedMinutes > 0 && (
-                    <span className="text-[10px] text-serene-text-darkMuted">
+                    <span className="text-[0.625rem] text-serene-text-darkMuted">
                       {task.estimatedMinutes}m
                     </span>
                   )}
@@ -344,7 +344,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
                       {idx + 1}
                     </span>
                   </div>
-                  <span className="hidden sm:inline text-[11px] truncate max-w-[80px]">
+                  <span className="hidden sm:inline text-[0.6875rem] truncate max-w-[80px]">
                     {q.title}
                   </span>
                 </button>
@@ -371,7 +371,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
               >
                 ✓
               </div>
-              <span className="hidden sm:inline text-[11px] truncate max-w-[80px]">
+              <span className="hidden sm:inline text-[0.6875rem] truncate max-w-[80px]">
                 Submit
               </span>
             </button>
@@ -432,7 +432,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
                     <Sparkle size={18} weight="fill" className="shrink-0 text-emerald-400" />
                     <div>
                       <p className="font-semibold">Daily review milestone criteria met</p>
-                      <p className="text-[11px] text-emerald-400/90">
+                      <p className="text-[0.6875rem] text-emerald-400/90">
                         All six prompts are substantively answered (≥200 words without repetitive filler).
                       </p>
                     </div>
@@ -442,13 +442,13 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
                     <Info size={18} weight="fill" className="shrink-0 text-amber-400 mt-0.5" />
                     <div className="space-y-1">
                       <p className="font-semibold">Shorter Reflection</p>
-                      <p className="text-[11px] text-amber-300/90">
+                      <p className="text-[0.6875rem] text-amber-300/90">
                         {validation.canSubmit
                           ? 'All six questions are answered. 200 substantive words meet the review milestone criteria.'
                           : 'Please provide at least a brief answer to all six questions before submitting.'}
                       </p>
                       {validation.issues.length > 0 && (
-                        <ul className="list-disc pl-4 text-[11px] text-amber-200/80 space-y-0.5 mt-1">
+                        <ul className="list-disc pl-4 text-[0.6875rem] text-amber-200/80 space-y-0.5 mt-1">
                           {validation.issues.map((iss, i) => (
                             <li key={i}>{iss}</li>
                           ))}
@@ -470,7 +470,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
                         <span>
                           {idx + 1}. {q.title}
                         </span>
-                        <span className="text-[11px] text-serene-text-darkMuted">Edit</span>
+                        <span className="text-[0.6875rem] text-serene-text-darkMuted">Edit</span>
                       </div>
                       <p className="text-xs text-serene-text-darkMuted line-clamp-2">
                         {answers[idx].trim() || (
@@ -483,7 +483,7 @@ export const DailyGrowthReview: React.FC<DailyGrowthReviewProps> = ({
               </div>
 
               {/* Truthfulness & Honest Limitations Text */}
-              <div className="p-3 rounded-lg bg-serene-bg-dark/40 border border-serene-border-dark/80 text-[11px] text-serene-text-darkMuted flex items-start gap-2">
+              <div className="p-3 rounded-lg bg-serene-bg-dark/40 border border-serene-border-dark/80 text-[0.6875rem] text-serene-text-darkMuted flex items-start gap-2">
                 <Info size={16} className="text-serene-text-darkMuted shrink-0 mt-0.5" />
                 <p>{validation.limitations}</p>
               </div>

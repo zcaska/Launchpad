@@ -118,7 +118,7 @@ export const MomentumCard: React.FC<MomentumCardProps> = ({
           </h2>
           {streakDays > 0 && (
             <span
-              className="hidden @xs:inline-flex items-center text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.2 rounded-full border border-amber-200/70 dark:border-amber-800/60"
+              className="hidden @xs:inline-flex items-center text-[0.625rem] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.2 rounded-full border border-amber-200/70 dark:border-amber-800/60"
               title={`${streakDays}-day streak active`}
             >
               {streakDays}d
@@ -137,7 +137,7 @@ export const MomentumCard: React.FC<MomentumCardProps> = ({
             role="tab"
             aria-selected={timeframe === 'today'}
             onClick={() => setTimeframe('today')}
-            className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold transition-all duration-150 cursor-pointer ${
+            className={`px-2.5 py-0.5 rounded-md text-[0.6875rem] font-semibold transition-all duration-150 cursor-pointer ${
               timeframe === 'today'
                 ? 'bg-white dark:bg-serene-surface-dark text-serene-text-primary dark:text-serene-text-darkPrimary shadow-xs'
                 : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
@@ -150,7 +150,7 @@ export const MomentumCard: React.FC<MomentumCardProps> = ({
             role="tab"
             aria-selected={timeframe === 'week'}
             onClick={() => setTimeframe('week')}
-            className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold transition-all duration-150 cursor-pointer ${
+            className={`px-2.5 py-0.5 rounded-md text-[0.6875rem] font-semibold transition-all duration-150 cursor-pointer ${
               timeframe === 'week'
                 ? 'bg-white dark:bg-serene-surface-dark text-serene-text-primary dark:text-serene-text-darkPrimary shadow-xs'
                 : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'

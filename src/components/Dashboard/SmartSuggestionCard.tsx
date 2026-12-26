@@ -166,7 +166,7 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
     return (
       <div className="p-6 rounded-2xl bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark text-center space-y-3">
         <Sparkles className="w-8 h-8 mx-auto text-amber-500" />
-        <h3 className="text-[22px] md:text-sm font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
+        <h3 className="text-[1.375rem] md:text-sm font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
           No reading suggestions available.
         </h3>
         <p className="text-xs text-serene-text-muted max-w-md mx-auto">
@@ -326,7 +326,7 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
 
       {/* AI Discovery fallback option */}
       {isOpenRouterEnabled && onFetchAiIdea && (
-        <div className="mt-3 pt-2 border-t border-serene-border-light/40 dark:border-serene-border-dark/40 flex items-center justify-between text-[11px] text-serene-text-muted">
+        <div className="mt-3 pt-2 border-t border-serene-border-light/40 dark:border-serene-border-dark/40 flex items-center justify-between text-[0.6875rem] text-serene-text-muted">
           <span>Want an AI-discovered web idea?</span>
           <button
             onClick={onFetchAiIdea}

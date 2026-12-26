@@ -703,7 +703,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
                       {deadlineMetrics.countdownValue}
                     </div>
                     {deadlineMetrics.countdownSublabel && (
-                      <div className="text-[11px] font-medium text-serene-text-secondary dark:text-stone-400">
+                      <div className="text-[0.6875rem] font-medium text-serene-text-secondary dark:text-stone-400">
                         {deadlineMetrics.countdownSublabel}
                       </div>
                     )}
@@ -850,7 +850,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
                           {title}
                         </p>
                         {subtitle && (
-                          <p className="text-[11px] text-serene-text-muted dark:text-stone-400 break-words">
+                          <p className="text-[0.6875rem] text-serene-text-muted dark:text-stone-400 break-words">
                             {subtitle}
                           </p>
                         )}
@@ -926,11 +926,11 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span
-                className={`px-2 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${priorityColorClass}`}
+                className={`px-2 py-1 rounded-full text-[0.6875rem] font-bold uppercase tracking-wider ${priorityColorClass}`}
               >
                 {(activeTask.priority || 'high').toUpperCase()}
               </span>
-              <span className="px-2 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+              <span className="px-2 py-1 rounded-full text-[0.6875rem] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
                 {urgency.badgeText.toUpperCase()}
               </span>
               {cashEstimateBadge}

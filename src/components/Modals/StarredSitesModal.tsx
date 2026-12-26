@@ -150,7 +150,7 @@ export const StarredSitesModal: React.FC<StarredSitesModalProps> = React.memo(({
               <div className="px-6 py-3.5 border-b border-serene-border-light/50 dark:border-serene-border-dark/50 space-y-2.5 bg-stone-50/60 dark:bg-white/[0.02] shrink-0">
                 {/* Genre tabs */}
                 <div className="flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="Filter by genre">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-serene-text-muted mr-1">
+                  <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-serene-text-muted mr-1">
                     <SquaresFour size={13} aria-hidden="true" />
                     Genre
                   </span>
@@ -188,14 +188,14 @@ export const StarredSitesModal: React.FC<StarredSitesModalProps> = React.memo(({
                 {/* Tag pills */}
                 {tags.length > 0 && (
                   <div className="flex items-center gap-1.5 flex-wrap" aria-label="Filter by tag">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-serene-text-muted mr-1">
+                    <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-serene-text-muted mr-1">
                       <Tag size={13} aria-hidden="true" />
                       Tags
                     </span>
                     <button
                       type="button"
                       onClick={() => setSelectedTag('All')}
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                      className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-medium transition-colors cursor-pointer ${
                         selectedTag === 'All'
                           ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40'
                           : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted hover:text-serene-text-primary dark:hover:text-serene-text-darkPrimary border border-transparent'
@@ -208,7 +208,7 @@ export const StarredSitesModal: React.FC<StarredSitesModalProps> = React.memo(({
                         key={tag}
                         type="button"
                         onClick={() => setSelectedTag((prev) => (prev === tag ? 'All' : tag))}
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                        className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-medium transition-colors cursor-pointer ${
                           selectedTag === tag
                             ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40'
                             : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted hover:text-serene-text-primary dark:hover:text-serene-text-darkPrimary border border-serene-border-light/60 dark:border-serene-border-dark/60'
@@ -256,7 +256,7 @@ export const StarredSitesModal: React.FC<StarredSitesModalProps> = React.memo(({
                     <div className="flex items-center justify-between">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary flex items-center gap-2">
                         <span>{genre}</span>
-                        <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted tabular-nums">
+                        <span className="text-[0.6875rem] font-semibold px-1.5 py-0.5 rounded bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted tabular-nums">
                           {genreItems.length}
                         </span>
                       </h3>
@@ -289,7 +289,7 @@ export const StarredSitesModal: React.FC<StarredSitesModalProps> = React.memo(({
                                       {item.title}
                                     </span>
                                   )}
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-serene-text-muted tabular-nums">
+                                  <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-serene-text-muted tabular-nums">
                                     <Clock size={12} aria-hidden="true" />
                                     ~{item.durationEstimateMinutes}m
                                   </span>
@@ -308,7 +308,7 @@ export const StarredSitesModal: React.FC<StarredSitesModalProps> = React.memo(({
                                         key={tag}
                                         type="button"
                                         onClick={() => setSelectedTag((prev) => (prev === tag ? 'All' : tag))}
-                                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                                        className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-medium transition-colors cursor-pointer ${
                                           selectedTag === tag
                                             ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
                                             : 'bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-muted hover:text-serene-text-primary dark:hover:text-serene-text-darkPrimary'

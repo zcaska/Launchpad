@@ -338,7 +338,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                   }}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent pointer-events-none" />
-                <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/85 text-amber-400 backdrop-blur-sm border border-amber-500/40 shadow-sm whitespace-nowrap">
+                <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[0.625rem] font-black uppercase tracking-wider bg-black/85 text-amber-400 backdrop-blur-sm border border-amber-500/40 shadow-sm whitespace-nowrap">
                   Lvl {activeHero.level}.{activeSubLevel.currentStage.stage}
                 </span>
               </div>
@@ -349,13 +349,13 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                     {activeHero.name}
                   </h2>
                   <span
-                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                    className={`text-[0.6875rem] font-semibold px-2.5 py-0.5 rounded-full border ${
                       getCategoryBadge(activeHero.category).classes
                     }`}
                   >
                     {getCategoryBadge(activeHero.category).label}
                   </span>
-                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                  <span className="text-[0.6875rem] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                     Stage {activeSubLevel.currentStage.roman}: {activeSubLevel.currentStage.title}
                   </span>
                   <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border border-serene-border-light dark:border-serene-border-dark">
@@ -417,7 +417,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                             : 'bg-white dark:bg-slate-900/60 border-serene-border-light dark:border-serene-border-dark text-[var(--lp-sub)]'
                         }`}
                       >
-                        <div className="flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider">
+                        <div className="flex items-center gap-1 text-[0.625rem] uppercase font-bold tracking-wider">
                           {isAchieved && !isCurrent ? (
                             <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
                           ) : null}
@@ -447,7 +447,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                 {/* Micro-Progress Bar to Next Sub-Stage */}
                 {activeSubLevel.nextStage ? (
                   <div className="space-y-2 pt-1 border-t border-serene-border-light/60 dark:border-serene-border-dark/60">
-                    <div className="flex justify-between items-center text-[11px]">
+                    <div className="flex justify-between items-center text-[0.6875rem]">
                       <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary font-medium">
                         Next Step:{' '}
                         <strong className="text-serene-text-primary dark:text-serene-text-darkPrimary">
@@ -482,14 +482,14 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
 
                 {/* Next Major Frontier Mystery Teaser */}
                 {nextLockedHero ? (
-                  <div className="pt-2 border-t border-serene-border-light/60 dark:border-serene-border-dark/60 flex items-center justify-between text-[11px] text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                  <div className="pt-2 border-t border-serene-border-light/60 dark:border-serene-border-dark/60 flex items-center justify-between text-[0.6875rem] text-serene-text-secondary dark:text-serene-text-darkSecondary">
                     <div className="flex items-center gap-1.5">
                       <Lock className="w-3.5 h-3.5 text-amber-500" />
                       <span>
                         Next Frontier: <strong>Level {nextLockedHero.level} (Mystery Tier)</strong>
                       </span>
                     </div>
-                    <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                    <span className="text-[0.625rem] font-semibold text-amber-600 dark:text-amber-400">
                       {nextHeroMetrics?.overallPct || 0}%
                     </span>
                   </div>
@@ -636,18 +636,18 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                               }}
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
-                            <span className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-black/80 text-amber-300 border border-amber-400/30 whitespace-nowrap">
+                            <span className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full text-[0.5625rem] font-bold bg-black/80 text-amber-300 border border-amber-400/30 whitespace-nowrap">
                               Lvl {hero.level}
                             </span>
                           </div>
 
                           <div>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] font-bold text-serene-primary dark:text-serene-primary-dark uppercase tracking-wider">
+                              <span className="text-[0.6875rem] font-bold text-serene-primary dark:text-serene-primary-dark uppercase tracking-wider">
                                 Level {hero.level}
                               </span>
                               <span
-                                className={`text-[10px] font-semibold px-2 py-0.2 rounded-full border ${categoryBadge.classes}`}
+                                className={`text-[0.625rem] font-semibold px-2 py-0.2 rounded-full border ${categoryBadge.classes}`}
                               >
                                 {categoryBadge.label}
                               </span>
@@ -675,7 +675,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                       {/* Sub-Levels Mastery Stepper */}
                       {hero.subLevels && (
                         <div className="space-y-1.5 pt-1">
-                          <div className="text-[10px] font-bold text-serene-text-secondary dark:text-serene-text-darkSecondary uppercase tracking-wider flex items-center justify-between">
+                          <div className="text-[0.625rem] font-bold text-serene-text-secondary dark:text-serene-text-darkSecondary uppercase tracking-wider flex items-center justify-between">
                             <span>Mastery Sub-Levels</span>
                             <span className="text-xs font-medium text-[var(--lp-sub)]">
                               {hero.subLevels.length} Stages
@@ -710,7 +710,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                       </p>
 
                       {/* Real-Life Meaning */}
-                      <div className="rounded-xl bg-serene-surfaceAlt-light/60 dark:bg-serene-surfaceAlt-dark/40 p-2.5 border border-serene-border-light/60 dark:border-serene-border-dark/60 text-[11px] text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                      <div className="rounded-xl bg-serene-surfaceAlt-light/60 dark:bg-serene-surfaceAlt-dark/40 p-2.5 border border-serene-border-light/60 dark:border-serene-border-dark/60 text-[0.6875rem] text-serene-text-secondary dark:text-serene-text-darkSecondary">
                         <span className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary block mb-0.5">
                           Psychological Meaning:
                         </span>
@@ -720,7 +720,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
 
                     {/* Footer: Unlock Criteria & Equip Action */}
                     <div className="pt-4 mt-4 border-t border-serene-border-light dark:border-serene-border-dark space-y-2.5">
-                      <div className="text-[11px] text-serene-text-muted flex items-center justify-between">
+                      <div className="text-[0.6875rem] text-serene-text-muted flex items-center justify-between">
                         <span>Unlocked via:</span>
                         <span className="font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary">
                           {hero.minStreakDays === 1 && hero.minLifetimeXp === 0
@@ -774,17 +774,17 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                           <div className="relative w-14 h-14 rounded-xl bg-gradient-to-br from-slate-900 to-amber-950/80 border border-amber-500/40 flex items-center justify-center text-amber-500 shadow-inner shrink-0 overflow-hidden">
                             <div className="absolute inset-0 bg-amber-500/5 animate-pulse" />
                             <Lock className="w-6 h-6 relative z-10" />
-                            <span className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-950/90 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+                            <span className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full text-[0.5625rem] font-bold bg-amber-950/90 text-amber-300 border border-amber-500/30 whitespace-nowrap">
                               Lvl {hero.level}
                             </span>
                           </div>
 
                           <div>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] font-bold text-amber-500 uppercase tracking-wider">
+                              <span className="text-[0.6875rem] font-bold text-amber-500 uppercase tracking-wider">
                                 Level {hero.level}
                               </span>
-                              <span className="text-[10px] font-semibold px-2 py-0.2 rounded-full border bg-amber-500/10 text-amber-400 border-amber-500/30">
+                              <span className="text-[0.625rem] font-semibold px-2 py-0.2 rounded-full border bg-amber-500/10 text-amber-400 border-amber-500/30">
                                 Next Frontier
                               </span>
                             </div>
@@ -811,9 +811,9 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                       {/* Shrouded Sub-Levels Teaser */}
                       {hero.subLevels && (
                         <div className="space-y-1.5 pt-1">
-                          <div className="text-[10px] font-bold text-amber-400/80 uppercase tracking-wider flex items-center justify-between">
+                          <div className="text-[0.625rem] font-bold text-amber-400/80 uppercase tracking-wider flex items-center justify-between">
                             <span>Uncharted Sub-Stages</span>
-                            <span className="text-[9px] font-medium text-amber-500/60">
+                            <span className="text-[0.5625rem] font-medium text-amber-500/60">
                               {hero.subLevels.length} Stages Hidden
                             </span>
                           </div>
@@ -836,7 +836,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                       </p>
 
                       {/* Sacrifice & Discipline Demand */}
-                      <div className="rounded-xl bg-amber-500/10 p-3 border border-amber-500/20 text-[11px] text-slate-300 space-y-1.5">
+                      <div className="rounded-xl bg-amber-500/10 p-3 border border-amber-500/20 text-[0.6875rem] text-slate-300 space-y-1.5">
                         <div className="flex items-center gap-1.5 font-semibold text-amber-400">
                           <Flame className="w-3.5 h-3.5" />
                           <span>Discipline & Sacrifice Required:</span>
@@ -849,7 +849,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                           </strong>
                           .
                         </p>
-                        <div className="pt-1 flex justify-between text-[10px] text-slate-400">
+                        <div className="pt-1 flex justify-between text-[0.625rem] text-slate-400">
                           <span>Streak: {gamification.currentStreak}/{hero.minStreakDays}d ({streakPct}%)</span>
                           <span>XP: {(gamification.currentXp || 0).toLocaleString()}/{hero.minLifetimeXp.toLocaleString()} ({xpPct}%)</span>
                         </div>
@@ -859,7 +859,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
                     {/* Footer: Progress & Locked Action */}
                     <div className="pt-4 mt-4 border-t border-slate-800 space-y-2.5">
                       <div className="space-y-1">
-                        <div className="flex justify-between text-[10px] text-slate-400">
+                        <div className="flex justify-between text-[0.625rem] text-slate-400">
                           <span>Unlock Progress</span>
                           <span className="font-bold text-amber-400">{overallPct}%</span>
                         </div>

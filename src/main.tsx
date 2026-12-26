@@ -9,6 +9,12 @@ import '@fontsource/poppins/600.css'
 import '@fontsource/poppins/700.css'
 
 import { initPwaUpdates } from './utils/pwaUpdate'
+import { initFontScale } from './utils/fontScale'
+import { initDeviceContext } from './utils/deviceContext'
+
+// Apply device-local font scale and viewport/input traits before first paint.
+initFontScale();
+initDeviceContext();
 
 // Production only. Checks for new deploys on load, focus, visibilitychange, and
 // online reconnect; prompts before reloading so unsaved work is never lost.

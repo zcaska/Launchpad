@@ -70,7 +70,7 @@ export const GuideTarget: React.FC<GuideTargetProps> = ({
       {hoverLabel && isHovered && (
         <span
           role="tooltip"
-          className={`pointer-events-none absolute ${tooltipPositionClass} z-40 hidden md:inline-flex items-center whitespace-nowrap rounded-lg px-2 py-0.5 text-[11px] font-semibold tracking-wide bg-gray-900/90 text-white dark:bg-white/95 dark:text-gray-900 shadow-lg backdrop-blur-sm transition-opacity duration-150 animate-in fade-in select-none`}
+          className={`pointer-events-none absolute ${tooltipPositionClass} z-40 hidden md:inline-flex items-center whitespace-nowrap rounded-lg px-2 py-0.5 text-[0.6875rem] font-semibold tracking-wide bg-gray-900/90 text-white dark:bg-white/95 dark:text-gray-900 shadow-lg backdrop-blur-sm transition-opacity duration-150 animate-in fade-in select-none`}
         >
           {hoverLabel}
         </span>

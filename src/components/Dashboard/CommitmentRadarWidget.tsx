@@ -418,7 +418,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
             {showHeaderTooltip && (
               <div
                 role="tooltip"
-                className="radar-heading-tooltip absolute z-30 left-0 top-full mt-1.5 w-64 p-2.5 bg-slate-900/95 dark:bg-slate-800/95 text-white text-[11px] leading-relaxed rounded-xl shadow-modal backdrop-blur-sm border border-slate-700/60 pointer-events-none animate-fadeIn"
+                className="radar-heading-tooltip absolute z-30 left-0 top-full mt-1.5 w-64 p-2.5 bg-slate-900/95 dark:bg-slate-800/95 text-white text-[0.6875rem] leading-relaxed rounded-xl shadow-modal backdrop-blur-sm border border-slate-700/60 pointer-events-none animate-fadeIn"
               >
                 Dot fill shows deadline urgency; the outer ring shows task priority. Closer to the
                 center means the deadline needs attention sooner.
@@ -443,19 +443,19 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           <button
             type="button"
             onClick={() => setViewMode((prev) => (prev === 'radar' ? 'list' : 'radar'))}
-            className="p-1 rounded-md text-serene-text-muted hover:text-serene-primary dark:hover:text-serene-primary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center gap-1 text-[11px] font-medium"
+            className="p-1 rounded-md text-serene-text-muted hover:text-serene-primary dark:hover:text-serene-primary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center gap-1 text-[0.6875rem] font-medium"
             title={viewMode === 'radar' ? 'Switch to accessible task list view' : 'Switch to radar graphic view'}
             aria-label={viewMode === 'radar' ? 'Switch to accessible task list view' : 'Switch to radar graphic view'}
           >
             {viewMode === 'radar' ? (
               <>
                 <List className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline text-[10px] text-serene-text-muted">List</span>
+                <span className="hidden sm:inline text-[0.625rem] text-serene-text-muted">List</span>
               </>
             ) : (
               <>
                 <Compass className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline text-[10px] text-serene-text-muted">Radar</span>
+                <span className="hidden sm:inline text-[0.625rem] text-serene-text-muted">Radar</span>
               </>
             )}
           </button>
@@ -490,7 +490,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           </div>
           {nextTask && (
             <div className="min-w-0 rounded-xl border border-serene-border-light dark:border-serene-border-dark px-3 py-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-serene-text-muted dark:text-serene-text-darkMuted">Next deadline</p>
+              <p className="text-[0.625rem] font-semibold uppercase tracking-wider text-serene-text-muted dark:text-serene-text-darkMuted">Next deadline</p>
               <button type="button" onClick={(event) => openTask(nextTask.task.id, event.currentTarget)}
                 className="mt-1 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left text-xs text-serene-text-primary dark:text-serene-text-darkPrimary hover:text-serene-primary dark:hover:text-serene-primary-dark">
                 <span className="min-w-0 break-words font-semibold">{nextTask.task.text}</span>
@@ -511,7 +511,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               aria-expanded={isLegendOpen}
               aria-label="Task legend"
               title={isLegendOpen ? 'Hide task legend' : 'Show task legend'}
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold bg-white/90 dark:bg-serene-surface-dark/90 backdrop-blur-md border border-serene-border-light/80 dark:border-serene-border-dark/80 text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary shadow-subtle transition-colors"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[0.6875rem] font-semibold bg-white/90 dark:bg-serene-surface-dark/90 backdrop-blur-md border border-serene-border-light/80 dark:border-serene-border-dark/80 text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary shadow-subtle transition-colors"
             >
               <span
                 className="size-2.5 shrink-0 rounded-full border-2"
@@ -519,7 +519,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 aria-hidden="true"
               />
               <span>Legend</span>
-              <span className="font-mono text-[10px] text-serene-text-muted">{tierCounts.total}</span>
+              <span className="font-mono text-[0.625rem] text-serene-text-muted">{tierCounts.total}</span>
             </button>
             {isLegendOpen && (
           <div
@@ -527,10 +527,10 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
             role="region"
             aria-label="Task legend"
           >
-            <span className="text-[11px] font-bold text-serene-text-primary dark:text-serene-text-darkPrimary block mb-1.5 tracking-tight">
+            <span className="text-[0.6875rem] font-bold text-serene-text-primary dark:text-serene-text-darkPrimary block mb-1.5 tracking-tight">
               Fill · deadline
             </span>
-            <ul className="space-y-1 text-[11px]">
+            <ul className="space-y-1 text-[0.6875rem]">
               {/* Critical (< 1 day) */}
               <li>
                 <button
@@ -550,7 +550,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.overdue.deadlineColor }} />
                     <span className="truncate">Overdue</span>
                   </span>
-                  <span className="text-[10px] font-mono font-semibold text-rose-600 dark:text-rose-400 shrink-0">
+                  <span className="text-[0.625rem] font-mono font-semibold text-rose-600 dark:text-rose-400 shrink-0">
                     {tierCounts.overdue}
                   </span>
                 </button>
@@ -572,7 +572,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.due_soon.deadlineColor }} />
                     <span className="truncate">Due within 24 hours</span>
                   </span>
-                  <span className="shrink-0 text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400">{tierCounts.dueSoon}</span>
+                  <span className="shrink-0 text-[0.625rem] font-mono font-semibold text-amber-600 dark:text-amber-400">{tierCounts.dueSoon}</span>
                 </button>
               </li>
 
@@ -595,7 +595,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.upcoming.deadlineColor }} />
                     <span className="truncate">1–3 days</span>
                   </span>
-                  <span className="text-[10px] font-mono font-semibold text-sky-600 dark:text-sky-400 shrink-0">
+                  <span className="text-[0.625rem] font-mono font-semibold text-sky-600 dark:text-sky-400 shrink-0">
                     {tierCounts.upcoming}
                   </span>
                 </button>
@@ -620,7 +620,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.later.deadlineColor }} />
                     <span className="truncate">More than 3 days</span>
                   </span>
-                  <span className="text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
+                  <span className="text-[0.625rem] font-mono font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
                     {tierCounts.later}
                   </span>
                 </button>
@@ -645,7 +645,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.long_term.deadlineColor }} />
                     <span className="truncate">Long term</span>
                   </span>
-                  <span className="text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-400 shrink-0">
+                  <span className="text-[0.625rem] font-mono font-semibold text-slate-600 dark:text-slate-400 shrink-0">
                     {tierCounts.longTerm}
                   </span>
                 </button>
@@ -670,15 +670,15 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.no_deadline.deadlineColor }} />
                     <span className="truncate">No deadline</span>
                   </span>
-                  <span className="text-[10px] font-mono font-semibold text-stone-500 dark:text-stone-400 shrink-0">
+                  <span className="text-[0.625rem] font-mono font-semibold text-stone-500 dark:text-stone-400 shrink-0">
                     {tierCounts.noDeadline}
                   </span>
                 </button>
               </li>
             </ul>
             <div className="mt-2 border-t border-serene-border-light/70 pt-2 dark:border-serene-border-dark/70">
-              <span className="mb-1 block text-[10px] font-bold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary">Ring · priority</span>
-              <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-serene-text-secondary dark:text-serene-text-darkSecondary">
+              <span className="mb-1 block text-[0.625rem] font-bold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary">Ring · priority</span>
+              <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[0.625rem] text-serene-text-secondary dark:text-serene-text-darkSecondary">
                 {(['urgent', 'high', 'medium', 'low'] as TaskPriority[]).map((priority) => (
                   <span key={priority} className="flex items-center gap-1.5 capitalize">
                     <span className="size-2.5 shrink-0 rounded-full border-2" style={{ borderColor: PRIORITY_RING_COLOR_MAP[priority] }} aria-hidden="true" />
@@ -1008,7 +1008,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 <div className="flex items-center justify-between gap-1.5 mb-2 flex-wrap">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[0.625rem] font-semibold"
                       style={{
                         backgroundColor: `${tierMeta.deadlineColor}18`,
                         color: tierMeta.deadlineColor,
@@ -1021,7 +1021,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                       {tierMeta.legendLabel}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                    <span className="inline-flex items-center gap-1 text-[0.625rem] font-mono font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary">
                       <Clock className="w-3 h-3 shrink-0" />
                       {countdown}
                     </span>
@@ -1029,7 +1029,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
 
                   {activeNode.task.priority && (
                     <span
-                      className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                      className={`text-[0.5625rem] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
                         activeNode.task.priority === 'urgent'
                           ? 'bg-red-500 text-white'
                           : activeNode.task.priority === 'high'
@@ -1064,7 +1064,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 {/* Description (if present) */}
                 {activeNode.task.description && (
                   <div className="mb-2.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
+                    <div className="text-[0.625rem] font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
                       Description
                     </div>
                     <div className="text-xs leading-relaxed text-serene-text-muted dark:text-serene-text-darkMuted bg-serene-surfaceAlt-light/70 dark:bg-serene-surfaceAlt-dark/50 p-2 rounded-lg border border-serene-border-light/60 dark:border-serene-border-dark/60 max-h-24 overflow-y-auto">
@@ -1076,7 +1076,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 {/* Attached Links (if present) */}
                 {activeNode.task.attachedUrls && activeNode.task.attachedUrls.length > 0 && (
                   <div className="mb-2.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1 flex items-center gap-1">
+                    <div className="text-[0.625rem] font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1 flex items-center gap-1">
                       <Link2 className="w-3 h-3" />
                       <span>Attached Links ({activeNode.task.attachedUrls.length})</span>
                     </div>
@@ -1088,7 +1088,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light/70 dark:border-serene-border-dark/70 text-serene-primary dark:text-serene-primary-dark hover:bg-serene-primary-soft dark:hover:bg-serene-primary/20 transition-colors group"
+                          className="flex items-center gap-1.5 px-2 py-1 rounded-md text-[0.6875rem] font-medium bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light/70 dark:border-serene-border-dark/70 text-serene-primary dark:text-serene-primary-dark hover:bg-serene-primary-soft dark:hover:bg-serene-primary/20 transition-colors group"
                         >
                           <ExternalLink className="w-3 h-3 shrink-0 group-hover:text-serene-primary dark:group-hover:text-serene-primary-dark transition-colors" />
                           <span className="truncate flex-1">
@@ -1102,12 +1102,12 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
 
                 {/* Subtasks Progress (if present) */}
                 {activeNode.task.subtasks && activeNode.task.subtasks.length > 0 && (
-                  <div className="flex items-center justify-between text-[11px] font-medium text-serene-text-muted dark:text-serene-text-darkMuted mb-2 px-0.5">
+                  <div className="flex items-center justify-between text-[0.6875rem] font-medium text-serene-text-muted dark:text-serene-text-darkMuted mb-2 px-0.5">
                     <span className="flex items-center gap-1">
                       <Check className="w-3 h-3 text-emerald-500" />
                       <span>Subtasks</span>
                     </span>
-                    <span className="font-mono text-[10px]">
+                    <span className="font-mono text-[0.625rem]">
                       {activeNode.task.subtasks.filter((s) => s.isDone).length} / {activeNode.task.subtasks.length} done
                     </span>
                   </div>
@@ -1117,7 +1117,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 <button
                   type="button"
                   onClick={(event) => openTask(activeNode.task.id, event.currentTarget)}
-                  className="w-full mt-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold bg-serene-primary hover:bg-serene-primary-hover text-white shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full mt-1 py-1.5 px-2.5 rounded-lg text-[0.6875rem] font-semibold bg-serene-primary hover:bg-serene-primary-hover text-white shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <span>View task details</span>
                   <ArrowRight className="w-3 h-3" />
@@ -1162,13 +1162,13 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                       <span className="block text-xs font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary truncate group-hover:text-serene-primary dark:group-hover:text-serene-primary-dark transition-colors">
                         {node.task.text}
                       </span>
-                      <span className="text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted flex items-center gap-2 mt-0.5">
+                      <span className="text-[0.625rem] text-serene-text-muted dark:text-serene-text-darkMuted flex items-center gap-2 mt-0.5">
                         <span className="font-mono flex items-center gap-1">
                           <Clock className="w-3 h-3 text-serene-text-muted" />
                           {countdown}
                         </span>
                         {node.task.priority && (
-                          <span className="uppercase text-[9px] font-bold px-1 rounded bg-black/5 dark:bg-white/10">
+                          <span className="uppercase text-[0.5625rem] font-bold px-1 rounded bg-black/5 dark:bg-white/10">
                             {node.task.priority}
                           </span>
                         )}
@@ -1181,7 +1181,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     </span>
                   </span>
 
-                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${tierMeta.badgeBg} ${tierMeta.badgeText} shrink-0`}>
+                  <span className={`text-[0.625rem] font-semibold px-2 py-0.5 rounded-full ${tierMeta.badgeBg} ${tierMeta.badgeText} shrink-0`}>
                     {tierMeta.legendLabel}
                   </span>
                 </button>
@@ -1237,8 +1237,8 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       {/* ===================================================================== */}
       {/* 3. BOTTOM CAPTION: "Closer to the center = more urgent (i)" (mobile)  */}
       {/* ===================================================================== */}
-      <div className="radar-caption flex md:hidden items-center justify-center gap-1.5 text-[11px] text-serene-text-muted dark:text-serene-text-darkMuted select-none mt-1 mb-2">
-        <span className="text-slate-400 dark:text-slate-500 font-mono text-[10px]" aria-hidden="true">←</span>
+      <div className="radar-caption flex md:hidden items-center justify-center gap-1.5 text-[0.6875rem] text-serene-text-muted dark:text-serene-text-darkMuted select-none mt-1 mb-2">
+        <span className="text-slate-400 dark:text-slate-500 font-mono text-[0.625rem]" aria-hidden="true">←</span>
         <span>Closer to the center = more urgent</span>
         <div className="relative inline-block">
           <button
@@ -1255,7 +1255,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           {showCenterCaptionTooltip && (
             <div
               role="tooltip"
-              className="radar-caption-tooltip absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-60 p-2.5 bg-slate-900/95 dark:bg-slate-800/95 text-white text-[11px] leading-relaxed rounded-xl shadow-modal backdrop-blur-sm border border-slate-700/60 pointer-events-none animate-fadeIn text-center"
+              className="radar-caption-tooltip absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-60 p-2.5 bg-slate-900/95 dark:bg-slate-800/95 text-white text-[0.6875rem] leading-relaxed rounded-xl shadow-modal backdrop-blur-sm border border-slate-700/60 pointer-events-none animate-fadeIn text-center"
             >
               Innermost rings represent overdue and critical commitments (&lt;24h). Expanding outward
               indicates further horizon and flexible tasks.
@@ -1285,13 +1285,13 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           </div>
 
           <div className="min-w-0">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary">
+            <div className="text-[0.625rem] font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary">
               OVERALL STATUS
             </div>
             <div className="text-sm font-bold text-serene-text-primary dark:text-serene-text-darkPrimary leading-tight">
               {overallStatus.title}
             </div>
-            <div className="text-[11px] text-serene-text-muted dark:text-serene-text-darkMuted radar-status-description leading-tight mt-0.5 truncate">
+            <div className="text-[0.6875rem] text-serene-text-muted dark:text-serene-text-darkMuted radar-status-description leading-tight mt-0.5 truncate">
               {overallStatus.subtitle}
             </div>
           </div>
@@ -1309,10 +1309,10 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               <span className="w-2.5 h-2.5 rounded-full bg-[#f43f5e] ring-4 ring-rose-100 dark:ring-rose-950/60 shrink-0" />
               <span className={`radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1 ${viewMode === 'radar' ? 'md:hidden' : ''}`} />
             </div>
-            <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
+            <div className={`text-[0.625rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
               Critical
             </div>
-            <div className={`text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
+            <div className={`text-[0.625rem] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
               {tierCounts.critical}<span className="hidden md:inline"> {tierCounts.critical === 1 ? 'task' : 'tasks'}</span>
             </div>
           </div>
@@ -1323,10 +1323,10 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               <span className="w-2.5 h-2.5 rounded-full ring-4 ring-sky-100 dark:ring-sky-950/60 shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.upcoming.deadlineColor }} />
               <span className={`radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1 ${viewMode === 'radar' ? 'md:hidden' : ''}`} />
             </div>
-            <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
+            <div className={`text-[0.625rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
               Upcoming
             </div>
-            <div className={`text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
+            <div className={`text-[0.625rem] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
               {tierCounts.upcoming}<span className="hidden md:inline"> {tierCounts.upcoming === 1 ? 'task' : 'tasks'}</span>
             </div>
           </div>
@@ -1337,10 +1337,10 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               <span className="w-2.5 h-2.5 rounded-full ring-4 ring-indigo-100 dark:ring-indigo-950/60 shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.later.deadlineColor }} />
               <span className={`radar-status-connector h-0.5 w-3 @xs:w-6 @sm:w-10 bg-slate-200 dark:bg-slate-700 mx-1 ${viewMode === 'radar' ? 'md:hidden' : ''}`} />
             </div>
-            <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
+            <div className={`text-[0.625rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
               Later
             </div>
-            <div className={`text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
+            <div className={`text-[0.625rem] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
               {tierCounts.later}<span className="hidden md:inline"> {tierCounts.later === 1 ? 'task' : 'tasks'}</span>
             </div>
           </div>
@@ -1350,10 +1350,10 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
             <div className={`flex items-center w-full justify-center ${viewMode === 'radar' ? 'md:w-auto md:justify-start' : ''}`}>
               <span className="w-2.5 h-2.5 rounded-full ring-4 ring-slate-100 dark:ring-slate-800 shrink-0" style={{ backgroundColor: TIER_PRESENTATION_MAP.long_term.deadlineColor }} />
             </div>
-            <div className={`text-[10px] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
+            <div className={`text-[0.625rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mt-1 whitespace-nowrap ${viewMode === 'radar' ? 'md:mt-0 md:text-xs' : ''}`}>
               Long term
             </div>
-            <div className={`text-[10px] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
+            <div className={`text-[0.625rem] text-serene-text-muted dark:text-serene-text-darkMuted whitespace-nowrap ${viewMode === 'radar' ? 'md:ml-auto md:text-xs md:font-mono' : ''}`}>
               {tierCounts.longTerm}<span className="hidden md:inline"> {tierCounts.longTerm === 1 ? 'task' : 'tasks'}</span>
             </div>
           </div>
