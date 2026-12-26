@@ -8,13 +8,12 @@ import '@fontsource/poppins/400.css'
 import '@fontsource/poppins/600.css'
 import '@fontsource/poppins/700.css'
 
-// Production only. The worker waits for every old app window to close before
-// activating an update, so editing tasks never triggers an unexpected reload.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-      .catch(error => console.warn('Offline app setup unavailable:', error));
-  });
+import { initPwaUpdates } from './utils/pwaUpdate'
+
+// Production only. Checks for new deploys on load, focus, visibilitychange, and
+// online reconnect; prompts before reloading so unsaved work is never lost.
+if (import.meta.env.PROD) {
+  initPwaUpdates();
 }
 
 // reducedMotion="user" makes motion/react honour prefers-reduced-motion itself.

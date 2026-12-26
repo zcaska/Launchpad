@@ -35,9 +35,9 @@ assert.equal(local.scratchpadText, 'Fixture note');
 assert.equal(local.reflections?.[0].answers[0], 'Answer');
 assert.equal(local.settings.openRouter.apiKey, 'fixture-secret');
 assert.deepEqual(Object.keys(cloudData(local)).sort(), [
-  'castleEconomy', 'completedSuggestions', 'dailyFocus', 'gamification', 'growthHistory', 'personalSources', 'quickNotes', 'reflections', 'syncFormat', 'version',
+  'castleEconomy', 'completedSuggestions', 'dailyFocus', 'gamification', 'growthHistory', 'personalSources', 'quickNotes', 'reflections', 'settings', 'syncFormat', 'version',
 ]);
-assert.equal('settings' in cloudData(local), false);
+assert.equal('openRouter' in cloudData(local).settings, false, 'OpenRouter credentials never sync to cloud');
 assert.equal('scratchpadText' in cloudData(local), false);
 assert.equal("googleCalendar" in local.settings, false);
 assert.equal("calendarEvents" in local, false);
@@ -95,11 +95,11 @@ const first = await readCloudRecord(client, userId);
 assert(first);
 assert.deepEqual(first.data, cloudData(local));
 assert.deepEqual(Object.keys(first.snapshot).sort(), [
-  'castleEconomy', 'completedSuggestions', 'dailyFocus', 'gamification', 'growthHistory', 'personalSources', 'quickNotes', 'reflections', 'syncFormat', 'version',
-], 'a new row contains shared tasks and progress');
+  'castleEconomy', 'completedSuggestions', 'dailyFocus', 'gamification', 'growthHistory', 'personalSources', 'quickNotes', 'reflections', 'settings', 'syncFormat', 'version',
+], 'a new row contains shared tasks, settings, and progress');
 assert.deepEqual(first.data.castleEconomy, economy, 'castle state, purchases, and ledger sync');
 assert.equal('scratchpadText' in first.snapshot, false, 'scratchpad notes stay device-local');
-assert.equal('settings' in first.snapshot, false, 'theme and appearance settings stay device-local');
+assert.equal('openRouter' in (first.snapshot.settings as Record<string, unknown>), false, 'OpenRouter credentials stay device-local');
 assert.equal(await readCloudRecord(client, userId, 'first'), null);
 assert.equal(await writeCloudRecord(workspace, applyRemoteTasks(local, first), 'second'), true);
 assert.equal(await writeCloudRecord(workspace, applyRemoteTasks(local, first), 'stale'), false);
@@ -274,7 +274,7 @@ removeCloudConflictDraft(workspace, divergentDraft.key);
 acceptCloudVersion(workspace, converged, onlineCopy);
 assert.deepEqual(readCloudConflictDrafts(workspace), [], 'Already synced data produces no recovery draft');
 
-// Two devices keep independent preferences through first sign-in, edits, and later downloads.
+// Two devices sync saved settings while keeping OpenRouter credentials and scratchpad device-local.
 const oldDevice = { ...local, settings: { ...local.settings, theme: 'dark' as const } };
 row = { revision: 'before-upgrade', snapshot: oldDevice };
 const oldRow = await readCloudRecord(client, userId);
@@ -286,10 +286,26 @@ const fresh = initialCloudRecord(oldRow);
 assert.equal(fresh.data.settings.theme, 'dark');
 assert.equal(fresh.data.settings.openRouter.apiKey, deviceSettings.openRouter.apiKey);
 assert.deepEqual(fresh.data.castleEconomy, economy, 'pre-upgrade history is recoverable on first open');
-const phone = { ...fresh.data, settings: { ...deviceSettings, compactView: !deviceSettings.compactView }, scratchpadText: 'Private phone note' };
+const phone = {
+  ...fresh.data,
+  settings: {
+    ...deviceSettings,
+    compactView: !deviceSettings.compactView,
+    clockFormat: '24h' as const,
+    dailyReviewRequired: false,
+    openInNewTab: false,
+    confettiStyle: 'burst' as const,
+    plannedDailyGoalCents: 7500,
+    daySchedule: { startHour: 8, endHour: 20, workDays: [1, 2, 3, 4, 5] },
+    pet: { enabled: false, paused: true, streakCelebrationsEnabled: false },
+  },
+  scratchpadText: 'Private phone note',
+};
 const localEdit = editCloudRecord(fresh, phone);
-assert.equal(localEdit.dirty, false);
+assert.equal(localEdit.dirty, true, 'changing saved settings marks the workspace dirty to sync');
 assert.equal(localEdit.revision, oldRow.revision);
+const scratchpadOnly = editCloudRecord(fresh, { ...fresh.data, scratchpadText: 'Private only' });
+assert.equal(scratchpadOnly.dirty, false, 'scratchpad-only edits stay device-local');
 const queued = prepareCloudWrite(editCloudRecord(localEdit, withTitle(phone, 'Phone task')));
 const duringWrite = editCloudRecord(queued, { ...queued.data, scratchpadText: 'Typing while saving' });
 assert.equal(duringWrite.pendingRevision, queued.pendingRevision);
@@ -297,14 +313,31 @@ assert(await writeCloudRecord(workspace, queued, queued.pendingRevision, oldRow)
 const remoteEdit = await readCloudRecord(client, userId);
 assert(remoteEdit);
 assert.equal(remoteEdit.snapshot.syncFormat, 2, 'CAS writes update snapshot to Format 2');
-assert.equal('settings' in remoteEdit.snapshot, false, 'settings are not synced to cloud in Format 2');
+assert.equal('settings' in remoteEdit.snapshot, true, 'saved settings sync to cloud in Format 2');
+assert.equal('openRouter' in (remoteEdit.snapshot.settings as Record<string, unknown>), false, 'OpenRouter credentials never sync to cloud');
 assert.equal('scratchpadText' in remoteEdit.snapshot, false, 'scratchpad is not synced to cloud in Format 2');
 assert.deepEqual(remoteEdit.snapshot.castleEconomy, economy, 'castle state, purchases, and ledger are synced in Format 2');
 const desktop = applyRemoteTasks(local, remoteEdit);
 assert.equal(desktop.data.quickNotes[0].text, 'Phone task');
-assert.equal(desktop.data.settings, local.settings, 'desktop settings (theme) remain untouched');
+assert.equal(desktop.data.settings.compactView, phone.settings.compactView, 'desktop receives synced compactView');
+assert.equal(desktop.data.settings.clockFormat, '24h', 'desktop receives synced clockFormat');
+assert.equal(desktop.data.settings.dailyReviewRequired, false, 'desktop receives synced dailyReviewRequired');
+assert.equal(desktop.data.settings.openInNewTab, false, 'desktop receives synced openInNewTab');
+assert.equal(desktop.data.settings.confettiStyle, 'burst', 'desktop receives synced confettiStyle');
+assert.equal(desktop.data.settings.plannedDailyGoalCents, 7500, 'desktop receives synced plannedDailyGoalCents');
+assert.deepEqual(desktop.data.settings.daySchedule, phone.settings.daySchedule, 'desktop receives synced daySchedule');
+assert.deepEqual(desktop.data.settings.pet, phone.settings.pet, 'desktop receives synced pet settings');
+assert.equal(desktop.data.settings.openRouter.apiKey, local.settings.openRouter.apiKey, 'desktop OpenRouter credentials remain untouched');
 assert.equal(desktop.data.scratchpadText, local.scratchpadText, 'desktop scratchpad remains untouched');
 assert.deepEqual(desktop.data.castleEconomy, economy, 'desktop receives synced castle economy');
+// Legacy snapshots without settings preserve device settings instead of resetting them.
+const legacySnapshotWithoutSettings = { ...remoteEdit.snapshot };
+delete legacySnapshotWithoutSettings.settings;
+assert.deepEqual(
+  applyRemoteTasks(local, { ...remoteEdit, snapshot: legacySnapshotWithoutSettings }).data.settings,
+  local.settings,
+  'legacy snapshot without settings keeps device settings intact',
+);
 const restoreOwn = reconcileCloudRevision(duringWrite, queued.pendingRevision);
 assert(restoreOwn.action === 'synced' && restoreOwn.record.data.scratchpadText === 'Typing while saving');
 const emptyAccount = initialCloudRecord(null);
@@ -322,8 +355,7 @@ cache.set(STORAGE_KEY, '{unreadable');
 assert.equal(initialCloudRecord(oldRow).data.settings.theme, DEFAULT_SEED_DATA.settings.theme);
 assert.equal(cache.get(STORAGE_KEY), '{unreadable', 'opening a cloud account preserves a damaged local workspace for recovery');
 
-// A signed-in reload reconstructs shared data from the server and device
-// preferences from the compact cache, even when another tab edited it.
+// Changing OpenRouter credentials stays clean/device-local and can still rebase across tabs.
 const settingsWorkspace = { ...workspace, userId: 'preferences-user', initial: desktop };
 saveCloudCache(settingsWorkspace, desktop);
 const scheduleWriter = createCloudCacheWriter(settingsWorkspace);
@@ -331,30 +363,31 @@ const preferencesWriter = createCloudCacheWriter(settingsWorkspace);
 const conflictingWriter = createCloudCacheWriter(settingsWorkspace);
 const preferences = desktop.data.settings;
 const settingsEdit = (settings: AppData['settings']) => editCloudRecord(desktop, { ...desktop.data, settings });
-assert.equal(await scheduleWriter.saveLocked(settingsEdit({
-  ...preferences, daySchedule: { ...preferences.daySchedule, startHour: 7 },
-})), 'saved');
-const editedPreferences = settingsEdit({
-  ...preferences, clockFormat: '24h', dailyReviewRequired: false, openInNewTab: false,
-  daySchedule: { ...preferences.daySchedule, workDays: [], endHour: 19 },
-  pet: { enabled: false }, confettiStyle: 'burst',
+const scratchpadEdit = editCloudRecord(desktop, { ...desktop.data, scratchpadText: 'Rebased note' });
+assert.equal(await preferencesWriter.saveLocked(scratchpadEdit), 'saved');
+const openRouterEdit = settingsEdit({
+  ...preferences,
+  openRouter: { ...preferences.openRouter, model: 'deepseek/deepseek-chat' },
 });
-assert.equal(await preferencesWriter.saveLocked(editedPreferences), 'saved');
-const reopen = () => reconcileCloudStartup({
+assert.equal(openRouterEdit.dirty, false, 'OpenRouter-only edits stay device-local');
+assert.equal(await scheduleWriter.saveLocked(openRouterEdit), 'saved');
+const reopenedAfterRebase = reconcileCloudStartup({
   ...settingsWorkspace, initial: readCloudCache(project, settingsWorkspace.userId)!,
-}, remoteEdit).data.settings;
-const expected = { ...editedPreferences.data.settings, daySchedule: { ...editedPreferences.data.settings.daySchedule, startHour: 7 } };
-assert.deepEqual(reopen(), expected);
-assert.equal(await preferencesWriter.saveLocked({ ...editedPreferences, data: { ...editedPreferences.data, scratchpadText: 'Later note' } }), 'saved');
-assert.deepEqual(reopen(), expected, 'a later autosave must retain the merged schedule');
+}, remoteEdit).data;
+assert.equal(reopenedAfterRebase.settings.openRouter.model, 'deepseek/deepseek-chat');
+assert.equal(reopenedAfterRebase.scratchpadText, 'Rebased note');
 assert.equal(await conflictingWriter.saveLocked(settingsEdit({
-  ...preferences, daySchedule: { ...preferences.daySchedule, startHour: 6 },
+  ...preferences,
+  openRouter: { ...preferences.openRouter, model: 'anthropic/claude-3.5-haiku' },
 })), 'conflict');
-assert.deepEqual(reopen(), expected, 'overlapping edits cannot replace a confirmed save');
+assert.equal(readCloudCache(project, settingsWorkspace.userId)?.data.settings.openRouter.model, 'deepseek/deepseek-chat');
 cacheQuotaExceeded = true;
-assert.equal(await preferencesWriter.saveLocked(settingsEdit({ ...preferences, clockFormat: '12h' })), 'failed');
+assert.equal(await scheduleWriter.saveLocked(settingsEdit({
+  ...preferences,
+  openRouter: { ...preferences.openRouter, model: 'meta-llama/llama-3.3-70b-instruct' },
+})), 'failed');
 cacheQuotaExceeded = false;
-assert.deepEqual(reopen(), expected);
+assert.equal(readCloudCache(project, settingsWorkspace.userId)?.data.settings.openRouter.model, 'deepseek/deepseek-chat');
 
 saveCloudCache(workspace, desktop);
 const cleanWorkspace = { ...workspace, initial: desktop };

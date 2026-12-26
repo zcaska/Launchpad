@@ -15,10 +15,19 @@ self.addEventListener('install', event => {
   )));
   // Wait for existing windows to close: never replace an app with unsaved work.
 });
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(key => key.startsWith(prefix) && key !== cacheName).map(key => caches.delete(key))
-  )));
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(key => key.startsWith(prefix) && key !== cacheName).map(key => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
+  );
 });
 self.addEventListener('fetch', event => {
   const request = event.request;
@@ -27,8 +36,21 @@ self.addEventListener('fetch', event => {
   const entry = new URL('index.html', scope).href;
   const isEntry = url.pathname === new URL(scope).pathname || url.pathname === new URL(entry).pathname;
   if (url.origin !== new URL(scope).origin) return;
-  const key = request.mode === 'navigate' && isEntry ? entry : url.origin + url.pathname;
+  const isNavigation = request.mode === 'navigate' && isEntry;
+  const key = isNavigation ? entry : url.origin + url.pathname;
   if (!allowed.has(key)) return;
+  if (isNavigation) {
+    // Network-first for HTML so a normal reload immediately picks up new deploys.
+    event.respondWith(
+      fetch(request, { cache: 'no-store' })
+        .then(response => {
+          if (response && response.ok) return response;
+          return caches.open(cacheName).then(async cache => (await cache.match(key)) || response);
+        })
+        .catch(() => caches.open(cacheName).then(cache => cache.match(key)))
+    );
+    return;
+  }
   event.respondWith(caches.open(cacheName).then(async cache => {
     const cached = await cache.match(key);
     return cached || fetch(request);

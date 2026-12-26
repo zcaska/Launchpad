@@ -76,6 +76,39 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [dirtySettings, setDirtySettings] = useState<Set<string>>(() => new Set());
   const [goalDirty, setGoalDirty] = useState(false);
   const [activationRequested, setActivationRequested] = useState(false);
+  const dirtySettingsRef = useRef(dirtySettings);
+  dirtySettingsRef.current = dirtySettings;
+  const goalDirtyRef = useRef(goalDirty);
+  goalDirtyRef.current = goalDirty;
+  useEffect(() => {
+    const edited = dirtySettingsRef.current;
+    setDraftSettings(previous => {
+      if (edited.size === 0) return appData.settings;
+      const next = { ...appData.settings };
+      for (const key of ['dailyReviewRequired', 'clockFormat', 'openInNewTab', 'confettiStyle'] as const) {
+        if (edited.has(key)) Object.assign(next, { [key]: previous[key] });
+      }
+      for (const key of ['startHour', 'endHour', 'workDays'] as const) {
+        if (edited.has(`daySchedule.${key}`)) {
+          next.daySchedule = { ...next.daySchedule, [key]: previous.daySchedule[key] };
+        }
+      }
+      for (const key of ['enabled', 'apiKey', 'model', 'dailyLimit'] as const) {
+        if (edited.has(`openRouter.${key}`)) {
+          next.openRouter = { ...next.openRouter, [key]: previous.openRouter[key] };
+        }
+      }
+      for (const key of ['enabled', 'paused', 'streakCelebrationsEnabled'] as const) {
+        if (edited.has(`pet.${key}`)) {
+          next.pet = { ...(next.pet || {}), [key]: previous.pet?.[key] };
+        }
+      }
+      return next;
+    });
+  }, [appData.settings]);
+  useEffect(() => {
+    if (!goalDirtyRef.current) setDailyGoal(String(currentGoal));
+  }, [currentGoal]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const settingPathChanged = (path: string) => {
     const [group, key] = path.split('.');
@@ -294,7 +327,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
     setSaveFailed(false);
     setDirtySettings(new Set());
-    setSaveStatus('Saved on this device');
+    setSaveStatus(workspace ? 'Saved and syncing to your account' : 'Saved on this device');
     setWaitingForSave(false);
     if (leaveAfterSaveRef.current) {
       const leave = leaveActionRef.current;
@@ -885,7 +918,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
 
         <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-serene-border-light bg-serene-surface-light px-4 py-3 dark:border-serene-border-dark dark:bg-serene-surface-dark">
-          {saveStatus && <span role="status" className={`mr-auto text-xs ${saveStatus === 'Saved on this device' ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>{saveStatus}</span>}
+          {saveStatus && <span role="status" className={`mr-auto text-xs ${saveStatus === 'Saved on this device' || saveStatus === 'Saved and syncing to your account' ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>{saveStatus}</span>}
           <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-serene-border-light px-4 text-sm font-semibold dark:border-serene-border-dark">Dismiss</button>
           <button type="button" disabled={saving} onClick={handleSaveSettings} className="min-h-11 rounded-lg bg-serene-primary px-5 text-sm font-semibold text-white">{saving ? 'Saving…' : 'Save'}</button>
         </div>

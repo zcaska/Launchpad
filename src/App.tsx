@@ -29,6 +29,8 @@ import { formatDateKey } from './utils/gamification';
 import { balanceCents, commitOpenTask, hasLedgerEntry, offerMission, partialProgressLedgerId, previewOpenCommitment, pruneLedger, settlePastDays } from './utils/castleEconomy';
 import { Header } from './components/Header/Header';
 import { BackupReminderToast } from './components/Layout/BackupReminderToast';
+import { AppUpdateToast } from './components/Layout/AppUpdateToast';
+import { applyAppUpdate, subscribeAppUpdate } from './utils/pwaUpdate';
 import { dismissBackupReminder, getBackupReminderCycle, isBackupReminderDismissed } from './utils/backupReminder';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { PersonalSourcesModal } from './components/Modals/PersonalSourcesModal';
@@ -130,6 +132,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   useEffect(() => subscribeBackupStatus(setBackupStatus), []);
   const [primarySaveStatus, setPrimarySaveStatus] = useState(getPrimarySaveStatus);
   useEffect(() => subscribePrimarySaveStatus(setPrimarySaveStatus), []);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+  useEffect(() => subscribeAppUpdate(setUpdateAvailable), []);
   const workspaceScope = workspace ? `${workspace.project.url}:${workspace.userId}` : undefined;
   const [resume, setResume] = useState(() => readResume(workspaceScope ?? 'local'));
   const saveResume = useCallback((value: ReturnType<typeof readResume>) => {
@@ -664,7 +669,10 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     }
     setSession(prev => ({
       ...prev,
-      appData: { ...next, settings: prev.appData.settings },
+      appData: {
+        ...next,
+        settings: { ...next.settings, openRouter: prev.appData.settings.openRouter },
+      },
       focusTimer: next.quickNotes.some(task => task.id === prev.focusTimer?.taskId && !task.isDone) ? prev.focusTimer : null,
       pendingTaskCompletion: tasksChanged ? null : prev.pendingTaskCompletion,
       completionNotice: tasksChanged && prev.pendingTaskCompletion ? interruptedCompletionMessage : prev.completionNotice,
@@ -991,6 +999,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       <div className={`fixed left-4 z-[80] flex flex-col items-start gap-4 md:bottom-4 ${activeView === 'settings'
         ? 'bottom-[calc(8rem+env(safe-area-inset-bottom))]'
         : 'bottom-[calc(4rem+env(safe-area-inset-bottom))]'}`}>
+        {updateAvailable && !updateDismissed && (
+          <AppUpdateToast onUpdate={applyAppUpdate} onDismiss={() => setUpdateDismissed(true)} />
+        )}
         {savedTask && !isQuickAddTaskOpen && !taskDetails && !pendingTaskCompletion && (
           <div className="flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-2xl border border-serene-border-light bg-white py-1 pl-4 pr-1 text-sm shadow-lg dark:border-serene-border-dark dark:bg-serene-surface-dark">
             <span role="status">{savedDue

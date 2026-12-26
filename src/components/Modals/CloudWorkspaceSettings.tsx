@@ -127,7 +127,7 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, beforeAction, sync
   return (
     <section aria-labelledby="cloud-sync-title" className="space-y-3 rounded-xl border border-stone-300 p-4 dark:border-stone-700">
       <h3 id="cloud-sync-title" className="font-bold">Supabase cloud workspaces</h3>
-      <p className="text-sm">Open the same project with the same account on each device to sync tasks, castle state, purchases, ledger, and growth progress. Device settings and scratchpad stay on this device.</p>
+      <p className="text-sm">Open the same project with the same account on each device to sync tasks, settings, castle state, purchases, ledger, and growth progress. OpenRouter credentials and scratchpad stay on this device.</p>
       {message && (projectForm || workspace?.project.url === project.url) && <p role="alert" className="break-words rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm">{message}</p>}
       {workspace && sync && (
         <div className="space-y-2 rounded-lg bg-teal-500/10 p-3 text-sm">

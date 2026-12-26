@@ -135,6 +135,11 @@ export function getCloudClient(project: CloudProject) {
 
 type StoredSnapshot = Pick<AppData, 'version' | 'quickNotes'> & Record<string, unknown>;
 
+function cloudSettings(settings: AppData['settings']) {
+  const { openRouter: _openRouter, ...shared } = settings;
+  return shared;
+}
+
 export function cloudData(data: AppData) {
   const { lastBackupTimestamp: _backup, ...gamification } = data.gamification;
   // A pre-retention client must not settle days whose detail was compacted.
@@ -145,6 +150,7 @@ export function cloudData(data: AppData) {
     growthHistory: data.growthHistory, dailyFocus: data.dailyFocus, gamification,
     personalSources: data.personalSources ?? [],
     completedSuggestions: data.completedSuggestions ?? {},
+    settings: cloudSettings(data.settings),
   };
 }
 
@@ -326,12 +332,15 @@ export function createCloudCacheWriter(workspace: CloudWorkspace) {
       // pending record has no edits of its own to archive.
       if (record === workspace.initial) return 'saved';
       if (!record.dirty && !replacingDeviceData) {
-        if (sameValue(deviceFields(savedDeviceData), deviceFields(record.data))) {
+        const localOnly = (data: AppData) => ({ ...deviceFields(data), settings: data.settings.openRouter });
+        if (sameValue(localOnly(savedDeviceData), localOnly(record.data))) {
           const otherTab = decodeCloudCache(latest);
           // Another tab changed only device data on our base. Keep those
           // fields and let an acknowledged task download advance its cache.
           if (otherTab && !otherTab.dirty && otherTab.revision === savedRevision && record.revision !== savedRevision) {
-            const merged = { ...record, data: withDeviceFields(record.data, deviceFields(otherTab.data)) };
+            const mergedFields = deviceFields(otherTab.data);
+            mergedFields.settings = { ...record.data.settings, openRouter: otherTab.data.settings.openRouter };
+            const merged = { ...record, data: withDeviceFields(record.data, mergedFields) };
             const mergedBaseline = serializeCache(merged);
             localStorage.setItem(key, mergedBaseline);
             baseline = mergedBaseline;
@@ -414,6 +423,9 @@ export function applyRemoteData(device: AppData, remote: RemoteRecord): CloudRec
     gamification: 'gamification' in snapshot
       ? { ...shared.gamification, lastBackupTimestamp: device.gamification.lastBackupTimestamp }
       : device.gamification,
+    settings: 'settings' in snapshot && snapshot.settings && typeof snapshot.settings === 'object' && !Array.isArray(snapshot.settings)
+      ? { ...shared.settings, openRouter: device.settings.openRouter }
+      : device.settings,
   };
   return { data, revision: remote.revision, dirty: false };
 }
