@@ -12,13 +12,7 @@ export function updateEstimatedMinutes(currentMinutes: number, minutes: number) 
 
 export function sumSubtaskMinutes(subtasks?: Array<{ durationMinutes?: number }>): number | undefined {
   if (!subtasks?.length) return undefined;
-  let total = 0;
-  let hasAny = false;
-  for (const st of subtasks) {
-    if (st.durationMinutes != null && Number.isFinite(st.durationMinutes) && st.durationMinutes > 0) {
-      total += Math.round(st.durationMinutes);
-      hasAny = true;
-    }
-  }
-  return hasAny ? total : undefined;
+  // A partial sum would silently replace a larger parent estimate and hide unestimated work.
+  if (subtasks.some(item => !Number.isFinite(item.durationMinutes) || (item.durationMinutes ?? 0) <= 0)) return undefined;
+  return subtasks.reduce((total, item) => total + Math.round(item.durationMinutes!), 0);
 }

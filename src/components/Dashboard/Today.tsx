@@ -179,21 +179,26 @@ function Capacity({ time, load, tasks, activeId, onSelect, onTasks }: Pick<Today
   </section>;
 }
 
-function Capture({onToday, onAdd, text, setText}: Pick<TodayProps, 'onToday'|'onAdd'> & {
+function Capture({onToday, onAdd, text, setText, time}: Pick<TodayProps, 'onToday'|'onAdd'|'time'> & {
   text: string;
   setText: (value: string) => void;
 }) {
+  const submitted = useRef(false);
   return <form className="lp-capture" onSubmit={e => {
     e.preventDefault();
-    if (text.trim()) {
+    if (text.trim() && !submitted.current) {
+      submitted.current = true;
       onToday(text.trim());
       setText('');
     }
   }}>
     <label htmlFor="lp-first">Due today · 30 min estimate</label>
-    <div><input id="lp-first" value={text} onChange={e => setText(e.target.value)} placeholder="Write a task" required />
+    <div><input id="lp-first" value={text} onChange={e => { submitted.current = false; setText(e.target.value); }} placeholder="Write a task" required />
       <button className="lp-primary" disabled={!text.trim()}>Add to today <ArrowRight size={17} /></button>
     </div>
+    {text.trim() && time.totalMinutes < 30 && <small role="status">
+      {time.isDayOff ? 'Today is a day off.' : `This puts you ${30 - time.totalMinutes} min over today’s budget.`} You can still add it.
+    </small>}
     {!text && <button type="button" className="lp-text" onClick={onAdd}>Choose a different date or duration</button>}
   </form>;
 }
@@ -306,7 +311,7 @@ export function Today(p: TodayProps) {
                 ? <button className="lp-primary" onClick={p.onReview}><NotePencil/>Review tasks</button>
                 : <button className="lp-primary" onClick={p.onIdea}><Compass/>Explore an idea</button>}
               <button className="lp-text" onClick={p.onAdd}><Plus/>New task</button>
-            </div> : <Capture onToday={p.onToday} onAdd={p.onAdd} text={draft} setText={setDraft}/>}
+            </div> : <Capture onToday={p.onToday} onAdd={p.onAdd} text={draft} setText={setDraft} time={p.time}/>}
           </div>
         </section>
         {active && <div className="lp-tools">

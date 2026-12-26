@@ -20,12 +20,25 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
   const cacheWriteFailed = useRef(false);
   const cachePending = useRef<CloudRecord | undefined>(undefined);
   const cacheWriter = useMemo(() => workspace ? createCloudCacheWriter(workspace) : null, [workspace]);
+  const latestWrite = useRef<Promise<'saved' | 'conflict' | 'failed' | undefined> | null>(null);
+
+  const waitForDeviceSave = useCallback(async () => {
+    // A sync acknowledgement or another edit may have superseded this write.
+    for (;;) {
+      const pending = latestWrite.current;
+      if (!pending) return 'failed';
+      const result = await pending;
+      if (pending === latestWrite.current) return result ?? 'failed';
+    }
+  }, []);
 
   const persist = useCallback((record: CloudRecord) => {
     current.current = record;
     if (!cacheWriter) return;
     cachePending.current = record;
-    return cacheWriter.saveLocked(record, () => current.current === record).then(result => {
+    const write = cacheWriter.saveLocked(record, () => current.current === record);
+    latestWrite.current = write;
+    return write.then(result => {
       if (!result) return;
       if (record !== current.current) return;
       cachePending.current = result === 'failed' ? record : undefined;
@@ -231,5 +244,5 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
     setStatus('Cloud workspace data cleared');
   }, [cacheWriter, persist, workspace]);
 
-  return { status, attention, cacheError, cacheConflict, recoveryVersion, sync, saveOnLeave, resumeAfterLeave, clearCloud };
+  return { status, attention, cacheError, cacheConflict, recoveryVersion, sync, saveOnLeave, resumeAfterLeave, clearCloud, waitForDeviceSave };
 }

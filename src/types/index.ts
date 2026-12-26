@@ -238,6 +238,7 @@ export interface AppData {
     openInNewTab: boolean;
     compactView: boolean;
     dailyReviewRequired: boolean;
+    plannedDailyGoalCents?: number;
     daySchedule: DaySchedule;
     openRouter: OpenRouterConfig;
     activeMode: 'auto' | 'work' | 'free';

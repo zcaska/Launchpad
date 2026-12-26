@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { QuickNote } from '../../types';
 import { defaultPeriodRange, tasksInPeriod } from '../../utils/taskPeriod';
-import { projectTaskList, selectTaskRows, taskDeadlineBadge, taskFilterTabs, taskTabCount, type FilterTab } from './taskListProjection';
+import { projectTaskList, selectTaskRows, taskDeadlineBadge, taskFilterTabs, taskTabCount, type FilterTab, type TaskSort, type TaskSortDirection } from './taskListProjection';
 import { TaskManagementScreen } from './TaskManagementScreen';
 import { useTaskView } from './useTaskView';
 
@@ -36,6 +36,12 @@ assert.match(markup, /aria-label="Edit timed task"/);
 assert.match(markup, /aria-label="Delete timed task"/);
 assert.match(markup, /aria-label="Edit completed task"/);
 assert.match(markup, /aria-label="Delete completed task"/);
+assert.equal((markup.match(/aria-label="Sort visible tasks"/g) ?? []).length, 2, 'desktop and mobile layouts share accessible sort controls');
+assert.equal((markup.match(/<button[^>]*class="task-sort-direction"[^>]*disabled[^>]*>/g) ?? []).length, 2,
+  'direction arrows stay disabled until a sort criterion is selected');
+assert.match(markup, /<option value="reward">Reward<\/option>/);
+assert.match(markup, /<option value="deadline">Deadline<\/option>/);
+assert.match(markup, /<option value="duration">Duration<\/option>/);
 
 const now = new Date(2026, 10, 10, 12);
 const mixedTasks = [
@@ -58,8 +64,14 @@ const mixedTasks = [
 
 type Projection = ReturnType<typeof projectTaskList>;
 
-function rowIds(projection: Projection, tab: FilterTab, query = '') {
-  const { pending, completed } = selectTaskRows(projection, tab, query);
+function rowIds(
+  projection: Projection,
+  tab: FilterTab,
+  query = '',
+  sort: TaskSort = 'default',
+  direction?: TaskSortDirection,
+) {
+  const { pending, completed } = selectTaskRows(projection, tab, query, sort, direction);
   return [...pending, ...completed].map(({ task }) => task.id);
 }
 
@@ -136,6 +148,55 @@ assert.deepEqual(tasksInPeriod([exclusiveBoundary], 'Weekly', now, customRange),
 const undated = projectTaskList(tasksInPeriod(mixedTasks, 'Undated', now, customRange), now);
 assert.deepEqual(rowIds(undated, 'All'), ['invalid-text', 'invalid-date', 'invalid-time', 'no-deadline']);
 assert.equal(taskTabCount(undated, 'Due Soon'), 0);
+
+const sortable = projectTaskList([
+  task('short-low', '2026-11-11', { durationMinutes: 30, priority: 'low' }),
+  task('long-urgent', '2026-11-14', { durationMinutes: 120, priority: 'urgent' }),
+  task('today-medium', '2026-11-10', { durationMinutes: 90, priority: 'medium' }),
+  task('no-deadline-high', undefined, { durationMinutes: 60, priority: 'high' }),
+  task('unknown-estimate', undefined, { priority: 'urgent' }),
+  task('overdue', '2026-11-09', { durationMinutes: 45 }),
+  task('clock-deadline', '14:00', { durationMinutes: 20 }),
+  task('estimated-steps', undefined, { durationMinutes: 15, subtasks: [
+    { id: 's1', text: 'Step one', isDone: false, durationMinutes: 40 },
+    { id: 's2', text: 'Step two', isDone: false, durationMinutes: 30 },
+  ] }),
+  task('partial-steps', undefined, { durationMinutes: 35, subtasks: [
+    { id: 's3', text: 'Timed step', isDone: false, durationMinutes: 10 },
+    { id: 's4', text: 'Untimed step', isDone: false },
+  ] }),
+  task('completed-short', undefined, { durationMinutes: 10, isDone: true }),
+  task('completed-long', undefined, { durationMinutes: 60, isDone: true }),
+], now);
+assert.deepEqual(rowIds(sortable, 'All', '', 'reward'), [
+  'long-urgent', 'today-medium', 'no-deadline-high', 'estimated-steps', 'overdue', 'partial-steps',
+  'clock-deadline', 'short-low', 'unknown-estimate', 'completed-long', 'completed-short',
+], 'Reward sorts high to low using the displayed effective duration');
+assert.deepEqual(rowIds(sortable, 'All', '', 'reward', 'asc'), [
+  'short-low', 'clock-deadline', 'partial-steps', 'overdue', 'estimated-steps', 'no-deadline-high',
+  'today-medium', 'long-urgent', 'unknown-estimate', 'completed-short', 'completed-long',
+], 'Reward can sort low to high while unestimated tasks stay last');
+assert.deepEqual(rowIds(sortable, 'All', '', 'deadline'), [
+  'overdue', 'clock-deadline', 'today-medium', 'short-low', 'long-urgent', 'no-deadline-high',
+  'unknown-estimate', 'estimated-steps', 'partial-steps', 'completed-short', 'completed-long',
+], 'Deadline sorts soonest first and puts tasks without valid deadlines last');
+assert.deepEqual(rowIds(sortable, 'All', '', 'deadline', 'desc'), [
+  'long-urgent', 'short-low', 'today-medium', 'clock-deadline', 'overdue', 'no-deadline-high',
+  'unknown-estimate', 'estimated-steps', 'partial-steps', 'completed-short', 'completed-long',
+], 'Deadline can sort latest to soonest while missing deadlines stay last');
+assert.deepEqual(rowIds(sortable, 'All', '', 'duration'), [
+  'clock-deadline', 'short-low', 'partial-steps', 'overdue', 'no-deadline-high', 'estimated-steps',
+  'today-medium', 'long-urgent', 'unknown-estimate', 'completed-short', 'completed-long',
+], 'Duration uses a complete checklist estimate, then the parent estimate');
+assert.deepEqual(rowIds(sortable, 'All', '', 'duration', 'desc'), [
+  'long-urgent', 'today-medium', 'estimated-steps', 'no-deadline-high', 'overdue', 'partial-steps',
+  'short-low', 'clock-deadline', 'unknown-estimate', 'completed-long', 'completed-short',
+], 'Duration can sort longest to shortest while unestimated tasks stay last');
+assert.deepEqual(rowIds(sortable, 'Completed', '', 'duration'), ['completed-short', 'completed-long']);
+assert.deepEqual(rowIds(sortable, 'All'), [
+  'long-urgent', 'unknown-estimate', 'no-deadline-high', 'today-medium', 'overdue', 'clock-deadline',
+  'estimated-steps', 'partial-steps', 'short-low', 'completed-short', 'completed-long',
+], 'Default keeps existing priority order and source order within ties');
 
 const legacyNow = new Date(2026, 10, 21, 8);
 const legacyRange = defaultPeriodRange('Today', legacyNow);

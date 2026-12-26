@@ -1,4 +1,5 @@
 import type { PersonalSource } from '../types';
+import { sourceUrlKey } from './sourceFeedback';
 
 /** Accept ordinary web destinations only; used for forms, backups and cloud snapshots. */
 export function normalizePersonalSource(input: unknown): PersonalSource | null {
@@ -25,10 +26,12 @@ export function normalizePersonalSource(input: unknown): PersonalSource | null {
 export function normalizePersonalSources(input: unknown): PersonalSource[] {
   if (!Array.isArray(input)) return [];
   const seen = new Set<string>();
+  const urls = new Set<string>();
   return input.flatMap(item => {
     const source = normalizePersonalSource(item);
-    if (!source || seen.has(source.id)) return [];
+    if (!source || seen.has(source.id) || urls.has(sourceUrlKey(source.url))) return [];
     seen.add(source.id);
+    urls.add(sourceUrlKey(source.url));
     return [source];
   });
 }

@@ -322,6 +322,40 @@ cache.set(STORAGE_KEY, '{unreadable');
 assert.equal(initialCloudRecord(oldRow).data.settings.theme, DEFAULT_SEED_DATA.settings.theme);
 assert.equal(cache.get(STORAGE_KEY), '{unreadable', 'opening a cloud account preserves a damaged local workspace for recovery');
 
+// A signed-in reload reconstructs shared data from the server and device
+// preferences from the compact cache, even when another tab edited it.
+const settingsWorkspace = { ...workspace, userId: 'preferences-user', initial: desktop };
+saveCloudCache(settingsWorkspace, desktop);
+const scheduleWriter = createCloudCacheWriter(settingsWorkspace);
+const preferencesWriter = createCloudCacheWriter(settingsWorkspace);
+const conflictingWriter = createCloudCacheWriter(settingsWorkspace);
+const preferences = desktop.data.settings;
+const settingsEdit = (settings: AppData['settings']) => editCloudRecord(desktop, { ...desktop.data, settings });
+assert.equal(await scheduleWriter.saveLocked(settingsEdit({
+  ...preferences, daySchedule: { ...preferences.daySchedule, startHour: 7 },
+})), 'saved');
+const editedPreferences = settingsEdit({
+  ...preferences, clockFormat: '24h', dailyReviewRequired: false, openInNewTab: false,
+  daySchedule: { ...preferences.daySchedule, workDays: [], endHour: 19 },
+  pet: { enabled: false }, confettiStyle: 'burst',
+});
+assert.equal(await preferencesWriter.saveLocked(editedPreferences), 'saved');
+const reopen = () => reconcileCloudStartup({
+  ...settingsWorkspace, initial: readCloudCache(project, settingsWorkspace.userId)!,
+}, remoteEdit).data.settings;
+const expected = { ...editedPreferences.data.settings, daySchedule: { ...editedPreferences.data.settings.daySchedule, startHour: 7 } };
+assert.deepEqual(reopen(), expected);
+assert.equal(await preferencesWriter.saveLocked({ ...editedPreferences, data: { ...editedPreferences.data, scratchpadText: 'Later note' } }), 'saved');
+assert.deepEqual(reopen(), expected, 'a later autosave must retain the merged schedule');
+assert.equal(await conflictingWriter.saveLocked(settingsEdit({
+  ...preferences, daySchedule: { ...preferences.daySchedule, startHour: 6 },
+})), 'conflict');
+assert.deepEqual(reopen(), expected, 'overlapping edits cannot replace a confirmed save');
+cacheQuotaExceeded = true;
+assert.equal(await preferencesWriter.saveLocked(settingsEdit({ ...preferences, clockFormat: '12h' })), 'failed');
+cacheQuotaExceeded = false;
+assert.deepEqual(reopen(), expected);
+
 saveCloudCache(workspace, desktop);
 const cleanWorkspace = { ...workspace, initial: desktop };
 const firstWriter = createCloudCacheWriter(cleanWorkspace);

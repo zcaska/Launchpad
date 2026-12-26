@@ -32,12 +32,12 @@ export function TaskPreviewPopUp({
   const deadline = parseTaskDeadline(task.deadline, now);
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(task.deadline?.trim() ?? '');
   const deadlineTime = deadline && !dateOnly ? formatEventTime(deadline, clockFormat) : '';
-  const cashEstimate = castleActive ? formatTaskCashEstimate(task, now) : undefined;
   const createdAt = new Date(task.createdAt);
   const subtasks = task.subtasks ?? [];
   const completedSubtasks = subtasks.filter((subtask) => subtask.isDone).length;
   const subtaskTotalMinutes = sumSubtaskMinutes(subtasks);
   const effectiveDuration = subtaskTotalMinutes ?? task.durationMinutes;
+  const cashEstimate = castleActive ? formatTaskCashEstimate({ ...task, durationMinutes: effectiveDuration }, now) : undefined;
   const links = task.attachedUrls?.filter((link) => isSafeUrl(link.url));
 
   return (

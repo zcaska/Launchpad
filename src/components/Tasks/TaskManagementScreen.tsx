@@ -21,7 +21,7 @@ import { QuickNote, TaskPriority, TaskUrl, Subtask } from '../../types';
 import { formatMinutesToHours } from '../../utils/timeBudget';
 import { taskPeriods, formatPeriodMinutes, addMonthsInclusive, type TaskPeriod } from '../../utils/taskPeriod';
 import type { TaskViewState } from './useTaskView';
-import { projectTaskList, selectTaskRows, taskDeadlineBadge, taskFilterTabs, taskTabCount, type FilterTab, type TaskRow } from './taskListProjection';
+import { defaultTaskSortDirection, projectTaskList, selectTaskRows, taskDeadlineBadge, taskFilterTabs, taskSortOptions, taskTabCount, type FilterTab, type TaskRow, type TaskSort, type TaskSortDirection } from './taskListProjection';
 import { staggerContainerVariants } from '../../utils/motion';
 import { SwipeTaskRow } from './SwipeTaskRow';
 import { createPortal } from 'react-dom';
@@ -29,7 +29,8 @@ import { SafeDescription } from '../Common/SafeDescription';
 import { TaskLinks } from './TaskLinks';
 import { TaskEditorDialog } from './TaskEditorDialog';
 import { EstimatedDurationPicker } from '../Common/EstimatedDurationPicker';
-import { sumSubtaskMinutes } from '../../utils/estimatedDuration';
+import { completeChecklistEstimate, deadlineValidationError, appendPendingUrl, appendPendingSubtask, taskPlanningWarnings, taskDeletionWarning, findDuplicateTask, activeTaskCommitment } from './taskPlanning';
+import type { CastleEconomy } from '../../utils/castleEconomy';
 import { formatLocalYMD, projectDeadlineEditor } from './taskDeadlineEditor';
 import type { TaskDialogTrigger } from './TaskDialog';
 import type { TaskAction } from '../../utils/taskCompletion';
@@ -37,11 +38,43 @@ import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
 import type { QuickTaskDraft } from '../Modals/QuickAddTaskModal';
 import { collectLooseEnds } from '../Dashboard/focusPlan';
 
+function TaskSortControl({ value, direction, onChange, onDirectionToggle, className = '' }: {
+  value: TaskSort;
+  direction: TaskSortDirection;
+  onChange: (value: TaskSort) => void;
+  onDirectionToggle: () => void;
+  className?: string;
+}) {
+  const sortLabel = value === 'reward' ? 'Reward' : value === 'deadline' ? 'Deadline' : 'Duration';
+  const directionLabel = value === 'reward'
+    ? direction === 'asc' ? 'low to high' : 'high to low'
+    : value === 'deadline'
+      ? direction === 'asc' ? 'soonest to latest' : 'latest to soonest'
+      : direction === 'asc' ? 'shortest to longest' : 'longest to shortest';
+  const directionDescription = value === 'default'
+    ? 'Choose Reward, Deadline, or Duration to set a sort direction.'
+    : `${sortLabel}: ${directionLabel}. Click to reverse.`;
+
+  return <div className={`task-sort-control ${className}`}>
+    <span aria-hidden="true">Sort</span>
+    <select aria-label="Sort visible tasks" value={value}
+      onChange={event => onChange(event.target.value as TaskSort)}>
+      {taskSortOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+    <button type="button" className="task-sort-direction" disabled={value === 'default'}
+      aria-label={directionDescription} title={directionDescription} onClick={onDirectionToggle}>
+      {direction === 'asc' ? <CaretUp aria-hidden="true" /> : <CaretDown aria-hidden="true" />}
+    </button>
+  </div>;
+}
+
 export interface TaskManagementScreenProps {
   notes: QuickNote[];
   view: TaskViewState;
   now: Date;
   castleActive?: boolean;
+  castleEconomy?: CastleEconomy;
+  availableMinutes?: number;
   createTaskRequested: boolean;
   initialDraft?: QuickTaskDraft;
   onTaskSaved?: (id: string) => void;
@@ -60,6 +93,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   view,
   now,
   castleActive,
+  castleEconomy,
+  availableMinutes,
   createTaskRequested,
   initialDraft,
   onTaskSaved,
@@ -74,6 +109,13 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
 }) => {
   // Filters & State
   const [activeTab, setActiveTab] = useState<FilterTab>('All');
+  const [taskSort, setTaskSort] = useState<TaskSort>('default');
+  const [taskSortDirection, setTaskSortDirection] = useState<TaskSortDirection>('asc');
+  const handleTaskSortChange = (sort: TaskSort) => {
+    setTaskSort(sort);
+    setTaskSortDirection(defaultTaskSortDirection(sort));
+  };
+  const toggleTaskSortDirection = () => setTaskSortDirection(direction => direction === 'asc' ? 'desc' : 'asc');
   const undatedCount = useMemo(() => collectLooseEnds(notes, now).undated, [notes, now]);
   const [openFilter, setOpenFilter] = useState(false);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
@@ -84,6 +126,10 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   // Modal / Form state for Add / Edit
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const originalDeadline = useRef<string | undefined>(undefined);
+  const initialForm = useRef('');
+  const submitting = useRef(false);
+  const [formError, setFormError] = useState('');
   const formTrigger = useRef<TaskDialogTrigger | null>(null);
   const tasksHeading = useRef<HTMLHeadingElement>(null);
 
@@ -128,7 +174,16 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   const [formSubtasks, setFormSubtasks] = useState<Subtask[]>([]);
   const [subtaskInput, setSubtaskInput] = useState('');
   const [subtaskDurationInput, setSubtaskDurationInput] = useState('');
-  const subtaskTotalMinutes = sumSubtaskMinutes(formSubtasks);
+  const subtaskTotalMinutes = completeChecklistEstimate(formSubtasks);
+  const formSnapshot = () => JSON.stringify([formTitle.trim(), formDescription.trim(), formDuration, formPriority, formDeadline, formUrls, formSubtasks, urlTitleInput.trim(), urlAddressInput.trim(), subtaskInput.trim(), subtaskDurationInput.trim()]);
+  const requestCloseForm = () => {
+    if (formSnapshot() === initialForm.current || window.confirm('Discard your unsaved task changes?')) setIsFormOpen(false);
+  };
+  const formDeadlineError = deadlineValidationError(formDeadline, now, editingTaskId ? originalDeadline.current : undefined);
+  const pendingChecklist = subtaskInput.trim() ? [...formSubtasks, { id: 'pending', text: subtaskInput, isDone: false, durationMinutes: Number(subtaskDurationInput) || undefined }] : formSubtasks;
+  const planningWarnings = taskPlanningWarnings({ text: formTitle, deadline: formDeadline || undefined, durationMinutes: completeChecklistEstimate(pendingChecklist) ?? formDuration }, notes, now, availableMinutes, editingTaskId);
+  const editingCommitment = editingTaskId ? activeTaskCommitment(editingTaskId, castleEconomy, now) : undefined;
+  const duplicateTask = findDuplicateTask({ text: formTitle, deadline: formDeadline || undefined }, notes, now, editingTaskId);
 
   // Quick stats
   const loadSummary = periodLoad;
@@ -194,8 +249,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   }, [todayYMD]);
 
   const deadlineFields = projectDeadlineEditor(formDeadline, now);
-  const handleDeadlineDateChange = (date: string) => setFormDeadline(deadlineFields.withDate(date));
-  const handleDeadlineTimeChange = (time: string) => setFormDeadline(deadlineFields.withTime(time));
+  const handleDeadlineDateChange = (date: string) => { setFormDeadline(deadlineFields.withDate(date)); setFormError(''); };
+  const handleDeadlineTimeChange = (time: string) => { setFormDeadline(deadlineFields.withTime(time)); setFormError(''); };
 
   // Open Task Creation
   const handleOpenCreateForm = useCallback((trigger: TaskDialogTrigger | null, draft?: QuickTaskDraft) => {
@@ -213,6 +268,10 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     setUrlError('');
     setSubtaskInput('');
     setSubtaskDurationInput('');
+    originalDeadline.current = undefined;
+    submitting.current = false;
+    setFormError('');
+    initialForm.current = JSON.stringify(['', '', 30, 'medium', '', [], [], '', '', '', '']);
     setIsFormOpen(true);
   }, []);
 
@@ -238,6 +297,10 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     setUrlError('');
     setSubtaskInput('');
     setSubtaskDurationInput('');
+    originalDeadline.current = task.deadline;
+    submitting.current = false;
+    setFormError('');
+    initialForm.current = JSON.stringify([task.text.trim(), task.description?.trim() || '', task.durationMinutes || 30, task.priority || 'medium', task.deadline || '', task.attachedUrls || [], task.subtasks || [], '', '', '', '']);
     setIsFormOpen(true);
   };
 
@@ -260,27 +323,12 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
 
   // Add Attached URL
   const handleAddUrl = () => {
-    let cleanUrl = urlAddressInput.trim();
-    if (!cleanUrl) return;
-
-    if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
-      cleanUrl = 'https://' + cleanUrl;
-    }
-
-    try {
-      new URL(cleanUrl);
-      const newUrlObj: TaskUrl = {
-        id: `url-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        title: urlTitleInput.trim() || undefined,
-        url: cleanUrl,
-      };
-      setFormUrls([...formUrls, newUrlObj]);
-      setUrlTitleInput('');
-      setUrlAddressInput('');
-      setUrlError('');
-    } catch {
-      setUrlError('Please enter a valid URL.');
-    }
+    const result = appendPendingUrl(formUrls, urlAddressInput, urlTitleInput);
+    if (result.error) { setUrlError(result.error); return; }
+    setFormUrls(result.urls);
+    setUrlTitleInput('');
+    setUrlAddressInput('');
+    setUrlError('');
   };
 
   const handleRemoveUrl = (id: string) => {
@@ -289,18 +337,12 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
 
   // Add Subtask
   const handleAddSubtask = () => {
-    if (!subtaskInput.trim()) return;
-    const parsedMinutes = parseInt(subtaskDurationInput, 10);
-    const durationMinutes = Number.isFinite(parsedMinutes) && parsedMinutes > 0 ? Math.min(525600, parsedMinutes) : undefined;
-    const newSub: Subtask = {
-      id: `sub-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      text: subtaskInput.trim(),
-      isDone: false,
-      ...(durationMinutes !== undefined ? { durationMinutes } : {}),
-    };
-    setFormSubtasks([...formSubtasks, newSub]);
+    const result = appendPendingSubtask(formSubtasks, subtaskInput, subtaskDurationInput);
+    if (result.error) { setFormError(result.error); return; }
+    setFormSubtasks(result.subtasks);
     setSubtaskInput('');
     setSubtaskDurationInput('');
+    setFormError('');
   };
 
   const handleUpdateSubtaskDuration = (id: string, raw: string) => {
@@ -321,16 +363,24 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   // Save Task (Create or Update)
   const handleSaveTask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formTitle.trim()) return;
-
+    if (submitting.current || !formTitle.trim()) return;
+    const deadlineError = deadlineValidationError(formDeadline, new Date(), editingTaskId ? originalDeadline.current : undefined);
+    if (deadlineError) { setFormError(deadlineError); return; }
+    const pendingUrl = appendPendingUrl(formUrls, urlAddressInput, urlTitleInput);
+    if (pendingUrl.error) { setUrlError(pendingUrl.error); setFormError(pendingUrl.error); return; }
+    const pendingSubtask = appendPendingSubtask(formSubtasks, subtaskInput, subtaskDurationInput);
+    if (pendingSubtask.error) { setFormError(pendingSubtask.error); return; }
+    const savedUrls = pendingUrl.urls;
+    const savedSubtasks = pendingSubtask.subtasks;
+    submitting.current = true;
     const fields = {
       text: formTitle.trim(),
       description: formDescription.trim() || undefined,
-      durationMinutes: subtaskTotalMinutes ?? formDuration,
+      durationMinutes: completeChecklistEstimate(savedSubtasks) ?? formDuration,
       priority: formPriority,
       deadline: deadlineFields.value,
-      attachedUrls: formUrls.length > 0 ? formUrls : undefined,
-      subtasks: formSubtasks.length > 0 ? formSubtasks : undefined,
+      attachedUrls: savedUrls.length > 0 ? savedUrls : undefined,
+      subtasks: savedSubtasks.length > 0 ? savedSubtasks : undefined,
     };
     if (editingTaskId) {
       onTaskAction(editingTaskId, { kind: 'edit', fields });
@@ -339,7 +389,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
       const newTask: QuickNote = {
         ...fields,
         id: `task-${crypto.randomUUID()}`,
-        isDone: formSubtasks.length > 0 && formSubtasks.every(st => st.isDone),
+        isDone: savedSubtasks.length > 0 && savedSubtasks.every(st => st.isDone),
         createdAt: Date.now(),
       };
       onUpdateNotes(current => [newTask, ...current]);
@@ -370,14 +420,16 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   const handleDeleteTask = (taskId: string) => {
     const index = notes.findIndex(note => note.id === taskId);
     if (index < 0) return;
+    const warning = taskDeletionWarning(notes[index], castleEconomy, new Date());
+    if (warning && !window.confirm(warning)) return;
     setDeleted(previous => [...previous, { task: notes[index], index }]);
     onUpdateNotes(current => current.filter(note => note.id !== taskId));
   };
 
   const projection = useMemo(() => projectTaskList(periodNotes, now), [periodNotes, now]);
   const { pending: remainingTasks, completed: completedTasks } = useMemo(
-    () => selectTaskRows(projection, activeTab, ''),
-    [projection, activeTab],
+    () => selectTaskRows(projection, activeTab, '', taskSort, taskSortDirection),
+    [projection, activeTab, taskSort, taskSortDirection],
   );
   const tabTasks = activeTab === 'Completed' ? completedTasks : remainingTasks;
 
@@ -385,10 +437,10 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   const renderTaskRow = (row: TaskRow) => {
     const { task } = row;
     const deadlineInfo = taskDeadlineBadge(row, projection.clock);
-    const cashEstimate = castleActive ? formatTaskCashEstimate(task, now) : undefined;
     const subtasks = task.subtasks || [];
     const completedSubtasks = subtasks.filter((s) => s.isDone).length;
-    const effectiveDuration = sumSubtaskMinutes(subtasks) ?? task.durationMinutes;
+    const effectiveDuration = completeChecklistEstimate(subtasks) ?? task.durationMinutes;
+    const cashEstimate = castleActive ? formatTaskCashEstimate({ ...task, durationMinutes: effectiveDuration }, now) : undefined;
     const hasMetadata = !!(castleActive || task.priority || effectiveDuration || deadlineInfo || (task.attachedUrls && task.attachedUrls.length > 0));
 
     return (
@@ -771,14 +823,18 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           </div>
         </section>
         {period === 'Undated' && <p className="text-sm mt-2">Add a due date to include these tasks in your time budget.</p>}
-        <div className="task-tabs hidden md:flex" role="group" aria-label="Filter tasks">
-          {taskFilterTabs.map(tab => (
-            <button type="button" key={tab} aria-pressed={activeTab === tab}
-              aria-label={`${tab} (${taskTabCount(projection, tab)})`}
-              onClick={() => setActiveTab(tab)}>
-              {tab === 'High Priority' ? 'High' : tab} <span>{taskTabCount(projection, tab)}</span>
-            </button>
-          ))}
+        <div className="task-filter-sort-row">
+          <div className="task-tabs flex min-w-0 flex-1 items-end" role="group" aria-label="Filter tasks">
+            {taskFilterTabs.map(tab => (
+              <button type="button" key={tab} aria-pressed={activeTab === tab}
+                aria-label={`${tab} (${taskTabCount(projection, tab)})`}
+                onClick={() => setActiveTab(tab)}>
+                {tab === 'High Priority' ? 'High' : tab} <span>{taskTabCount(projection, tab)}</span>
+              </button>
+            ))}
+          </div>
+          <TaskSortControl value={taskSort} direction={taskSortDirection} onChange={handleTaskSortChange}
+            onDirectionToggle={toggleTaskSortDirection} className="task-sort-control--desktop" />
         </div>
       </header>
 
@@ -811,12 +867,16 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               {/* Remaining Section */}
               {remainingTasks.length > 0 && (
                 <section aria-label="Remaining tasks" className="space-y-2.5">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary flex items-center gap-2">
-                    <span>Remaining</span>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark text-serene-text-primary dark:text-serene-text-darkPrimary">
-                      {remainingTasks.length}
-                    </span>
-                  </h2>
+                  <div className="task-list-heading-row">
+                    <h2 className="text-sm font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary flex items-center gap-2">
+                      <span>Remaining</span>
+                      <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark text-serene-text-primary dark:text-serene-text-darkPrimary">
+                        {remainingTasks.length}
+                      </span>
+                    </h2>
+                    <TaskSortControl value={taskSort} direction={taskSortDirection} onChange={handleTaskSortChange}
+                      onDirectionToggle={toggleTaskSortDirection} className="task-sort-control--mobile" />
+                  </div>
                   <motion.div
                     className="task-rows"
                     variants={staggerContainerVariants}
@@ -831,23 +891,26 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               {/* Completed Section (collapsible in All view) */}
               {completedTasks.length > 0 && (
                 <section aria-label="Completed tasks" className={`${remainingTasks.length > 0 ? 'pt-4 border-t border-serene-border-light/60 dark:border-serene-border-dark/60' : ''} space-y-2.5`}>
-                  <button
-                    type="button"
-                    onClick={() => setShowCompletedInAll((prev) => !prev)}
-                    aria-expanded={showCompletedInAll} className="task-completed flex items-center gap-2"
-                  >
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    <span>Completed</span>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-300">
-                      {completedTasks.length}
-                    </span>
-                    {showCompletedInAll ? (
-                      <CaretUp className="w-3.5 h-3.5 text-serene-text-muted ml-0.5" />
-                    ) : (
-                      <CaretDown className="w-3.5 h-3.5 text-serene-text-muted ml-0.5" />
-                    )}
-
-                  </button>
+                  <div className="task-list-heading-row">
+                    <button
+                      type="button"
+                      onClick={() => setShowCompletedInAll((prev) => !prev)}
+                      aria-expanded={showCompletedInAll} className="task-completed flex items-center gap-2"
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <span>Completed</span>
+                      <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                        {completedTasks.length}
+                      </span>
+                      {showCompletedInAll ? (
+                        <CaretUp className="w-3.5 h-3.5 text-serene-text-muted ml-0.5" />
+                      ) : (
+                        <CaretDown className="w-3.5 h-3.5 text-serene-text-muted ml-0.5" />
+                      )}
+                    </button>
+                    {remainingTasks.length === 0 && <TaskSortControl value={taskSort} direction={taskSortDirection}
+                      onChange={handleTaskSortChange} onDirectionToggle={toggleTaskSortDirection} className="task-sort-control--mobile" />}
+                  </div>
                   {showCompletedInAll && (
                     <motion.div
                     className="task-rows"
@@ -864,13 +927,15 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           ) : (
             /* Specific Filtered Tab View ('Urgent', 'High Priority', 'Medium', 'Low', 'Due Soon', 'Completed') */
             <section aria-label={`${activeTab} tasks`} className="space-y-2.5">
-              <div className="flex items-center justify-between">
+              <div className="task-list-heading-row">
                 <h2 className="text-sm font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary flex items-center gap-2">
                   <span>{activeTab}</span>
                   <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark text-serene-text-primary dark:text-serene-text-darkPrimary">
                     {tabTasks.length}
                   </span>
                 </h2>
+                <TaskSortControl value={taskSort} direction={taskSortDirection} onChange={handleTaskSortChange}
+                  onDirectionToggle={toggleTaskSortDirection} className="task-sort-control--mobile" />
               </div>
               <motion.div
                     className="task-rows"
@@ -904,9 +969,17 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           returnFocus={formTrigger.current}
           fallbackFocus={tasksHeading}
           onTitleChange={setFormTitle}
-          onClose={() => setIsFormOpen(false)}
+          onClose={requestCloseForm}
           onSubmit={handleSaveTask}
         >
+              {(formDeadlineError || formError) && <p role="alert" className="text-sm text-rose-500">{formDeadlineError || formError}</p>}
+              {planningWarnings.map(warning => <p key={warning} role="status" className="text-sm text-amber-700 dark:text-amber-300">{warning}</p>)}
+              {duplicateTask && <button type="button" className="min-h-11 text-sm font-semibold text-serene-primary underline" onClick={event => {
+                if (formSnapshot() !== initialForm.current && !window.confirm('Discard this draft and view the existing task?')) return;
+                setIsFormOpen(false);
+                onViewTask(duplicateTask.id, event.currentTarget);
+              }}>View existing task</button>}
+              {editingCommitment && <p role="note" className="text-sm text-serene-text-secondary dark:text-serene-text-darkSecondary">This task has an existing castle commitment of ${(editingCommitment.estimatedValueCents / 100).toFixed(2)} for {editingCommitment.date}. Editing its title, estimate, priority or deadline keeps that original obligation. Use the castle commitment controls to replace it.</p>}
               {/* Description input */}
               <div className="composer-notes">
                 <label htmlFor="task-notes">Notes <span>(optional)</span></label>
@@ -988,6 +1061,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     <input
                       type="date"
                       aria-label="Due date" value={deadlineFields.date}
+                      min={editingTaskId && formDeadline === originalDeadline.current ? undefined : todayYMD}
                       onChange={(e) => handleDeadlineDateChange(e.target.value)}
                       className="w-full pl-8 pr-3 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-serene-primary/40 focus:border-serene-primary [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
                     />
@@ -1010,6 +1084,8 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                   </div>
                 </div>
               </div>
+              <p className="text-xs text-serene-text-muted">A date without a time lasts until the end of that local day.</p>
+              {formSubtasks.length > 0 && subtaskTotalMinutes === undefined && <p className="text-xs text-serene-text-muted">Some checklist estimates are missing. The parent estimate stays in use until every step has an estimate.</p>}
               {/* Attached URLs Section */}
               <details className="composer-extra">
                 <summary><LinkIcon size={17} /> Reference links ({formUrls.length}) <CaretDown /></summary>

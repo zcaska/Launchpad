@@ -1,9 +1,23 @@
 import type { QuickNote, TaskPriority } from '../../types';
+import { sumSubtaskMinutes } from '../../utils/estimatedDuration';
+import { taskCashEstimateCents } from '../../utils/taskCashEstimate';
 import { isClockOnlyDeadline } from '../../utils/taskDeadline';
 import { parsePeriodDeadline } from '../../utils/taskPeriod';
 
 export const taskFilterTabs = ['All', 'Urgent', 'High Priority', 'Medium', 'Low', 'Due Soon', 'Completed'] as const;
 export type FilterTab = (typeof taskFilterTabs)[number];
+export type TaskSort = 'default' | 'reward' | 'deadline' | 'duration';
+export type TaskSortDirection = 'asc' | 'desc';
+export const taskSortOptions: ReadonlyArray<{ value: TaskSort; label: string }> = [
+  { value: 'default', label: 'Default' },
+  { value: 'reward', label: 'Reward' },
+  { value: 'deadline', label: 'Deadline' },
+  { value: 'duration', label: 'Duration' },
+];
+
+export function defaultTaskSortDirection(sort: TaskSort): TaskSortDirection {
+  return sort === 'reward' ? 'desc' : 'asc';
+}
 
 type PriorityTab = Exclude<FilterTab, 'All' | 'Due Soon' | 'Completed'>;
 const priorityFilters = new Map<TaskPriority, { tab: PriorityTab; rank: number }>([
@@ -110,15 +124,54 @@ function priorityRank({ task }: TaskRow): number {
   return priorityFilters.get(task.priority ?? 'medium')?.rank ?? 2;
 }
 
-export function selectTaskRows(projection: TaskListProjection, tab: FilterTab, searchQuery: string) {
+function effectiveDuration(task: QuickNote): number | undefined {
+  const minutes = sumSubtaskMinutes(task.subtasks) ?? task.durationMinutes;
+  return Number.isFinite(minutes) && (minutes ?? 0) > 0 ? minutes : undefined;
+}
+
+function sortValue(row: TaskRow, sort: Exclude<TaskSort, 'default'>, now: Date): number | undefined {
+  if (sort === 'deadline') return parsePeriodDeadline(row.task.deadline, now)?.getTime();
+  const durationMinutes = effectiveDuration(row.task);
+  if (durationMinutes === undefined) return undefined;
+  if (sort === 'duration') return durationMinutes;
+  return taskCashEstimateCents({ ...row.task, durationMinutes }, now);
+}
+
+function sortRows(
+  rows: TaskRow[],
+  sort: Exclude<TaskSort, 'default'>,
+  direction: TaskSortDirection,
+  now: Date,
+): TaskRow[] {
+  return rows.map((row, index) => ({ row, index, value: sortValue(row, sort, now) }))
+    .sort((a, b) => {
+      if (a.value === undefined) return b.value === undefined ? a.index - b.index : 1;
+      if (b.value === undefined) return -1;
+      const difference = direction === 'desc' ? b.value - a.value : a.value - b.value;
+      return difference || a.index - b.index;
+    })
+    .map(({ row }) => row);
+}
+
+export function selectTaskRows(
+  projection: TaskListProjection,
+  tab: FilterTab,
+  searchQuery: string,
+  sort: TaskSort = 'default',
+  direction: TaskSortDirection = defaultTaskSortDirection(sort),
+) {
   const query = searchQuery.trim().toLowerCase();
   const matches = ({ task }: TaskRow) => !query || matchesQuery(task, query);
   const pendingSource = tab === 'All' ? projection.pending : tab === 'Completed' ? [] : projection.byTab[tab];
   const pending = pendingSource.filter(matches);
-  if (tab === 'All' || tab === 'Due Soon') pending.sort((a, b) => priorityRank(a) - priorityRank(b));
+  const completed = (tab === 'All' || tab === 'Completed' ? projection.byTab.Completed.filter(matches) : []);
+  if (sort === 'default') {
+    if (tab === 'All' || tab === 'Due Soon') pending.sort((a, b) => priorityRank(a) - priorityRank(b));
+    return { pending, completed };
+  }
   return {
-    pending,
-    completed: tab === 'All' || tab === 'Completed' ? projection.byTab.Completed.filter(matches) : [],
+    pending: sortRows(pending, sort, direction, projection.clock.now),
+    completed: sortRows(completed, sort, direction, projection.clock.now),
   };
 }
 

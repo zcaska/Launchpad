@@ -269,20 +269,60 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
       .slice(0, SUGGESTION_HISTORY_LIMIT),
   };
 
-  const { googleCalendar: _retiredCalendar, ...savedSettings } = parsed.settings || {};
+  const rawSettings = parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)
+    ? parsed.settings
+    : {};
+  const { googleCalendar: _retiredCalendar, ...savedSettings } = rawSettings;
+  const rawSchedule = savedSettings.daySchedule && typeof savedSettings.daySchedule === 'object' && !Array.isArray(savedSettings.daySchedule)
+    ? savedSettings.daySchedule
+    : {};
+  const rawOpenRouter = savedSettings.openRouter && typeof savedSettings.openRouter === 'object' && !Array.isArray(savedSettings.openRouter)
+    ? savedSettings.openRouter
+    : {};
+  const rawPet = savedSettings.pet && typeof savedSettings.pet === 'object' && !Array.isArray(savedSettings.pet)
+    ? savedSettings.pet
+    : {};
+  const validWorkDays: number[] = Array.isArray(rawSchedule.workDays)
+    ? [...new Set((rawSchedule.workDays as unknown[]).filter((day): day is number => typeof day === 'number' && Number.isInteger(day) && day >= 0 && day <= 6))]
+    : [...DEFAULT_SEED_DATA.settings.daySchedule.workDays];
   const settings = {
-    ...DEFAULT_SEED_DATA.settings,
-    ...savedSettings,
     theme: 'dark' as const,
+    clockFormat: savedSettings.clockFormat === '24h' ? '24h' as const : savedSettings.clockFormat === '12h' ? '12h' as const : DEFAULT_SEED_DATA.settings.clockFormat,
+    showQuotes: typeof savedSettings.showQuotes === 'boolean' ? savedSettings.showQuotes : DEFAULT_SEED_DATA.settings.showQuotes,
+    openInNewTab: typeof savedSettings.openInNewTab === 'boolean' ? savedSettings.openInNewTab : DEFAULT_SEED_DATA.settings.openInNewTab,
+    compactView: typeof savedSettings.compactView === 'boolean' ? savedSettings.compactView : DEFAULT_SEED_DATA.settings.compactView,
+    dailyReviewRequired: typeof savedSettings.dailyReviewRequired === 'boolean' ? savedSettings.dailyReviewRequired : DEFAULT_SEED_DATA.settings.dailyReviewRequired,
+    ...(Number.isSafeInteger(savedSettings.plannedDailyGoalCents)
+      && savedSettings.plannedDailyGoalCents >= 100 && savedSettings.plannedDailyGoalCents <= 10000000
+      ? { plannedDailyGoalCents: savedSettings.plannedDailyGoalCents } : {}),
+    activeMode: ['auto', 'work', 'free'].includes(savedSettings.activeMode) ? savedSettings.activeMode : DEFAULT_SEED_DATA.settings.activeMode,
+    confettiStyle: ['cascade', 'burst', 'sparkle'].includes(savedSettings.confettiStyle) ? savedSettings.confettiStyle : DEFAULT_SEED_DATA.settings.confettiStyle,
     daySchedule: {
-      ...DEFAULT_SEED_DATA.settings.daySchedule,
-      ...(parsed.settings?.daySchedule || {}),
+      startHour: Number.isInteger(rawSchedule.startHour) && rawSchedule.startHour >= 6 && rawSchedule.startHour <= 12
+        ? rawSchedule.startHour : DEFAULT_SEED_DATA.settings.daySchedule.startHour,
+      endHour: Number.isInteger(rawSchedule.endHour) && rawSchedule.endHour >= 18 && rawSchedule.endHour <= 24
+        ? rawSchedule.endHour : DEFAULT_SEED_DATA.settings.daySchedule.endHour,
+      workDays: validWorkDays,
     },
     openRouter: {
-      ...DEFAULT_SEED_DATA.settings.openRouter,
-      ...(parsed.settings?.openRouter || {}),
+      apiKey: typeof rawOpenRouter.apiKey === 'string' ? rawOpenRouter.apiKey : DEFAULT_SEED_DATA.settings.openRouter.apiKey,
+      model: typeof rawOpenRouter.model === 'string' && rawOpenRouter.model.trim() ? rawOpenRouter.model : DEFAULT_SEED_DATA.settings.openRouter.model,
+      enabled: typeof rawOpenRouter.enabled === 'boolean' ? rawOpenRouter.enabled : DEFAULT_SEED_DATA.settings.openRouter.enabled,
+      dailyLimit: Number.isInteger(rawOpenRouter.dailyLimit) && rawOpenRouter.dailyLimit >= 1 && rawOpenRouter.dailyLimit <= 1000
+        ? rawOpenRouter.dailyLimit : DEFAULT_SEED_DATA.settings.openRouter.dailyLimit,
+      requestsToday: Number.isInteger(rawOpenRouter.requestsToday) && rawOpenRouter.requestsToday >= 0
+        ? rawOpenRouter.requestsToday : DEFAULT_SEED_DATA.settings.openRouter.requestsToday,
+      ...(typeof rawOpenRouter.lastRequestDate === 'string' ? { lastRequestDate: rawOpenRouter.lastRequestDate } : {}),
     },
-    activeMode: parsed.settings?.activeMode || 'auto',
+    ...(Object.keys(rawPet).length > 0 ? {
+      pet: {
+        ...(typeof rawPet.enabled === 'boolean' ? { enabled: rawPet.enabled } : {}),
+        ...(typeof rawPet.paused === 'boolean' ? { paused: rawPet.paused } : {}),
+        ...(typeof rawPet.streakCelebrationsEnabled === 'boolean' ? { streakCelebrationsEnabled: rawPet.streakCelebrationsEnabled } : {}),
+        ...(Number.isInteger(rawPet.streakCount) && rawPet.streakCount >= 0 ? { streakCount: rawPet.streakCount } : {}),
+        ...(typeof rawPet.lastStreakDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawPet.lastStreakDate) ? { lastStreakDate: rawPet.lastStreakDate } : {}),
+      },
+    } : {}),
   };
 
   const gamification = parsed.gamification

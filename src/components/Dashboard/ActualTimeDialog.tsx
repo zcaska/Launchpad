@@ -16,6 +16,14 @@ type DurationFields = Record<DurationUnit, string>;
 
 const emptyDuration: DurationFields = { hours: '', minutes: '' };
 
+// Completed tasks include earlier progress. Only flag newly reported time.
+export function needsTimeCheck(task: QuickNote, total: number) {
+  const recorded = (task.partialMinutes ?? 0)
+    + (task.pendingProgress ?? []).reduce((sum, entry) => sum + entry.minutes, 0);
+  const additional = total - recorded;
+  return additional > 12 * 60 || (additional >= 180 && !!task.durationMinutes && additional >= 5 * task.durationMinutes);
+}
+
 function totalMinutes({ hours, minutes }: DurationFields): number | undefined {
   if (hours === '' && minutes === '') return undefined;
   return Number(hours) * 60 + Number(minutes);
@@ -47,6 +55,8 @@ export function ActualTimeDialog({
     }]])),
   );
   const [submitted, setSubmitted] = useState(false);
+  const [confirmed, setConfirmed] = useState<Record<string, number>>({});
+  const submitting = useRef(false);
 
   useEffect(() => {
     const element = dialog.current;
@@ -56,14 +66,22 @@ export function ActualTimeDialog({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting.current) return;
     setSubmitted(true);
     const result: Record<string, number> = {};
     for (const task of tasks) {
       const fields = values[task.id] ?? emptyDuration;
       const value = totalMinutes(fields);
       if (value === undefined || durationError(fields, Math.max(1, Math.ceil((task.partialMinutes ?? 0) + (task.pendingProgress ?? []).reduce((sum, entry) => sum + entry.minutes, 0))), maxMinutes)) return;
+      if (needsTimeCheck(task, value) && confirmed[task.id] !== value) {
+        dialog.current?.querySelector<HTMLInputElement>('[data-time-check]:not(:checked)')?.focus();
+        return;
+      }
       result[task.id] = value;
     }
+    submitting.current = true;
+    // Failed progress writes leave this dialog mounted for a retry.
+    requestAnimationFrame(() => { submitting.current = false; });
     onSave(result);
   };
 
@@ -119,6 +137,16 @@ export function ActualTimeDialog({
                   {value === undefined ? 'No duration selected' : `${hours} h ${minutes} min`}
                 </output>
                 {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+                {value !== undefined && !error && needsTimeCheck(task, value) && (
+                  <label className="mt-2 flex min-h-11 items-center gap-3 rounded-lg bg-amber-500/10 p-3 text-sm">
+                    <input type="checkbox" data-time-check checked={confirmed[task.id] === value}
+                      onChange={event => {
+                        const accepted = event.target.checked;
+                        setConfirmed(previous => ({ ...previous, [task.id]: accepted ? value : 0 }));
+                      }} />
+                    I meant to enter {hours} h {minutes} min{recordedMinutes ? ' in total' : ''}.
+                  </label>
+                )}
                 <div className="mt-3 flex justify-center">
                   <CombinedDurationDial
                     hours={fields.hours}

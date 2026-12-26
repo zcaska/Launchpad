@@ -102,3 +102,13 @@ restoreTaskDialogFocus(null, heading);
 assert.equal(documentStub.activeElement, heading, 'Opening the editor from another view can use the Tasks heading');
 
 console.log('Task dialog markup, form actions, and focus fallback tests passed.');
+
+const mixedChecklistPreview = renderToStaticMarkup(
+  <TaskPreviewPopUp
+    task={{ id: 'mixed-estimates', text: 'Project', isDone: false, createdAt: 0, durationMinutes: 120,
+      subtasks: [{ id: 'timed', text: 'Known step', isDone: false, durationMinutes: 10 }, { id: 'untimed', text: 'Unknown step', isDone: false }] }}
+    now={new Date(2026, 11, 26)} clockFormat="24h" returnFocus={null} onClose={noop} onEdit={noop}
+  />,
+);
+assert.match(mixedChecklistPreview, /2h/, 'Task details retain the parent estimate when some steps are unestimated');
+assert.doesNotMatch(mixedChecklistPreview, /sum of subtasks/, 'A partial checklist is not presented as a complete total');

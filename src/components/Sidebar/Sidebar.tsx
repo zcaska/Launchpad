@@ -15,6 +15,7 @@ import { Folder, LinkItem, GamificationState, RecommendationCandidate, ReadingMo
 import { ReadingSwitch } from '../Dashboard/ReadingLibrary';
 import { getHeroById } from '../../data/heroRoster';
 import { getCurrentSubLevel } from '../../utils/gamification';
+import type { SourceFeedbackReason } from '../../utils/sourceFeedback';
 
 export interface SidebarProps {
   isCollapsed: boolean;
@@ -30,6 +31,8 @@ export interface SidebarProps {
   onReadingModeChange?: (mode: ReadingMode) => void;
   onApproveSuggestion?: (candidate: RecommendationCandidate) => void;
   onRejectSuggestion?: (candidate: RecommendationCandidate) => void;
+  onSourceFeedback?: (candidate: RecommendationCandidate, reason: SourceFeedbackReason) => void;
+  onBrowseSources?: () => void;
   onNextSuggestion?: () => void;
   onManageSources?: () => void;
   onPrefetchTasks?: () => void;
@@ -73,6 +76,8 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
   onReadingModeChange,
   onApproveSuggestion,
   onRejectSuggestion,
+  onSourceFeedback,
+  onBrowseSources,
   onNextSuggestion,
   onManageSources,
   onPrefetchTasks,
@@ -267,7 +272,10 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
                   <SmartSuggestionCard compact candidate={suggestionCandidate}
                     onApprove={item => onApproveSuggestion?.(item)}
                     onReject={item => onRejectSuggestion?.(item)}
+                    onSourceFeedback={onSourceFeedback}
                     onNext={onNextSuggestion} />
+                  {onBrowseSources && <button type="button" onClick={onBrowseSources}
+                    className="w-full min-h-11 text-xs hover:underline">Browse &amp; restore sources</button>}
                   <button type="button" onClick={onManageSources}
                     className="w-full pt-2 border-t border-amber-500/15 text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary hover:underline">
                     My sources
@@ -276,7 +284,10 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
               ) : (
                 <div className="p-4 text-center rounded-2xl border border-dashed border-serene-border-light dark:border-serene-border-dark text-xs text-serene-text-muted">
                   <Lightbulb className="w-5 h-5 mx-auto mb-1.5 text-amber-500" />
-                  <span>Runway clear</span>
+                  <span>No reading suggestions available.</span>
+                  {readingMode && onReadingModeChange && <ReadingSwitch mode={readingMode} onChange={onReadingModeChange} />}
+                  {onBrowseSources && <button type="button" onClick={onBrowseSources} className="min-h-11 mt-2 hover:underline">Browse &amp; restore sources</button>}
+                  {onManageSources && <button type="button" onClick={onManageSources} className="min-h-11 block w-full hover:underline">My sources</button>}
                 </div>
               )
             ) : (

@@ -4,6 +4,7 @@ import { FaviconImage } from '../Common/FaviconImage';
 import { ArrowSquareOut, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react';
 import type { PersonalSource } from '../../types';
 import { normalizePersonalSource } from '../../utils/personalSources';
+import { sourceUrlKey } from '../../utils/sourceFeedback';
 
 interface PersonalSourcesModalProps {
   sources: PersonalSource[];
@@ -57,6 +58,9 @@ export function PersonalSourcesModal({ sources, onSave, onDelete, onClose }: Per
     if (!Number.isFinite(minutes) || minutes < 1 || minutes > 240) { setError('Enter a duration from 1 to 240 minutes.'); return; }
     const source = normalizePersonalSource({ id: editingId || `personal-${crypto.randomUUID()}`, title: draft.title, url: draft.url, description: draft.description, category: draft.category, tags: draft.tags.split(','), durationEstimateMinutes: Number(draft.duration) });
     if (!source) { setError('Enter a title, a valid http or https link, and a duration from 1 to 240 minutes.'); return; }
+    if (sources.some(item => item.id !== editingId && sourceUrlKey(item.url) === sourceUrlKey(source.url))) {
+      setError('This destination is already in your sources. Edit the saved source instead.'); return;
+    }
     onSave(source); reset();
   };
   return createPortal(

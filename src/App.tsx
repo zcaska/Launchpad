@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { flushSync } from 'react-dom';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import {
   X as CloseIcon,
@@ -46,6 +47,8 @@ import { TaskPreviewPopUp } from './components/Tasks/TaskPreviewPopUp';
 import { isTaskDialogOpen, type TaskDialogTrigger } from './components/Tasks/TaskDialog';
 import { SmartSuggestionCard } from './components/Dashboard/SmartSuggestionCard';
 import { ReadingDirectory, ReadingSwitch } from './components/Dashboard/ReadingLibrary';
+import { useSourceFeedback } from './components/Dashboard/useSourceFeedback';
+import { availableReadingSources } from './utils/sourceFeedback';
 import LaunchpadPet from './components/Pet/LaunchpadPet';
 import { usePetController } from './components/Pet/usePetController';
 import { petTierForStreak, petTaskChanges } from './utils/petState';
@@ -161,7 +164,16 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const setSelectedFocusTaskId = useCallback((id: string) => {
     setSession(prev => ({ ...prev, selectedFocusTaskId: id }));
   }, []);
-  const [activeView, setActiveView] = useState<'dashboard' | 'tasks' | 'growth' | 'settings'>('dashboard');
+  const [activeView, showView] = useState<'dashboard' | 'tasks' | 'growth' | 'settings'>('dashboard');
+  const leaveGuardRef = useRef<((leave: () => void) => void) | null>(null);
+  const setActiveView = useCallback((view: typeof activeView, prepare?: () => void) => {
+    const navigate = () => {
+      prepare?.();
+      showView(view);
+    };
+    if (view !== 'settings' && leaveGuardRef.current) leaveGuardRef.current(navigate);
+    else navigate();
+  }, []);
   const [treasuryRequest, setTreasuryRequest] = useState(0);
   const [castleSceneActive, setCastleSceneActive] = useState(false);
   const previousView = useRef<'dashboard' | 'tasks' | 'growth'>('dashboard');
@@ -208,9 +220,10 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
   const openTaskEdit = (taskId: string, trigger: TaskDialogTrigger | null = null) => {
     setTaskDetails(null);
-    taskFormTrigger.current = trigger;
-    setEditingTaskIdForScreen(taskId);
-    setActiveView("tasks");
+    setActiveView('tasks', () => {
+      taskFormTrigger.current = trigger;
+      setEditingTaskIdForScreen(taskId);
+    });
   };
 
 
@@ -404,14 +417,18 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   }, []);
   const libraries = useMemo(() => recommender?.buildReadingLibraries(appData.personalSources), [recommender, appData.personalSources]);
   const [readingMode, setReadingMode] = useState<ReadingMode>('light');
+  const sourcePreferences = useSourceFeedback(workspaceScope);
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [readingSelections, setReadingSelections] = useState<Partial<Record<ReadingMode, string>>>({});
   const selectedSuggestionId = readingSelections[readingMode];
 
   const rankedSuggestions = useMemo(() => {
     if (!recommender || !libraries) return [];
-    return recommender.rankReadingSources(libraries[readingMode], appData.learnedPreferences, timeOfDay);
-  }, [recommender, libraries, appData.learnedPreferences, timeOfDay, readingMode]);
+    return recommender.rankReadingSources(
+      availableReadingSources(libraries[readingMode], sourcePreferences.feedback),
+      appData.learnedPreferences, timeOfDay, [...libraries.light, ...libraries.long],
+    );
+  }, [recommender, libraries, appData.learnedPreferences, timeOfDay, readingMode, sourcePreferences.feedback]);
 
   const currentSuggestion = useMemo(() => {
     if (rankedSuggestions.length === 0) return null;
@@ -647,13 +664,19 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     }
     setSession(prev => ({
       ...prev,
-      appData: next,
+      appData: { ...next, settings: prev.appData.settings },
       focusTimer: next.quickNotes.some(task => task.id === prev.focusTimer?.taskId && !task.isDone) ? prev.focusTimer : null,
       pendingTaskCompletion: tasksChanged ? null : prev.pendingTaskCompletion,
       completionNotice: tasksChanged && prev.pendingTaskCompletion ? interruptedCompletionMessage : prev.completionNotice,
     }));
   }, []);
   const cloudSync = useCloudSync(workspace, appData, applyCloudDownload);
+  const saveSettings = async (update: (current: AppData) => AppData) => {
+    // Commit the edit before waiting for the corresponding workspace writer.
+    flushSync(() => setAppData(update));
+    if (workspace) return cloudSync.waitForDeviceSave();
+    return await flushAppDataSaveWithLock() ? 'saved' as const : getPrimarySaveStatus();
+  };
   const leavingRef = useRef({ appData, workspace, reflectionStartedAt, manualReflectionIds, saveOnLeave: cloudSync.saveOnLeave, resume: cloudSync.resumeAfterLeave });
   leavingRef.current = { appData, workspace, reflectionStartedAt, manualReflectionIds, saveOnLeave: cloudSync.saveOnLeave, resume: cloudSync.resumeAfterLeave };
 
@@ -742,8 +765,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   }, []);
   const handleToggleSidebar = useCallback(() => setSidebarCollapsed(value => !value), []);
   const handleOpenTreasury = useCallback(() => {
-    setTreasuryRequest(value => value + 1);
-    setActiveView('growth');
+    setActiveView('growth', () => setTreasuryRequest(value => value + 1));
   }, []);
   const handleOpenStarredSites = useCallback(() => setIsStarredSitesOpen(true), []);
   const handleOpenSparkIdea = useCallback(() => {
@@ -757,10 +779,12 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const handleCloseSparkIdea = useCallback(() => setIsSparkIdeaModalOpen(false), []);
   const handleCloseSources = useCallback(() => setIsSourcesOpen(false), []);
   const handleOpenFullTasksFromQuickAdd = useCallback((draft: QuickTaskDraft) => {
-    setQuickDraft(draft);
-    taskFormTrigger.current = null;
-    setCreateTaskRequested(true);
-    setActiveView('tasks');
+    setActiveView('tasks', () => {
+      setIsQuickAddTaskOpen(false);
+      setQuickDraft(draft);
+      taskFormTrigger.current = null;
+      setCreateTaskRequested(true);
+    });
   }, []);
 
   // Keyboard shortcuts
@@ -780,7 +804,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
       // Escape -> close open modals or drawers
       if (e.key === 'Escape') {
-        if (isQuickAddTaskOpen) setIsQuickAddTaskOpen(false);
+        if (isQuickAddTaskOpen || e.defaultPrevented || document.querySelector('dialog[open]')) return;
         else if (isSparkIdeaModalOpen) setIsSparkIdeaModalOpen(false);
         else if (isQuickNotesOpen) setIsQuickNotesOpen(false);
         else if (activeView === 'settings') closeSettings();
@@ -830,29 +854,16 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
   const handleClearAllData = useCallback(async () => {
     const baseCleared = clearAllLocalData(false);
-    const preservedSettings = {
-      ...baseCleared.settings,
-      theme: 'dark' as const,
-      clockFormat: appData.settings.clockFormat,
-      showQuotes: appData.settings.showQuotes,
-      openInNewTab: appData.settings.openInNewTab,
-      compactView: appData.settings.compactView,
-      daySchedule: appData.settings.daySchedule,
-      activeMode: appData.settings.activeMode,
-      confettiStyle: appData.settings.confettiStyle,
-      pet: appData.settings.pet,
-      openRouter: appData.settings.openRouter,
-    };
-
     const nextAppData: AppData = {
       ...baseCleared,
-      settings: preservedSettings,
+      settings: appData.settings,
     };
 
     if (workspace) await cloudSync.clearCloud(nextAppData);
     else await clearAllLocalDataWithLock(nextAppData);
+    sourcePreferences.clear();
     setSession({ appData: nextAppData, focusTimer: null, selectedFocusTaskId: null, completedFocusTask: null, completionSoundTaskId: null, pendingTaskCompletion: null, completionNotice: null });
-  }, [appData.settings, cloudSync, workspace]);
+  }, [appData.settings, cloudSync, workspace, sourcePreferences.clear]);
 
   const handleImportBackup = async (text: string) => {
     const imported = importDataFromJson(text, false);
@@ -1021,12 +1032,14 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           gamification={appData.gamification}
           castleActive={!!appData.castleEconomy}
           suggestionCandidate={currentSuggestion}
+          onSourceFeedback={sourcePreferences.mark}
           readingMode={readingMode}
           onReadingModeChange={setReadingMode}
           onApproveSuggestion={handleApproveSuggestion}
           onRejectSuggestion={handleRejectSuggestion}
           onNextSuggestion={handleNextSuggestion}
           onManageSources={handleOpenSources}
+          onBrowseSources={() => { setDirectoryOpen(true); setIsSparkIdeaModalOpen(true); }}
           onPrefetchTasks={preloadTasks}
           onPrefetchGrowth={preloadGrowth}
         />}
@@ -1041,10 +1054,11 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
             <main key="settings-view" className="min-w-0 flex-1 overflow-y-auto">
               <Suspense fallback={<ViewPlaceholder label="settings" />}>
                 <SettingsScreen
+                  leaveGuardRef={leaveGuardRef}
                   onClose={closeSettings}
                   appData={appData}
                   onUpdateAppData={setAppData}
-                  onSaveSettings={setAppData}
+                  onSaveSettings={saveSettings}
                   onExportBackup={handleQuickBackup}
                   onImportBackup={handleImportBackup}
                   onClearAllData={handleClearAllData}
@@ -1108,6 +1122,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
             >
               <Suspense fallback={<ViewPlaceholder label="Tasks" />}>
                 <TaskManagementScreen
+                  castleEconomy={appData.castleEconomy}
+                  availableMinutes={timeRemaining.totalMinutes}
                   castleActive={!!appData.castleEconomy}
                   createTaskRequested={createTaskRequested}
                   requestedFormTrigger={taskFormTrigger.current}
@@ -1278,6 +1294,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
               <ReadingSwitch mode={readingMode} onChange={setReadingMode} />
               {!directoryOpen && <SmartSuggestionCard
+                onSourceFeedback={sourcePreferences.mark}
                 candidate={currentSuggestion}
                 onApprove={(c) => {
                   handleApproveSuggestion(c);
@@ -1291,6 +1308,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                 rejectionsCount={appData.learnedPreferences.rejectionsCount}
               />}
               {libraries && <ReadingDirectory key={readingMode} sources={libraries[readingMode]}
+                feedback={sourcePreferences.feedback} onFeedback={sourcePreferences.mark}
+                onRestore={sourcePreferences.restore} persistenceError={sourcePreferences.persistenceError}
                 open={directoryOpen} onToggle={() => setDirectoryOpen(open => !open)}
                 onOpen={source => { handleApproveSuggestion(source); handleCloseSparkIdea(); }} />}
               {readingMode === 'long' && completedExperiences.length > 0 && (
@@ -1326,9 +1345,15 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
       {/* Quick Add Task Modal */}
       <QuickAddTaskModal
+        notes={appData.quickNotes}
+        availableMinutes={timeRemaining.totalMinutes}
         isOpen={isQuickAddTaskOpen}
         onClose={handleCloseQuickAdd}
         onAddTask={handleAddQuickTask}
+        onViewExistingTask={id => {
+          setIsQuickAddTaskOpen(false);
+          openTaskDetails(id, newTaskButton.current);
+        }}
         onOpenFullTasksView={handleOpenFullTasksFromQuickAdd}
       />
 

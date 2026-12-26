@@ -19,6 +19,7 @@ import { LONG_SOCIETY } from '../data/longSociety';
 import { LONG_INDUSTRY } from '../data/longIndustry';
 import { getTimeOfDayBucket } from './timeBudget';
 import { normalizePersonalSources } from './personalSources';
+import { sourcePublisher, sourceUrlKey } from './sourceFeedback';
 
 import { SUGGESTION_HISTORY_LIMIT, SUGGESTION_HISTORY_AGE_MS } from './suggestionHistory';
 export { SUGGESTION_HISTORY_LIMIT };
@@ -68,10 +69,11 @@ export function buildReadingLibraries(personalSources: PersonalSource[] = []) {
     long: [...LONG_BUSINESS, ...LONG_READS, ...LONG_IDEAS, ...LONG_SOCIETY, ...LONG_INDUSTRY]
       .map(item => readingSource(item, 'long')),
   };
-  const urls = new Set([...libraries.light, ...libraries.long].map(item => new URL(item.url!).href));
+  const urls = new Set([...libraries.light, ...libraries.long].map(item => sourceUrlKey(item.url!)));
   for (const source of normalizePersonalSources(personalSources)) {
-    if (urls.has(source.url)) continue;
-    urls.add(source.url);
+    const key = sourceUrlKey(source.url);
+    if (urls.has(key)) continue;
+    urls.add(key);
     const readingMode = source.durationEstimateMinutes <= 5 ? 'light' : 'long';
     libraries[readingMode].push({
       ...source, id: `personal:${source.id}`, category: source.category || 'My sources',
@@ -81,19 +83,24 @@ export function buildReadingLibraries(personalSources: PersonalSource[] = []) {
   return libraries;
 }
 
-export function rankReadingSources(sources: RecommendationCandidate[], prefs: LearnedPreferences, time: TimeOfDayBucket) {
+export function rankReadingSources(sources: RecommendationCandidate[], prefs: LearnedPreferences, time: TimeOfDayBucket,
+  historySources: RecommendationCandidate[] = sources) {
   const now = Date.now();
-  const byId = new Map(sources.map(idea => [idea.id, idea]));
+  const byId = new Map(historySources.map(idea => [idea.id, idea]));
   const recent = (prefs.recentShown ?? [])
     .filter(entry => entry.timestamp > now - SUGGESTION_HISTORY_AGE_MS && byId.has(entry.id))
+    .sort((a, b) => b.timestamp - a.timestamp)
     .map(entry => byId.get(entry.id)!);
   // After a full rotation, let preferences reorder the least recently shown third.
-  const cooldown = new Map(recent.map((idea, index) => [
+  const cooldown = new Map(recent.filter(idea => sources.some(source => source.id === idea.id)).map((idea, index) => [
     idea.id, 1 + Math.max(0, Math.ceil(sources.length * 2 / 3) - index),
   ]));
   const rejected = new Set(prefs.recentRejections
     .filter(entry => entry.timestamp > now - 7200000).map(entry => entry.id));
 
+  const last = recent[0];
+  const diversityPenalty = (idea: RecommendationCandidate) => Number(Boolean(last?.category && last.category === idea.category))
+    + Number(Boolean(sourcePublisher(last ?? {}) && sourcePublisher(last ?? {}) === sourcePublisher(idea)));
   return sources.map(idea => {
     const affinity = Math.tanh((scoreCandidate(idea, prefs, time) - 6) / 8);
     const sameSubject = recent[0]?.category === idea.category;
@@ -103,6 +110,7 @@ export function rankReadingSources(sources: RecommendationCandidate[], prefs: Le
   }).sort((a, b) =>
     Number(rejected.has(a.id)) - Number(rejected.has(b.id)) ||
     (cooldown.get(a.id) ?? 0) - (cooldown.get(b.id) ?? 0) ||
+    diversityPenalty(a) - diversityPenalty(b) ||
     b.score - a.score
   );
 }

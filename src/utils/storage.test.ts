@@ -13,6 +13,7 @@ import {
   readLocalConflictDrafts,
   removeLocalConflictDraft,
   saveAppDataWithLock,
+  sanitizeAppData,
 } from './storage';
 import { DEFAULT_SEED_DATA } from '../data/seedData';
 import { AppData } from '../types';
@@ -38,6 +39,43 @@ function assertEqual<T>(actual: T, expected: T, message: string) {
 }
 
 console.log('--- Testing storage.ts ---');
+
+// Imported preferences are validated one field at a time, retaining valid siblings.
+{
+  const imported = sanitizeAppData({
+    ...DEFAULT_SEED_DATA,
+    settings: {
+      ...DEFAULT_SEED_DATA.settings,
+      clockFormat: '24h',
+      showQuotes: false,
+      openInNewTab: 'false',
+      compactView: true,
+      dailyReviewRequired: false,
+      activeMode: 'invalid',
+      daySchedule: { startHour: 7, endHour: 99, workDays: [1, '2', 8, 1] },
+      plannedDailyGoalCents: 7300,
+      openRouter: { apiKey: 'keep-this-key', model: '', enabled: true, dailyLimit: 0, requestsToday: 'many' },
+      pet: { enabled: false, paused: 'yes', streakCelebrationsEnabled: true },
+    },
+  }, false);
+  assertEqual(imported.settings.clockFormat, '24h', 'valid imported clock setting survives an invalid sibling');
+  assertEqual(imported.settings.showQuotes, false, 'valid false boolean preference survives import');
+  assertEqual(imported.settings.openInNewTab, DEFAULT_SEED_DATA.settings.openInNewTab, 'invalid boolean preference falls back to its default');
+  assertEqual(imported.settings.compactView, true, 'valid compact view preference survives import');
+  assertEqual(imported.settings.dailyReviewRequired, false, 'valid daily review preference survives import');
+  assertEqual(imported.settings.activeMode, DEFAULT_SEED_DATA.settings.activeMode, 'invalid active mode falls back to its default');
+  assertEqual(imported.settings.daySchedule.startHour, 7, 'valid schedule start survives an invalid cutoff');
+  assertEqual(imported.settings.daySchedule.endHour, DEFAULT_SEED_DATA.settings.daySchedule.endHour, 'invalid schedule cutoff falls back to its default');
+  assertEqual(JSON.stringify(imported.settings.daySchedule.workDays), '[1]', 'valid workdays survive while invalid and duplicate entries are removed');
+  assertEqual(imported.settings.openRouter.apiKey, 'keep-this-key', 'valid imported API key survives invalid model and limit values');
+  assertEqual(imported.settings.openRouter.enabled, true, 'valid OpenRouter toggle survives invalid siblings');
+  assertEqual(imported.settings.plannedDailyGoalCents, 7300, 'an inactive daily goal survives import');
+  assertEqual(imported.castleEconomy, undefined, 'a planned goal does not activate accountability');
+  assertEqual(imported.settings.openRouter.dailyLimit, DEFAULT_SEED_DATA.settings.openRouter.dailyLimit, 'invalid OpenRouter limit falls back to its default');
+  assertEqual(imported.settings.pet?.enabled, false, 'valid pet preference survives an invalid sibling');
+  assertEqual(imported.settings.pet?.paused, undefined, 'invalid pet preference is removed');
+  assertEqual(imported.settings.pet?.streakCelebrationsEnabled, true, 'valid pet celebration preference survives import');
+}
 
 // In-memory mock localStorage for standalone testing
 class MockLocalStorage {

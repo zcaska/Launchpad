@@ -27,6 +27,8 @@ import {
 import { RecommendationCandidate } from '../../types';
 import { getFaviconUrl } from '../../utils/favicon';
 import { fadeScaleVariants } from '../../utils/motion';
+import { SourceFeedbackControls } from './ReadingLibrary';
+import type { SourceFeedbackReason } from '../../utils/sourceFeedback';
 
 export function getSuggestionHabitIcon(cand: Pick<RecommendationCandidate, 'title' | 'category' | 'tags'>) {
   const text = (cand.title + ' ' + (cand.category || '') + ' ' + (cand.tags || []).join(' ')).toLowerCase();
@@ -102,6 +104,7 @@ interface SmartSuggestionCardProps {
   onComplete?: (candidate: RecommendationCandidate) => void;
   isStarred?: boolean;
   onToggleStar?: (candidate: RecommendationCandidate) => void;
+  onSourceFeedback?: (candidate: RecommendationCandidate, reason: SourceFeedbackReason) => void;
   onFetchAiIdea?: () => void;
   isOpenRouterEnabled?: boolean;
   isAiLoading?: boolean;
@@ -109,7 +112,7 @@ interface SmartSuggestionCardProps {
   rejectionsCount?: number;
 }
 
-function ReadingSourceCard({ candidate, onApprove, onReject, onNext, onToggleStar, isStarred, compact }: SmartSuggestionCardProps & { candidate: RecommendationCandidate }) {
+function ReadingSourceCard({ candidate, onApprove, onReject, onNext, onToggleStar, onSourceFeedback, isStarred, compact }: SmartSuggestionCardProps & { candidate: RecommendationCandidate }) {
   return (
     <section className={compact ? 'light-read light-read-small' : 'light-read'} aria-label="Suggested reading source">
       <div className="flex items-center gap-2 text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
@@ -138,6 +141,7 @@ function ReadingSourceCard({ candidate, onApprove, onReject, onNext, onToggleSta
           <RotateCw size={15} aria-hidden="true" /> Next
         </button>}
       </div>
+      {onSourceFeedback && <SourceFeedbackControls source={candidate} onFeedback={onSourceFeedback} />}
     </section>
   );
 }
@@ -151,6 +155,7 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
   onComplete,
   isStarred = false,
   onToggleStar,
+  onSourceFeedback,
   onFetchAiIdea,
   isOpenRouterEnabled = false,
   isAiLoading = false,
@@ -162,10 +167,10 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
       <div className="p-6 rounded-2xl bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark text-center space-y-3">
         <Sparkles className="w-8 h-8 mx-auto text-amber-500" />
         <h3 className="text-[22px] md:text-sm font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
-          Great job! All focus recommendations explored.
+          No reading suggestions available.
         </h3>
         <p className="text-xs text-serene-text-muted max-w-md mx-auto">
-          Your focus runway is clear. Take a deep breath or check back shortly for fresh high-signal sparks.
+          Browse sources to restore hidden or marked sources, or try the other reading length.
         </p>
       </div>
     );
@@ -173,7 +178,7 @@ export const SmartSuggestionCard: React.FC<SmartSuggestionCardProps> = ({
 
   if (candidate.readingMode) {
     return <ReadingSourceCard key={candidate.id} candidate={candidate} compact={compact} onApprove={onApprove}
-      onNext={onNext} onReject={onReject} onToggleStar={onToggleStar} isStarred={isStarred} />;
+      onNext={onNext} onReject={onReject} onToggleStar={onToggleStar} onSourceFeedback={onSourceFeedback} isStarred={isStarred} />;
   }
 
   const isHabit = candidate.kind === 'habit' || !candidate.url;

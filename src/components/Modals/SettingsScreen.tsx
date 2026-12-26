@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DownloadSimple as Download,
   UploadSimple as Upload,
@@ -24,9 +24,10 @@ import { formatDateKey } from '../../utils/gamification';
 
 interface SettingsScreenProps {
   onClose: () => void;
+  leaveGuardRef: React.MutableRefObject<((leave: () => void) => void) | null>;
   appData: AppData;
   onUpdateAppData: React.Dispatch<React.SetStateAction<AppData>>;
-  onSaveSettings: (update: (current: AppData) => AppData) => void;
+  onSaveSettings: (update: (current: AppData) => AppData) => Promise<'saved' | 'failed' | 'conflict'>;
   onImportBackup: (text: string) => Promise<void>;
   onExportBackup: () => void;
   onClearAllData: () => Promise<void> | void;
@@ -38,6 +39,7 @@ interface SettingsScreenProps {
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onClose,
+  leaveGuardRef,
   appData,
   onUpdateAppData,
   onSaveSettings,
@@ -52,14 +54,81 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [isMascotShowcaseOpen, setIsMascotShowcaseOpen] = useState(false);
   const [confettiPreview, setConfettiPreview] = useState<{ style: ConfettiStyle; key: number } | null>(null);
   const [isClearingData, setIsClearingData] = useState(false);
-  const [dailyGoal, setDailyGoal] = useState(() => String((appData.castleEconomy?.goalChanges.at(-1)?.amountCents ?? 5000) / 100));
+  const currentGoal = (appData.castleEconomy?.goalChanges.at(-1)?.amountCents ?? appData.settings.plannedDailyGoalCents ?? 5000) / 100;
+  const [dailyGoal, setDailyGoal] = useState(() => String(currentGoal));
   const [goalError, setGoalError] = useState('');
   const [saveStatus, setSaveStatus] = useState('');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const leaveActionRef = useRef<(() => void) | null>(null);
+  const leaveAfterSaveRef = useRef(false);
+  const [showLeaveDialog, setShowLeaveDialog] = useState(false);
+  const leaveDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!showLeaveDialog) return;
+    const element = leaveDialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, [showLeaveDialog]);
+  const [waitingForSave, setWaitingForSave] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [draftSettings, setDraftSettings] = useState(appData.settings);
   const [dirtySettings, setDirtySettings] = useState<Set<string>>(() => new Set());
   const [goalDirty, setGoalDirty] = useState(false);
   const [activationRequested, setActivationRequested] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const settingPathChanged = (path: string) => {
+    const [group, key] = path.split('.');
+    const draftValue = key
+      ? (draftSettings as any)[group]?.[key]
+      : (draftSettings as any)[group];
+    const currentValue = key
+      ? (appData.settings as any)[group]?.[key]
+      : (appData.settings as any)[group];
+    if (path === 'daySchedule.workDays') {
+      return [...draftSettings.daySchedule.workDays].sort().join() !== [...appData.settings.daySchedule.workDays].sort().join();
+    }
+    return draftValue !== currentValue;
+  };
+  const hasSettingsEdits = [...dirtySettings].some(settingPathChanged);
+  const hasGoalEdits = (goalDirty && (!Number.isFinite(Number(dailyGoal)) || Number(dailyGoal) !== currentGoal))
+    || (activationRequested && !appData.castleEconomy);
+  const hasUnsavedChanges = hasSettingsEdits || hasGoalEdits || saveFailed;
+  const scheduledDays = draftSettings.daySchedule.workDays ?? [0, 1, 2, 3, 4, 5, 6];
+
+  const requestLeave = useCallback((leave: () => void) => {
+    if (savingRef.current) {
+      leaveActionRef.current = leave;
+      leaveAfterSaveRef.current = true;
+      setWaitingForSave(true);
+      setShowLeaveDialog(true);
+      return;
+    }
+    if (!hasUnsavedChanges) {
+      leave();
+      return;
+    }
+    leaveActionRef.current = leave;
+    setWaitingForSave(false);
+    setShowLeaveDialog(true);
+  }, [hasUnsavedChanges]);
+
+  useEffect(() => {
+    leaveGuardRef.current = requestLeave;
+    return () => {
+      if (leaveGuardRef.current === requestLeave) leaveGuardRef.current = null;
+    };
+  }, [leaveGuardRef, requestLeave]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   const handleExport = () => {
     onExportBackup();
@@ -68,22 +137,25 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const input = e.currentTarget;
 
     const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
+    reader.onload = (event) => {
         const text = event.target?.result as string;
         const message = workspace
           ? 'Replace this browser’s workspace with the backup and sync its tasks? OpenRouter credentials stay in the local workspace.'
           : 'Replace the open workspace with this backup? Export the current workspace first if you want to keep a copy.';
-        if (!window.confirm(message)) return;
-        await onImportBackup(text);
-        alert('Data successfully imported and restored!');
-      } catch (err: any) {
-        alert('Failed to import backup file: ' + err.message);
-      } finally {
-        e.target.value = '';
-      }
+        if (!window.confirm(message)) { input.value = ''; return; }
+        requestLeave(() => {
+          void onImportBackup(text).then(() => {
+            alert('Data successfully imported and restored!');
+            onClose();
+          }).catch(err => {
+            alert('Failed to import backup file: ' + (err instanceof Error ? err.message : 'Unknown error'));
+          }).finally(() => {
+            input.value = '';
+          });
+        });
     };
     reader.readAsText(file);
   };
@@ -91,20 +163,24 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const handleClearAllDataConfirm = async () => {
     const scope = workspace ? 'this cloud workspace' : 'this browser’s local workspace';
     const confirmed = window.confirm(workspace
-      ? 'Permanently clear tasks, castle progress, and growth records across synced devices, and this browser’s notes and settings? Other devices keep their own local notes and preferences.'
-      : `Permanently clear tasks, notes, reflections, and progress from ${scope}?`);
+      ? 'Permanently clear tasks, castle progress, growth records, source feedback, and saved sources across synced devices, plus this browser’s notes. This browser’s preferences and sign-in stay.'
+      : `Permanently clear tasks, notes, reflections, progress, source feedback, and saved sources from ${scope}? Your preferences stay.`);
     if (!confirmed) return;
 
-    try {
-      setIsClearingData(true);
-      await onClearAllData();
-      alert(`Data cleared from ${scope}.`);
-      onClose();
-    } catch (err: any) {
-      alert('Failed to clear data: ' + (err?.message || 'Unknown error'));
-    } finally {
-      setIsClearingData(false);
-    }
+    requestLeave(() => {
+      void (async () => {
+        try {
+          setIsClearingData(true);
+          await onClearAllData();
+          alert(`Data cleared from ${scope}.`);
+          onClose();
+        } catch (err: any) {
+          alert('Failed to clear data: ' + (err?.message || 'Unknown error'));
+        } finally {
+          setIsClearingData(false);
+        }
+      })();
+    });
   };
 
   const handleResetLearningWeights = () => {
@@ -139,26 +215,31 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     markSettingsDirty(`pet.${key}`);
   };
 
-  const handleSaveSettings = () => {
+  const handleSaveSettings = async (): Promise<boolean> => {
     let goalCents: number | undefined;
-    if (goalDirty || activationRequested) {
+    if (hasGoalEdits) {
       goalCents = Math.round(Number(dailyGoal) * 100);
       if (!Number.isFinite(goalCents) || goalCents < 100 || goalCents > 10000000) {
         setGoalError('Enter a goal from $1 to $100,000.');
-        return;
+        return false;
       }
       if (appData.castleEconomy) {
         try {
           changeDailyGoal(appData.castleEconomy, goalCents, formatDateKey(new Date()));
         } catch (error) {
           setGoalError(error instanceof Error ? error.message : 'Could not save the goal.');
-          return;
+          return false;
         }
       }
     }
     const settingsDraft = draftSettings;
     const editedPaths = dirtySettings;
-    onSaveSettings(current => {
+    savingRef.current = true;
+    setSaving(true);
+    setSaveStatus('');
+    setGoalError('');
+    let applyError = '';
+    const result = await onSaveSettings(current => {
       try {
         const settings = { ...current.settings };
         for (const key of ['dailyReviewRequired', 'clockFormat', 'openInNewTab', 'confettiStyle'] as const) {
@@ -174,7 +255,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           if (editedPaths.has(`pet.${key}`)) settings.pet = { ...(settings.pet || {}), [key]: settingsDraft.pet?.[key] };
         }
         let next: AppData = { ...current, settings };
-        if ((goalDirty || activationRequested) && goalCents !== undefined) {
+        if (goalCents !== undefined && !current.castleEconomy && !activationRequested) {
+          settings.plannedDailyGoalCents = goalCents;
+        } else if (goalCents !== undefined) {
+          delete settings.plannedDailyGoalCents;
           const day = formatDateKey(new Date());
           const castleEconomy = current.castleEconomy
             ? changeDailyGoal(current.castleEconomy, goalCents, day)
@@ -183,27 +267,84 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         }
         return next;
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Could not save settings.';
-        queueMicrotask(() => {
-          setDirtySettings(editedPaths);
-          setGoalDirty(goalDirty);
-          setActivationRequested(activationRequested);
-          setGoalError(message);
-          setSaveStatus('');
-        });
+        applyError = error instanceof Error ? error.message : 'Could not save settings.';
         return current;
       }
-    });
+    }).catch(() => 'failed' as const);
+    savingRef.current = false;
+    setSaving(false);
+    if (applyError) {
+      setGoalError(applyError);
+      leaveAfterSaveRef.current = false;
+      setWaitingForSave(false);
+      return false;
+    }
+    // The goal was already applied in memory. A storage retry must not
+    // activate the economy or schedule the goal a second time.
+    setGoalDirty(false);
+    setActivationRequested(false);
+    if (result !== 'saved') {
+      setSaveFailed(true);
+      leaveAfterSaveRef.current = false;
+      setWaitingForSave(false);
+      setSaveStatus(result === 'conflict'
+        ? 'Another tab changed this workspace. Your changes are in a recovery draft.'
+        : 'Could not save on this device. Check browser storage and retry.');
+      return false;
+    }
+    setSaveFailed(false);
+    setDirtySettings(new Set());
+    setSaveStatus('Saved on this device');
+    setWaitingForSave(false);
+    if (leaveAfterSaveRef.current) {
+      const leave = leaveActionRef.current;
+      leaveActionRef.current = null;
+      leaveAfterSaveRef.current = false;
+      setShowLeaveDialog(false);
+      leave?.();
+    }
+    return true;
+  };
+
+  const discardAndLeave = () => {
+    if (saveFailed) return;
+    setDraftSettings(appData.settings);
+    setDailyGoal(String(currentGoal));
     setDirtySettings(new Set());
     setGoalDirty(false);
     setActivationRequested(false);
-    setGoalError('');
-    setSaveStatus('Saved');
+    const leave = leaveActionRef.current;
+    leaveActionRef.current = null;
+    leaveAfterSaveRef.current = false;
+    setWaitingForSave(false);
+    setShowLeaveDialog(false);
+    leave?.();
+  };
+
+  const stayInSettings = () => {
+    leaveActionRef.current = null;
+    leaveAfterSaveRef.current = false;
+    setWaitingForSave(false);
+    setShowLeaveDialog(false);
+  };
+
+  const leaveAnyway = () => {
+    const leave = leaveActionRef.current;
+    leaveActionRef.current = null;
+    leaveAfterSaveRef.current = false;
+    setWaitingForSave(false);
+    setShowLeaveDialog(false);
+    leave?.();
+  };
+
+  const saveAndLeave = async () => {
+    leaveAfterSaveRef.current = true;
+    if (!await handleSaveSettings()) leaveAfterSaveRef.current = false;
   };
 
   return (
     <>
-      <div className="preferences-settings mobile-settings mx-auto w-full max-w-3xl px-2 py-4 sm:px-6">
+      <fieldset className="preferences-settings mobile-settings mx-auto min-w-0 w-full max-w-3xl px-2 py-4 sm:px-6" disabled={saving || isClearingData} aria-busy={saving || isClearingData}>
         <div className="settings-heading mb-4 flex items-center justify-between gap-3">
           <h1 className="text-xl font-bold">Settings</h1>
           <button type="button" onClick={onClose} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-serene-primary dark:text-serene-primary-dark">
@@ -219,7 +360,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <label className="block font-semibold" htmlFor="castle-daily-goal">Daily earnings goal (virtual dollars)</label>
             <div className="flex flex-wrap items-center gap-3"><input id="castle-daily-goal" type="number" min="1" max="100000" step="0.01" value={dailyGoal} onChange={event => { setDailyGoal(event.target.value); setGoalDirty(true); setGoalError(''); setSaveStatus(''); }} className="w-36 rounded-lg border border-serene-border-light bg-transparent px-3 py-2 dark:border-serene-border-dark" />
               {!appData.castleEconomy
-                ? <button type="button" onClick={() => { setActivationRequested(true); setGoalError(''); }} className={`rounded-lg px-4 py-2 font-semibold ${activationRequested ? 'bg-emerald-700 text-white' : 'border border-serene-border-light dark:border-serene-border-dark'}`}>{activationRequested ? 'Accountability will start on Save' : 'Activate accountability'}</button>
+                ? <button type="button" aria-pressed={activationRequested} onClick={() => { setActivationRequested(value => !value); setGoalError(''); setSaveStatus(''); }} className={`rounded-lg px-4 py-2 font-semibold ${activationRequested ? 'bg-emerald-700 text-white' : 'border border-serene-border-light dark:border-serene-border-dark'}`}>{activationRequested ? 'Accountability will start on Save' : 'Activate accountability'}</button>
                 : <span className="text-xs text-serene-text-muted">Changes take effect tomorrow when saved.</span>}
             </div>
             {appData.castleEconomy && <p className="text-xs text-serene-text-muted">Goal changes take effect tomorrow. Accountability began {appData.castleEconomy.activatedOn}.</p>}
@@ -262,7 +403,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </section>
           )}
           {onSwitchWorkspace && cloudSync && (
-            <CloudWorkspaceSettings workspace={workspace} onSwitch={onSwitchWorkspace} sync={cloudSync} onCloudPending={onCloudPending} />
+            <CloudWorkspaceSettings workspace={workspace} onSwitch={onSwitchWorkspace} beforeAction={action => requestLeave(action)} sync={cloudSync} onCloudPending={onCloudPending} />
           )}
 
           {/* Active Day Schedule (for Time Radar) */}
@@ -276,11 +417,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <div className="grid grid-cols-7 gap-1">
                 {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((name, index) => {
                   const day = (index + 1) % 7;
-                  const days = draftSettings.daySchedule.workDays ?? [0, 1, 2, 3, 4, 5, 6];
-                  const selected = days.includes(day);
+                  const selected = scheduledDays.includes(day);
                   return (
                     <button key={name} type="button" aria-label={name} aria-pressed={selected}
-                      onClick={() => updateDaySchedule('workDays', selected ? days.filter(d => d !== day) : [...days, day])}
+                      onClick={() => updateDaySchedule('workDays', selected ? scheduledDays.filter(d => d !== day) : [...scheduledDays, day])}
                       className={`min-h-11 rounded-lg border text-xs font-semibold ${selected
                         ? 'border-teal-500 bg-teal-500/15 text-teal-800 dark:text-teal-200'
                         : 'border-serene-border-light dark:border-serene-border-dark'}`}>
@@ -292,6 +432,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <p className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
                 Only selected days add time to your budget. Tasks still appear on their due dates.
               </p>
+              {scheduledDays.length === 0 && <p role="status" className="rounded-lg border border-amber-400/50 bg-amber-500/10 p-2 text-xs font-medium text-amber-900 dark:text-amber-200">
+                No workdays are selected. Time Radar will show no available work time every day until you select at least one day.
+              </p>}
             </fieldset>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-3 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-1.5">
@@ -742,12 +885,34 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
 
         <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-serene-border-light bg-serene-surface-light px-4 py-3 dark:border-serene-border-dark dark:bg-serene-surface-dark">
-          {saveStatus && <span role="status" className="mr-auto text-xs text-emerald-700 dark:text-emerald-300">{saveStatus}</span>}
+          {saveStatus && <span role="status" className={`mr-auto text-xs ${saveStatus === 'Saved on this device' ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>{saveStatus}</span>}
           <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-serene-border-light px-4 text-sm font-semibold dark:border-serene-border-dark">Dismiss</button>
-          <button type="button" onClick={handleSaveSettings} className="min-h-11 rounded-lg bg-serene-primary px-5 text-sm font-semibold text-white">Save</button>
+          <button type="button" disabled={saving} onClick={handleSaveSettings} className="min-h-11 rounded-lg bg-serene-primary px-5 text-sm font-semibold text-white">{saving ? 'Saving…' : 'Save'}</button>
         </div>
 
-      </div>
+      </fieldset>
+      {showLeaveDialog && <dialog ref={leaveDialog} data-task-dialog role="alertdialog"
+        onCancel={event => { event.preventDefault(); stayInSettings(); }}
+        aria-labelledby="settings-leave-title" aria-describedby="settings-leave-description"
+        className="fixed inset-0 m-auto w-[min(92vw,28rem)] space-y-4 rounded-2xl border border-serene-border-light bg-serene-surface-light p-5 text-serene-text-primary shadow-modal backdrop:bg-black/50 dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary">
+          <div>
+            <h2 id="settings-leave-title" className="text-lg font-bold">{waitingForSave ? 'Saving settings' : 'Unsaved settings'}</h2>
+            <p id="settings-leave-description" className="mt-2 text-sm text-serene-text-secondary dark:text-serene-text-darkSecondary">
+              {waitingForSave
+                ? 'A save is already in progress. This page will leave after it succeeds. You can cancel leaving and stay here.'
+                : saveFailed
+                  ? 'The last save did not finish. Your changes are still active in this session but may not be stored on this device.'
+                  : 'Save your settings before leaving, discard the edits, or stay here.'}
+            </p>
+            {(goalError || saveStatus) && <p role="status" className="mt-2 text-sm text-amber-800 dark:text-amber-200">{goalError || saveStatus}</p>}
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={stayInSettings} className="min-h-11 rounded-lg border border-serene-border-light px-4 text-sm font-semibold dark:border-serene-border-dark">Stay</button>
+            {!waitingForSave && !saveFailed && <button type="button" onClick={discardAndLeave} className="min-h-11 rounded-lg border border-serene-border-light px-4 text-sm font-semibold dark:border-serene-border-dark">Discard</button>}
+            {!waitingForSave && saveFailed && <button type="button" onClick={leaveAnyway} className="min-h-11 rounded-lg border border-amber-500 px-4 text-sm font-semibold text-amber-900 dark:text-amber-200">Leave anyway</button>}
+            {!waitingForSave && <button type="button" onClick={() => void saveAndLeave()} className="min-h-11 rounded-lg bg-serene-primary px-4 text-sm font-semibold text-white">{saveFailed ? 'Retry save and leave' : 'Save and leave'}</button>}
+          </div>
+      </dialog>}
     {confettiPreview && <ConfettiOverlay key={confettiPreview.key} style={confettiPreview.style} />}
     <MascotShowcaseModal
       isOpen={isMascotShowcaseOpen}

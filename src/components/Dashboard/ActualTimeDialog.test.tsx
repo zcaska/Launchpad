@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActualTimeDialog } from './ActualTimeDialog';
+import { ActualTimeDialog, needsTimeCheck } from './ActualTimeDialog';
 import { EstimatedDurationPicker } from '../Common/EstimatedDurationPicker';
 import { clampDialHour, getDialAngle, getDialAngleDelta, getHourAtDialAngle } from './durationDial';
 import { MAX_ESTIMATED_MINUTES, updateEstimatedHours, updateEstimatedMinutes } from '../../utils/estimatedDuration';
 
 const rect = { left: 10, top: 20, width: 100, height: 100 };
+const short = { id: 'check', text: 'Short task', durationMinutes: 30, isDone: false, createdAt: 1 };
+assert.equal(needsTimeCheck(short, 150), false);
+assert.equal(needsTimeCheck(short, 180), true);
+assert.equal(needsTimeCheck({ ...short, durationMinutes: 240 }, 360), false);
+assert.equal(needsTimeCheck({ ...short, durationMinutes: undefined }, 721), true);
+assert.equal(needsTimeCheck({ ...short, partialMinutes: 750 }, 775), false);
+assert.match(renderToStaticMarkup(<ActualTimeDialog tasks={[{ ...short, actualMinutes: 240 }]}
+  onCancel={() => {}} onSave={() => {}} />), /data-time-check/);
 assert.equal(getDialAngle(60, 20, rect), 0, 'top of the clock is zero degrees');
 assert.equal(getDialAngle(110, 70, rect), 90, 'right side rotates clockwise');
 assert.equal(getDialAngle(60, 120, rect), 180, 'bottom is half a turn');

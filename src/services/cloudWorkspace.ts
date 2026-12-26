@@ -235,6 +235,28 @@ export function acceptCloudVersion(workspace: CloudWorkspace, local: CloudRecord
 export const readCloudConflictDrafts = (workspace: CloudWorkspace) => readStorageDrafts(cloudDraftPrefix(workspace), decodeDeviceData);
 export const removeCloudConflictDraft = (workspace: CloudWorkspace, key: string) => removeStorageDraft(cloudDraftPrefix(workspace), key);
 
+// A change to one preference must not roll back another tab's schedule or
+// credentials. Arrays (work days) are a single choice, not a list to union.
+function mergeSettings(base: AppData['settings'], local: AppData['settings'], cached: AppData['settings']) {
+  const conflict = Symbol();
+  function merge(before: unknown, ours: unknown, theirs: unknown): unknown {
+    if (sameValue(before, theirs) || sameValue(ours, theirs)) return ours;
+    if (sameValue(before, ours)) return theirs;
+    if (!ours || !theirs || typeof ours !== 'object' || typeof theirs !== 'object'
+      || Array.isArray(ours) || Array.isArray(theirs)) return conflict;
+    const previous = (before ?? {}) as Record<string, unknown>;
+    const result = { ...ours } as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(ours), ...Object.keys(theirs)])) {
+      const value = merge(previous[key], result[key], (theirs as Record<string, unknown>)[key]);
+      if (value === conflict) return conflict;
+      Object.defineProperty(result, key, { value, enumerable: true, configurable: true, writable: true });
+    }
+    return result;
+  }
+  const result = merge(base, local, cached);
+  return result === conflict ? null : result as AppData['settings'];
+}
+
 /** Each mounted workspace compares against exactly the cache it opened. */
 export function createCloudCacheWriter(workspace: CloudWorkspace) {
   const key = cacheKey(workspace.project, workspace.userId);
@@ -258,14 +280,29 @@ export function createCloudCacheWriter(workspace: CloudWorkspace) {
       const latest = localStorage.getItem(key);
       let serialized = serializeCache(record);
       if (baseline === undefined) baseline = latest;
-      if (latest === serialized || latest === baseline) {
+      // Another tab can update the device cache without changing the cloud
+      // revision. Rebase a settings edit only on a clean copy of our base.
+      const other = latest !== baseline && latest !== serialized && !replacingDeviceData
+        && !record.dirty && record.revision === savedRevision
+        && !sameValue(record.data.settings, savedDeviceData.settings)
+        ? decodeCloudCache(latest) : null;
+      const rebase = other && !other.dirty && !other.reviewLegacyScope && other.revision === savedRevision
+        ? other.data : undefined;
+      if (latest === serialized || latest === baseline || rebase) {
         let nextMergedData: AppData | undefined;
-        if (mergedDeviceData && latest === baseline && !replacingDeviceData) {
+        const previousMerge = rebase ?? (latest === baseline && !replacingDeviceData ? mergedDeviceData : undefined);
+        if (previousMerge) {
           const fields = deviceFields(record.data);
           const saved = deviceFields(savedDeviceData);
-          const cached = deviceFields(mergedDeviceData);
+          const cached = deviceFields(previousMerge);
           for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
             if (sameValue(cached[key], saved[key])) continue;
+            if (key === 'settings') {
+              const settings = mergeSettings(saved.settings, fields.settings, cached.settings);
+              if (!settings) return preserve(record);
+              fields.settings = settings;
+              continue;
+            }
             if (!sameValue(fields[key], saved[key]) && !sameValue(fields[key], cached[key])) return preserve(record);
             Object.assign(fields, { [key]: cached[key] });
           }
@@ -445,6 +482,19 @@ export async function openCloudWorkspace(project: CloudProject, { importGuest = 
   try { cacheBaseline = localStorage.getItem(cacheKey(project, userId)); } catch { /* Online use can continue. */ }
   const remote = await readCloudRecord(client, userId);
   signal?.throwIfAborted();
+  // A different tab may have saved preferences while the network was slow.
+  // Only adopt a newer clean cache for the exact snapshot we just fetched.
+  if (remote) {
+    try {
+      const latest = localStorage.getItem(cacheKey(project, userId));
+      if (latest !== cacheBaseline) {
+        const updated = decodeCloudCache(latest);
+        if (updated && !updated.dirty && !updated.reviewLegacyScope && updated.revision === remote.revision) {
+          cacheBaseline = latest;
+        }
+      }
+    } catch { /* Keep the original baseline if storage became unavailable. */ }
+  }
   if (remote && pendingImport) {
     try { localStorage.removeItem(importKey); } catch { /* Already uploaded or opened. */ }
   }

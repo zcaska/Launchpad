@@ -11,9 +11,10 @@ const field = 'w-full rounded-lg border border-stone-300 bg-transparent px-3 py-
 const button = 'rounded-lg border border-stone-300 px-3 py-2 text-xs font-semibold hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800 disabled:opacity-50';
 const primary = 'rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50';
 
-export function CloudWorkspaceSettings({ workspace, onSwitch, sync, initialProjectUrl, onCloudPending }: {
+export function CloudWorkspaceSettings({ workspace, onSwitch, beforeAction, sync, initialProjectUrl, onCloudPending }: {
   workspace: CloudWorkspace | null;
   onSwitch: (workspace: CloudWorkspace | null) => void;
+  beforeAction?: (action: () => void) => void;
   sync?: ReturnType<typeof useCloudSync>;
   initialProjectUrl?: string;
   onCloudPending?: (projectUrl: string) => void;
@@ -118,6 +119,11 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, sync, initialProje
     }
   };
 
+  const runBeforeAction = (action: () => void) => {
+    if (beforeAction) beforeAction(action);
+    else action();
+  };
+
   return (
     <section aria-labelledby="cloud-sync-title" className="space-y-3 rounded-xl border border-stone-300 p-4 dark:border-stone-700">
       <h3 id="cloud-sync-title" className="font-bold">Supabase cloud workspaces</h3>
@@ -129,7 +135,7 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, sync, initialProje
           <p role="status">{sync.attention ?? sync.status}</p>
           <div className="flex flex-wrap gap-2">
             <button className={button} type="button" onClick={() => void sync.sync()}>Sync now</button>
-            <button className={button} type="button" onClick={() => void signOut()} disabled={busy}>Sign out of this device</button>
+            <button className={button} type="button" onClick={() => runBeforeAction(() => { void signOut(); })} disabled={busy}>Sign out of this device</button>
           </div>
         </div>
       )}
@@ -162,7 +168,7 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, sync, initialProje
       {!projectForm && workspace?.project.url !== project.url && (
         <form className="grid gap-2" onSubmit={(event) => {
           event.preventDefault();
-          void connect('sign-in');
+          runBeforeAction(() => { void connect('sign-in'); });
         }}>
           <label className="text-sm">Email<input className={field} type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy} /></label>
           <label className="text-sm">Password<input className={field} type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} /></label>
@@ -172,9 +178,9 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, sync, initialProje
             <button className={primary} type="submit" disabled={busy}>{busy ? 'Connecting…' : 'Sign in'}</button>
             {canCreateAccount && <button className={button} type="button" disabled={busy} onClick={(event) => {
               if (!event.currentTarget.form?.reportValidity()) return;
-              void connect('sign-up');
+              runBeforeAction(() => { void connect('sign-up'); });
             }}>Create account</button>}
-            <button className={button} type="button" disabled={busy} onClick={() => void connect('resume')}>Resume saved session</button>
+            <button className={button} type="button" disabled={busy} onClick={() => runBeforeAction(() => { void connect('resume'); })}>Resume saved session</button>
           </div>
           {!canCreateAccount && <p className="text-sm">New accounts are currently closed for the shared project. Use LaunchPAD on this device or connect your own project.</p>}
         </form>
