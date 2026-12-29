@@ -30,6 +30,16 @@ Bugs/
 stitch_landing_pad_focus_dashboard/
 .project-context/
 docs/
+.superpowers/
+.uv-cache/
+.local-notes/
+.clinerules/
+scratch/
+features/
+outputs/
+AGENTS.md
+CLAUDE.md
+design.md
 
 # >>> agent local-only (managed by the Antigravity harness) >>>
 .agent-local/
