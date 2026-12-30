@@ -79,6 +79,8 @@ export function WorkspaceRecoveryNotice({ workspace, conflict, data, recoveryVer
               {drafts.map(draft => (
                 <li key={draft.key} className="flex flex-wrap items-center gap-x-2 py-2">
                   <time dateTime={new Date(draft.savedAt).toISOString()}>{new Date(draft.savedAt).toLocaleString()}</time>
+                  {draft.data.planning && <span>Plan revision {draft.data.planning.revision}</span>}
+                  {!!draft.data.energy?.length && <span>{draft.data.energy.length} energy {draft.data.energy.length === 1 ? 'check-in' : 'check-ins'}</span>}
                   <button type="button" className={action} onClick={() => exportDataAsJson(draft.data)}>Export copy</button>
                   <button type="button" className={action} onClick={() => removeDraft(draft.key)}>Remove copy</button>
                 </li>

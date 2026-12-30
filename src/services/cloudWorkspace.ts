@@ -1,3 +1,8 @@
+import { cloudPlanningCapability } from './cloudPlanningCapability';
+export { sameValue } from './cloudPlanningMigration';
+import { sameValue, reconcilePlanningAndEnergy } from './cloudPlanningMigration';
+import { sanitizePlanning } from '../utils/planning/storage';
+import { sanitizeEnergy } from '../utils/planning/energy';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppData } from '../types';
 import { DEFAULT_SEED_DATA } from '../data/seedData';
@@ -10,7 +15,13 @@ export interface CloudProject {
   key: string;
 }
 
+type PlanningFields = Pick<AppData, 'planning' | 'energy'>;
+const planningFields = (data: PlanningFields) => ({ planning: data.planning, energy: data.energy ?? [] });
+
 export interface CloudRecord {
+  planningBase?: PlanningFields;
+  planningOnly?: boolean;
+  pendingPlans?: Record<string, PlanningFields>;
   data: AppData;
   revision: string | null;
   dirty: boolean;
@@ -29,6 +40,7 @@ export interface CloudWorkspace {
   cacheBaseline?: string | null;
   // A verified account opened a complete local snapshot; sync must reconcile it.
   openedFromCache?: boolean;
+  planningReady?: boolean;
 }
 
 export function editCloudRecord(local: CloudRecord, data: AppData): CloudRecord {
@@ -37,34 +49,26 @@ export function editCloudRecord(local: CloudRecord, data: AppData): CloudRecord 
   return queueChangedData(local, data);
 }
 
-// PostgreSQL JSONB can reorder object keys. Array order is significant.
-export function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, i) => sameValue(value, b[i]));
-  }
-  const left = a as Record<string, unknown>, right = b as Record<string, unknown>;
-  const keys = Object.keys(left).filter(key => left[key] !== undefined);
-  return keys.length === Object.keys(right).filter(key => right[key] !== undefined).length
-    && keys.every(key => sameValue(left[key], right[key]));
-}
-
 export function sameSharedData(a: AppData, b: AppData) {
-  return sameValue(cloudData(a), cloudData(b));
+  return sameValue(cloudData(a, true), cloudData(b, true));
 }
 
 function queueChangedData(local: CloudRecord, data: AppData): CloudRecord {
   const previous = local.previousPendingRevisions;
   return {
+    planningBase: local.planningBase, pendingPlans: local.pendingPlans,
+    planningOnly: (!local.dirty || local.planningOnly === true) && sameValue(cloudData(local.data, false), cloudData(data, false)),
     reviewLegacyScope: local.reviewLegacyScope, revision: local.revision, data, dirty: true,
     previousPendingRevisions: local.pendingRevision ? [...(previous ?? []), local.pendingRevision] : previous,
   };
 }
 
-export function prepareCloudWrite(local: CloudRecord) {
+export function prepareCloudWrite(local: CloudRecord, planningReady = false) {
   // Reuse a token only while its payload is unchanged.
-  return { ...local, pendingRevision: local.pendingRevision ?? crypto.randomUUID() };
+  const pendingRevision = local.pendingRevision ?? crypto.randomUUID();
+  return { ...local, pendingRevision, ...(planningReady ? {
+    pendingPlans: { ...local.pendingPlans, [pendingRevision]: planningFields(local.data) },
+  } : {}) };
 }
 
 export type CloudAcknowledgement = { action: 'queue' | 'synced'; record: CloudRecord };
@@ -82,7 +86,10 @@ export function reconcileCloudRevision(
   if (local.pendingRevision === revision || earlierWrite) {
     // Only one write can win the compare-and-swap against this base. Every
     // other pending token from that base is settled when we acknowledge it.
-    return { action: earlierWrite ? 'queue' : 'synced', record: { data: local.data, revision, dirty: earlierWrite } };
+    return { action: earlierWrite ? 'queue' : 'synced', record: {
+      data: local.data, revision, dirty: earlierWrite,
+      ...(local.pendingPlans?.[revision] ? { planningBase: local.pendingPlans[revision] } : {}),
+    } };
   }
   if (source === 'response') return { action: 'superseded' };
   if (revision !== local.revision) return { action: local.dirty ? 'conflict' : 'download' };
@@ -143,12 +150,12 @@ function cloudSettings(settings: AppData['settings']) {
   return shared;
 }
 
-export function cloudData(data: AppData) {
+export function cloudData(data: AppData, includePlanning = !!data.planning || !!data.energy?.length) {
   const { lastBackupTimestamp: _backup, ...gamification } = data.gamification;
   // A pre-retention client must not settle days whose detail was compacted.
-  const syncFormat = data.planning ? 4 : data.castleEconomy?.ledgerArchive ? 3 : 2;
+  const syncFormat = includePlanning ? 4 : data.castleEconomy?.ledgerArchive ? 3 : 2;
   return {
-    ...(data.planning ? { planning: data.planning } : {}),
+    ...(includePlanning ? { planning: data.planning ?? null, energy: data.energy ?? [] } : {}),
     syncFormat, version: data.version, quickNotes: data.quickNotes,
     castleEconomy: data.castleEconomy ?? null, reflections: data.reflections ?? [],
     growthHistory: data.growthHistory, dailyFocus: data.dailyFocus, gamification,
@@ -159,12 +166,11 @@ export function cloudData(data: AppData) {
 }
 
 function hasCompleteCloudScope(snapshot: StoredSnapshot) {
-  return snapshot.syncFormat === 2 || snapshot.syncFormat === 3;
+  return snapshot.syncFormat === 2 || snapshot.syncFormat === 3 || snapshot.syncFormat === 4;
 }
 
 function deviceFields(data: AppData) {
   return {
-    energy: data.energy,
     settings: data.settings, scratchpadText: data.scratchpadText, folders: data.folders,
     links: data.links, learnedPreferences: data.learnedPreferences,
     starredSuggestions: data.starredSuggestions ?? [],
@@ -182,6 +188,13 @@ function validateSnapshot(snapshot: unknown): asserts snapshot is StoredSnapshot
       || snapshot.version !== DEFAULT_SEED_DATA.version
       || !('quickNotes' in snapshot) || !Array.isArray(snapshot.quickNotes)) {
     throw new Error('This cloud workspace has an unsupported data format.');
+  }
+}
+
+function validatePlanningFields(data: AppData) {
+  if (!sameValue(data.planning ?? undefined, sanitizePlanning(data.planning, data.quickNotes))
+    || !sameValue(data.energy ?? [], sanitizeEnergy(data.energy))) {
+    throw new Error('Plan or energy history needs recovery before syncing. The original copy was preserved.');
   }
 }
 
@@ -250,7 +263,7 @@ export function stripSyncedSnapshot(workspace: CloudWorkspace): boolean {
     const key = cacheKey(workspace.project, workspace.userId);
     const record = decodeCloudCache(localStorage.getItem(key));
     if (record && !record.dirty && !record.reviewLegacyScope) {
-      localStorage.setItem(key, JSON.stringify({ cacheFormat: 3, revision: record.revision, dirty: false, device: deviceFields(record.data) }));
+      localStorage.setItem(key, JSON.stringify({ cacheFormat: 3, revision: record.revision, dirty: false, device: { ...deviceFields(record.data), ...(!record.planningBase ? planningFields(record.data) : {}) } }));
     }
     return true;
   } catch { return false; }
@@ -425,19 +438,21 @@ export async function readCloudRecord(client: SupabaseClient, userId: string, un
   if (!data) return null;
   validateSnapshot(data.snapshot);
   const snapshot = data.snapshot;
-  // Client-only CAS cannot stop a legacy client dropping an unknown field.
-  // Hold shared planning until a server-enforced capability gate is deployed.
-  if ('planning' in snapshot || snapshot.syncFormat === 4) throw new Error(PLANNING_CLOUD_HOLD);
+  if (snapshot.syncFormat !== 4 && ('planning' in snapshot || 'energy' in snapshot)) throw new Error(PLANNING_CLOUD_HOLD);
   if (snapshot.syncFormat !== undefined && (!hasCompleteCloudScope(snapshot)
     || !('castleEconomy' in snapshot) || !Array.isArray(snapshot.reflections)
     || !snapshot.dailyFocus || !snapshot.gamification || !snapshot.growthHistory)) {
     throw new Error('This cloud workspace has an unsupported progress format.');
   }
   const workspace = sanitizeAppData(snapshot, false);
-  if (snapshot.syncFormat === 3 && !workspace.castleEconomy?.ledgerArchive) {
+  if (snapshot.syncFormat === 4 && (!sameValue(snapshot.planning, workspace.planning ?? null)
+    || !Array.isArray(snapshot.energy) || !sameValue(snapshot.energy, workspace.energy))) {
+    throw new Error('This plan or energy history cannot be read safely. Cloud data was left unchanged.');
+  }
+  if ((snapshot.syncFormat === 3 || (snapshot.castleEconomy as AppData['castleEconomy'])?.ledgerArchive) && !workspace.castleEconomy?.ledgerArchive) {
     throw new Error('The cloud workspace has an unreadable ledger archive.');
   }
-  return { data: cloudData(workspace), revision: String(data.revision), snapshot };
+  return { data: cloudData(workspace, snapshot.syncFormat === 4), revision: String(data.revision), snapshot };
 }
 
 export type RemoteRecord = NonNullable<Awaited<ReturnType<typeof readCloudRecord>>>;
@@ -449,7 +464,8 @@ export function applyRemoteData(device: AppData, remote: RemoteRecord): CloudRec
   const snapshot = remote.snapshot;
   const data: AppData = {
     ...device, quickNotes: shared.quickNotes,
-    planning: device.planning,
+    planning: snapshot.syncFormat === 4 ? shared.planning ?? undefined : device.planning,
+    energy: snapshot.syncFormat === 4 ? shared.energy : device.energy,
     castleEconomy: 'castleEconomy' in snapshot ? shared.castleEconomy ?? undefined : device.castleEconomy,
     reflections: 'reflections' in snapshot ? shared.reflections : device.reflections,
     personalSources: 'personalSources' in snapshot ? shared.personalSources : device.personalSources,
@@ -463,7 +479,8 @@ export function applyRemoteData(device: AppData, remote: RemoteRecord): CloudRec
       ? { ...shared.settings, openRouter: device.settings.openRouter }
       : device.settings,
   };
-  return { data, revision: remote.revision, dirty: false };
+  return { data, revision: remote.revision, dirty: false,
+    ...(snapshot.syncFormat === 4 ? { planningBase: planningFields(data) } : {}) };
 }
 
 export const applyRemoteTasks = applyRemoteData;
@@ -479,7 +496,7 @@ export function migrateCloudScope(local: CloudRecord, remote: RemoteRecord): Clo
 }
 
 export function initialCloudRecord(remote: RemoteRecord | null, copyLocal?: AppData): CloudRecord {
-  if (copyLocal?.planning) throw new Error(PLANNING_CLOUD_HOLD);
+
   let settings = DEFAULT_SEED_DATA.settings;
   try {
     const device = copyLocal ?? loadAppData(false);
@@ -493,8 +510,7 @@ export function initialCloudRecord(remote: RemoteRecord | null, copyLocal?: AppD
   return { data, revision: null, dirty: true };
 }
 
-export function reconcileCloudStartup(workspace: CloudWorkspace, remote: RemoteRecord | null): CloudRecord {
-  const cached = workspace.initial;
+function reconcileLegacy(workspace: CloudWorkspace, remote: RemoteRecord | null, cached: CloudRecord): CloudRecord {
   if (!remote) {
     if (cached.revision) throw new Error('The cloud workspace is missing. Its pending changes have been preserved.');
     return cached;
@@ -511,6 +527,65 @@ export function reconcileCloudStartup(workspace: CloudWorkspace, remote: RemoteR
   return { ...applyRemoteData(cached.data, remote), dirty: !hasCompleteCloudScope(remote.snapshot) };
 }
 
+// Use the same reconciliation for cold opens, realtime notifications and
+// retries. A legacy cache has no baseline: its ratings are additions, never
+// evidence of a reset. Only a confirmed format-4 write establishes a base.
+export function reconcileCloudStartup(workspace: CloudWorkspace, remote: RemoteRecord | null,
+  cached = workspace.initial): CloudRecord {
+  if (!remote || !workspace.planningReady) {
+    if (!workspace.planningReady && (remote?.snapshot.syncFormat === 4 || cached.planningBase)) throw new Error(PLANNING_CLOUD_HOLD);
+    return reconcileLegacy(workspace, remote, cached);
+  }
+  const downloaded = applyRemoteData(cached.data, remote);
+  const decision = reconcileCloudRevision(cached, remote.revision);
+  if ('record' in decision && downloaded.planningBase) {
+    return { ...decision.record, planningBase: downloaded.planningBase };
+  }
+  if (cached.planningBase && !downloaded.planningBase) throw new Error(PLANNING_CLOUD_HOLD);
+  if (cached.revision === remote.revision && cached.planningBase && !cached.reviewLegacyScope) return cached;
+
+  // Keep the existing whole-workspace conflict policy for unrelated edits.
+  // Never attach a local allocation to a remotely removed/completed task.
+  const stale = cached.revision !== remote.revision;
+  const changedElsewhere = !sameValue(cloudData(cached.data, false), cloudData(downloaded.data, false));
+  const keepLocal = cached.dirty && !stale && !cached.reviewLegacyScope;
+  const target = keepLocal ? cached.data : downloaded.data;
+  // A pending pre-upgrade write may have committed while this device was
+  // offline. Rebase its later edits onto the acknowledged legacy revision.
+  if ('record' in decision && !downloaded.planningBase) {
+    return { ...decision.record, dirty: decision.record.dirty || !!cached.data.energy?.length || !!cached.data.planning };
+  }
+  const merged = reconcilePlanningAndEnergy(cached.planningBase, cached.data, downloaded.planningBase ?? {});
+  const conflict = merged.kind === 'conflict'
+    || !sameValue(merged.planning, sanitizePlanning(merged.planning, target.quickNotes));
+  if (conflict || (changedElsewhere && (cached.reviewLegacyScope || (stale && cached.dirty && !cached.planningOnly)))) {
+    if (!archiveCloudCopy(workspace, cached.data)) throw new Error('Cannot preserve a conflicting copy. Export a backup or free browser storage.');
+  }
+  // Only disputed values use the cloud copy. A collision on one rating
+  // must not strand unrelated check-ins or an independent plan in recovery.
+  let resolved = merged;
+  if (merged.kind === 'conflict') {
+    const disputed = (entry: NonNullable<AppData['energy']>[number]) =>
+      merged.energy.some(item => item.date === entry.date && item.phase === entry.phase);
+    const local = {
+      planning: merged.planning ? downloaded.data.planning : cached.data.planning,
+      energy: [...(cached.data.energy ?? []).filter(e => !disputed(e)), ...(downloaded.data.energy ?? []).filter(disputed)],
+    };
+    resolved = reconcilePlanningAndEnergy(cached.planningBase, local, downloaded.planningBase ?? {});
+  }
+  if (resolved.kind !== 'ready') throw new Error('Review the preserved planning conflict before syncing.');
+  const planning = sameValue(resolved.planning, sanitizePlanning(resolved.planning, target.quickNotes))
+    ? resolved.planning : target.planning;
+  const data = { ...target, planning, energy: resolved.energy };
+  const needsUpgrade = !downloaded.planningBase && (!!data.planning || !!data.energy?.length);
+  const dirty = needsUpgrade || !hasCompleteCloudScope(remote.snapshot) || !sameSharedData(data, downloaded.data);
+  if (keepLocal && dirty && sameSharedData(data, cached.data)) {
+    // Old clients may still be retrying this token with a pre-v4 payload.
+    return !cached.pendingRevision || cached.pendingPlans?.[cached.pendingRevision] ? cached : queueChangedData(cached, data);
+  }
+  return { ...downloaded, data, dirty, planningOnly: dirty && !keepLocal && hasCompleteCloudScope(remote.snapshot) };
+}
+
 export async function openCloudWorkspace(project: CloudProject, { importGuest = false, signal, client: providedClient }: {
   importGuest?: boolean;
   signal?: AbortSignal;
@@ -522,6 +597,8 @@ export async function openCloudWorkspace(project: CloudProject, { importGuest = 
   if (error) throw error;
   if (!session) return null;
   const userId = session.user.id;
+  const planningReady = await cloudPlanningCapability(client);
+  signal?.throwIfAborted();
   const importKey = `${cacheKey(project, userId)}:import-guest`;
   let pendingImport = importGuest;
   try {
@@ -530,7 +607,24 @@ export async function openCloudWorkspace(project: CloudProject, { importGuest = 
   } catch { /* A blocked browser can still open its cloud account. */ }
   let cacheBaseline: string | null = null;
   try { cacheBaseline = localStorage.getItem(cacheKey(project, userId)); } catch { /* Online use can continue. */ }
-  const startupCandidate = !pendingImport ? readStartupCloudCache(cacheBaseline) : null;
+  // Do not let startup sanitization silently rewrite an unrecognized branch.
+  if (cacheBaseline) {
+    let raw;
+    try { raw = JSON.parse(cacheBaseline); } catch { /* preserved below */ }
+    const source = raw?.cacheFormat === 3 ? raw.device : raw?.data;
+    if (source?.energy !== undefined || source?.planning !== undefined) {
+      validatePlanningFields({ ...source, quickNotes: source.quickNotes ?? [] });
+    }
+    if (raw?.planningBase && !planningReady) throw new Error(PLANNING_CLOUD_HOLD);
+    if (planningReady && !raw?.planningBase && (source?.energy?.length || source?.planning)) {
+      const recoveryKey = cacheKey(project, userId) + ':pre-v4';
+      if (!localStorage.getItem(recoveryKey)) localStorage.setItem(recoveryKey, JSON.stringify({
+        planning: source.planning, energy: source.energy, revision: raw.revision,
+      }));
+    }
+  }
+  const candidate = !pendingImport ? readStartupCloudCache(cacheBaseline) : null;
+  const startupCandidate = planningReady && !candidate?.planningBase ? null : candidate;
   if (startupCandidate) {
     // getSession alone reads untrusted persisted identity. Verify this token
     // before exposing account-scoped data, then check for sign-out/account races.
@@ -546,10 +640,9 @@ export async function openCloudWorkspace(project: CloudProject, { importGuest = 
     }
     const candidateBaseline = cacheBaseline;
     try { cacheBaseline = localStorage.getItem(cacheKey(project, userId)); } catch { cacheBaseline = null; }
-    const cached = cacheBaseline === candidateBaseline ? startupCandidate : readStartupCloudCache(cacheBaseline);
-    if (cached) return {
-      project, client, userId, email: verified.data.user.email,
-      initial: cached, cacheBaseline, openedFromCache: true,
+    if (cacheBaseline === candidateBaseline) return {
+      project, client, userId, planningReady, email: verified.data.user.email,
+      initial: startupCandidate, cacheBaseline, openedFromCache: true,
     };
   }
   const remote = await readCloudRecord(client, userId);
@@ -568,7 +661,7 @@ export async function openCloudWorkspace(project: CloudProject, { importGuest = 
       const latest = localStorage.getItem(cacheKey(project, userId));
       if (latest !== cacheBaseline) {
         const updated = decodeCloudCache(latest);
-        if (updated && !updated.dirty && !updated.reviewLegacyScope && updated.revision === remote.revision) {
+        if (!planningReady && updated && !updated.dirty && !updated.reviewLegacyScope && updated.revision === remote.revision) {
           cacheBaseline = latest;
         }
       }
@@ -585,8 +678,9 @@ export async function openCloudWorkspace(project: CloudProject, { importGuest = 
   }
   let guestData: AppData | undefined;
   if (!cached && !remote && pendingImport) guestData = loadAppData(false);
+  if (!planningReady && guestData?.planning) throw new Error(PLANNING_CLOUD_HOLD);
   const workspace: CloudWorkspace = {
-    project, client, userId, email: session.user.email,
+    project, client, userId, planningReady, email: session.user.email,
     initial: cached ?? initialCloudRecord(remote, guestData), cacheBaseline,
   };
   return { ...workspace, initial: reconcileCloudStartup(workspace, remote) };
@@ -594,9 +688,10 @@ export async function openCloudWorkspace(project: CloudProject, { importGuest = 
 
 // Compare-and-swap prevents stale devices from overwriting newer edits.
 export async function writeCloudRecord(workspace: CloudWorkspace, record: CloudRecord, nextRevision: string, base?: RemoteRecord | null) {
-  if (record.data.planning || base?.data.planning || (base && 'planning' in base.snapshot)) throw new Error(PLANNING_CLOUD_HOLD);
+  if (!workspace.planningReady && (record.data.planning || record.planningBase || base?.snapshot.syncFormat === 4)) throw new Error(PLANNING_CLOUD_HOLD);
+  if (workspace.planningReady) validatePlanningFields(record.data);
   if (base && record.revision !== base.revision) return false;
-  return writeSnapshot(workspace, cloudData(record.data), record.revision, nextRevision);
+  return writeSnapshot(workspace, cloudData(record.data, !!workspace.planningReady), record.revision, nextRevision);
 }
 
 async function writeSnapshot(workspace: CloudWorkspace, snapshot: StoredSnapshot, revision: string | null, nextRevision: string) {
@@ -617,15 +712,16 @@ export async function clearCloudWorkspaceData(
   clearedData: AppData,
   currentRevision?: string | null
 ): Promise<CloudRecord> {
-  if (clearedData.planning) throw new Error(PLANNING_CLOUD_HOLD);
+  if (clearedData.planning && !workspace.planningReady) throw new Error(PLANNING_CLOUD_HOLD);
   const nextRevision = crypto.randomUUID();
   const base = await readCloudRecord(workspace.client, workspace.userId);
+  if (base?.snapshot.syncFormat === 4 && !workspace.planningReady) throw new Error(PLANNING_CLOUD_HOLD);
   if (currentRevision !== undefined && currentRevision !== (base?.revision ?? null)) {
     throw new Error('The workspace changed on another device. Sync and try clearing again.');
   }
   const record = { data: clearedData, revision: base?.revision ?? null, dirty: false };
-  if (!await writeSnapshot(workspace, cloudData(clearedData), record.revision, nextRevision)) {
+  if (!await writeSnapshot(workspace, cloudData(clearedData, !!workspace.planningReady), record.revision, nextRevision)) {
     throw new Error('The workspace changed on another device. Sync and try clearing again.');
   }
-  return { ...record, revision: nextRevision };
+  return { ...record, revision: nextRevision, ...(workspace.planningReady ? { planningBase: planningFields(clearedData) } : {}) };
 }

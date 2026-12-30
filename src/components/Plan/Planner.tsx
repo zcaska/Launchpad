@@ -2,11 +2,13 @@ import { useRef, useState } from 'react';
 import type { AppData, QuickNote } from '../../types';
 import {
   applyPlan,
+  cloudPlanningDraftKey,
   discardDraft,
   draftKey,
   readDraft,
   sourceKey,
   type Draft,
+  updateCloudDraft,
 } from '../../utils/planning/session';
 import { emptyPlan, type Planning } from '../../utils/planning/types';
 import { sanitizePlanning } from '../../utils/planning/storage';
@@ -19,20 +21,32 @@ interface Props {
   now: Date;
   active: string[];
   cloud: boolean;
+  cloudReady?: boolean;
+  cloudScope?: { projectUrl: string; userId: string };
   onEdit: (task: QuickNote) => void;
   onAdd: (date: string) => void;
   save: (expected: AppData, next: AppData) => Promise<string>;
 }
 
-export default function Planner({ data, now, active, cloud, onEdit, onAdd, save, initialView }: Props) {
+export default function Planner({ data, now, active, cloud, cloudReady, cloudScope, onEdit, onAdd, save, initialView }: Props) {
   const accepted = data.planning ?? emptyPlan();
+  const storageKey = cloud ? cloudScope && cloudPlanningDraftKey(cloudScope.projectUrl, cloudScope.userId) : draftKey;
+  const previewOnly = cloud && (!cloudReady || !storageKey);
+  // Compare future writes against exactly the bytes used for the initial preview.
+  const [initialRaw] = useState(() => {
+    try { return storageKey ? localStorage.getItem(storageKey) : null; }
+    catch { return null; }
+  });
+  const storedDraft = useRef(initialRaw);
   const [draft, setDraft] = useState<Draft | undefined>(() =>
-    cloud ? undefined : readDraft(data.quickNotes),
+    storageKey ? readDraft(data.quickNotes, storageKey, initialRaw) : undefined,
   );
   const [undo, setUndo] = useState<Draft>();
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState('');
   const saving = useRef(false);
+  const cloudWrites = useRef<Promise<void>>(Promise.resolve());
+  const unrecoveredDraft = useRef(!!storedDraft.current && !draft);
   const protectedIds = [
     ...new Set([
       ...active,
@@ -51,16 +65,49 @@ export default function Planner({ data, now, active, cloud, onEdit, onAdd, save,
     setDraft(next);
     setMessage('');
     setFailure('');
-    if (cloud) return;
-    try {
-      localStorage.setItem(draftKey, JSON.stringify(next));
-    } catch {
-      setMessage('Draft is in memory only. Keep Plan open until you finalize it.');
+    if (unrecoveredDraft.current) {
+      setMessage('A saved draft could not be restored. It remains on this device; this preview is in memory only.');
+      return;
     }
+    if (cloud && storageKey) {
+      const key = storageKey;
+      cloudWrites.current = cloudWrites.current.then(async () => {
+        const serialized = JSON.stringify(next);
+        const result = await updateCloudDraft(key, storedDraft.current ?? null, serialized);
+        if (result === 'saved') storedDraft.current = serialized;
+        else setMessage(result === 'conflict' ? 'This draft changed in another tab. Your changes are in memory only; keep this tab open.' : 'Draft is in memory only. Keep Plan open to avoid losing it.');
+      });
+      return;
+    }
+    try {
+      if (!storageKey) throw new Error('Workspace identity unavailable');
+      if (localStorage.getItem(storageKey) !== storedDraft.current) {
+        setMessage('This draft changed in another tab. Your changes are in memory only; keep this tab open.');
+        return;
+      }
+      const serialized = JSON.stringify(next);
+      localStorage.setItem(storageKey, serialized);
+      storedDraft.current = serialized;
+    } catch { setMessage('Draft is in memory only. Keep Plan open to avoid losing it.'); }
+  }
+
+  async function removeSavedDraft() {
+    if (!storageKey || unrecoveredDraft.current) return false;
+    if (cloud) {
+      await cloudWrites.current;
+      if (await updateCloudDraft(storageKey, storedDraft.current ?? null, null) !== 'saved') return false;
+    } else {
+      try {
+        if (localStorage.getItem(storageKey) !== storedDraft.current) return false;
+        discardDraft(storageKey);
+      } catch { return false; }
+    }
+    storedDraft.current = null;
+    return true;
   }
 
   async function commit(next: Draft | undefined, reversing = false) {
-    if (!next || saving.current || next.source !== source || cloud) return;
+    if (!next || saving.current || next.source !== source || previewOnly) return;
     const clock = new Date();
     const result = applyPlan(data, next, clock, protectedIds);
     if (result === data) {
@@ -83,10 +130,12 @@ export default function Planner({ data, now, active, cloud, onEdit, onAdd, save,
           ? undefined
           : { plan: accepted, source: sourceKey(result, clock, protectedIds), excluded: [] },
       );
+      const removed = reversing || await removeSavedDraft();
       setDraft(undefined);
-      discardDraft();
       setFailure('');
-      setMessage(reversing ? 'Change undone.' : 'Plan finalized.');
+      setMessage(reversing ? 'Change undone.' : !removed
+        ? 'Plan finalized. Check this device for a remaining draft.'
+        : 'Plan finalized.');
     } catch {
       setFailure(
         'Could not confirm the save. Your draft is still available. Refresh the preview before retrying.',
@@ -99,9 +148,10 @@ export default function Planner({ data, now, active, cloud, onEdit, onAdd, save,
 
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-      {cloud && (
+      {cloud && (previewOnly || unrecoveredDraft.current) && (
         <p className="p-4 text-sm" role="status">
-          Cloud preview only. Changes disappear when you leave Plan.
+          {previewOnly && 'Plan sync is unavailable. You can edit a draft on this device until sync is ready.'}
+          {unrecoveredDraft.current && ' A saved draft could not be restored and remains on this device.'}
         </p>
       )}
       <PlanScreen
@@ -110,9 +160,9 @@ export default function Planner({ data, now, active, cloud, onEdit, onAdd, save,
         ctx={ctx}
         accepted={accepted}
         dirty={!!draft}
-        previewOnly={cloud}
-        error={stale ? 'Tasks changed. Refresh your draft.' : failure}
-        canUndo={!draft && undo?.source === source}
+        previewOnly={previewOnly}
+        error={stale ? 'The plan or tasks changed. Refresh your draft and review the changes before finalizing.' : failure}
+        canUndo={!previewOnly && !draft && undo?.source === source}
         onChange={change}
         onRefresh={() => {
           const plan = sanitizePlanning(ctx.plan, data.quickNotes)!;
@@ -129,14 +179,16 @@ export default function Planner({ data, now, active, cloud, onEdit, onAdd, save,
             source,
           );
         }}
-        onAccept={() => (cloud ? setFailure('Cloud planning is preview only.') : void commit(draft))}
+        onAccept={() => void commit(draft)}
         onUndo={() => void commit(undo, true)}
-        onCancel={() => {
+        onCancel={async () => {
           if (saving.current) return;
-          if (!cloud) discardDraft();
+          saving.current = true;
+          const removed = await removeSavedDraft();
+          saving.current = false;
           setDraft(undefined);
           setFailure('');
-          setMessage('Draft discarded.');
+          setMessage(removed ? 'Draft discarded.' : 'Preview discarded. Check this device for a remaining draft.');
         }}
         onEdit={onEdit}
         onAdd={onAdd}

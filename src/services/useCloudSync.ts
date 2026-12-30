@@ -2,12 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { AppData } from '../types';
 import { cloudPollDelay, createSyncTrigger } from './cloudSyncSchedule';
 import {
-  acceptCloudVersion, applyRemoteData, editCloudRecord, migrateCloudScope, prepareCloudWrite, reconcileCloudRevision, sameSharedData, sameValue,
+  reconcileCloudStartup, editCloudRecord, prepareCloudWrite, reconcileCloudRevision, sameSharedData, sameValue,
   readCloudRecord, readCloudRevision, createCloudCacheWriter, writeCloudRecord, clearCloudWorkspaceData,
   type CloudAcknowledgement, type CloudRecord, type CloudWorkspace,
 } from './cloudWorkspace';
 
 export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, onDownload: (data: AppData, tasksChanged: boolean) => void) {
+  const syncedStatus = workspace?.planningReady ? 'Synced with Supabase' : 'Tasks synced. Plans and energy stay on this device.';
   const current = useRef(workspace?.initial);
   const lastAppData = useRef(data);
   const active = useRef(false);
@@ -104,7 +105,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
         syncRequested.current = true;
         setStatus('Waiting to save to cloud.');
       } else {
-        setStatus('Synced with Supabase');
+        setStatus(syncedStatus);
       }
     };
     try {
@@ -115,7 +116,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
         if (revision === starting.revision && current.current === starting) {
           reconciled = true;
           setAttention(null);
-          setStatus('Synced with Supabase');
+          setStatus(syncedStatus);
           return;
         }
       }
@@ -129,31 +130,16 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
       }
       setAttention(null);
       if (remote) {
-        const migrated = local.reviewLegacyScope ? migrateCloudScope(local, remote) : undefined;
-        if (migrated && migrated !== 'conflict') {
-          acceptRecord(migrated, local);
+        const next = reconcileCloudStartup(workspace, remote, local);
+        if (next !== local) {
+          if ((local.dirty || local.reviewLegacyScope) && !sameSharedData(local.data, next.data)) {
+            setRecoveryVersion(version => version + 1);
+          }
+          acceptRecord(next, local);
           reconciled = true;
-          syncRequested.current = migrated.dirty;
-          setStatus(migrated.dirty ? 'Waiting to save to cloud.' : 'Synced with Supabase');
+          syncRequested.current = next.dirty;
+          setStatus(next.dirty ? 'Waiting to save to cloud.' : syncedStatus);
           return;
-        }
-        const decision = migrated === 'conflict' ? { action: 'conflict' as const } : reconcileCloudRevision(local, remote.revision);
-        if ('record' in decision) {
-          finishSave(decision);
-          reconciled = true;
-          return;
-        }
-        if (decision.action === 'conflict') {
-          const downloaded = acceptCloudVersion(workspace, local, remote);
-          if (!sameSharedData(local.data, downloaded.data)) setRecoveryVersion(version => version + 1);
-          acceptRecord(downloaded, local);
-          reconciled = true;
-          syncRequested.current = downloaded.dirty;
-          setStatus(downloaded.dirty ? 'Waiting to save to cloud.' : 'Synced with Supabase');
-          return;
-        }
-        if (decision.action === 'download') {
-          acceptRecord(applyRemoteData(local.data, remote), local);
         }
       } else if (local.revision) {
         throw new Error('The cloud workspace is missing. You can export the data currently open.');
@@ -161,9 +147,13 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
       reconciled = true;
       if (local.dirty) {
         setStatus('Saving to Supabase…');
-        const pending = prepareCloudWrite(local);
+        const pending = prepareCloudWrite(local, workspace.planningReady);
         await persist(pending);
         if (!active.current) return;
+        if (current.current !== pending) {
+          syncRequested.current = true;
+          return;
+        }
         const written = await writeCloudRecord(workspace, pending, pending.pendingRevision, remote ?? undefined);
         if (!active.current || !current.current) return;
         const decision = reconcileCloudRevision(current.current, pending.pendingRevision, 'response');
@@ -176,7 +166,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
         if ('record' in decision) finishSave(decision);
         return;
       }
-      setStatus('Synced with Supabase');
+      setStatus(syncedStatus);
     } catch (error) {
       failed = true;
       failures.current += 1;
@@ -195,7 +185,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
         queueMicrotask(() => void sync());
       }
     }
-  }, [workspace, persist, acceptRecord]);
+  }, [workspace, persist, acceptRecord, syncedStatus]);
 
   useEffect(() => {
     if (!workspace) return;

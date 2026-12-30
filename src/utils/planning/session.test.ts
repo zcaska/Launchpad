@@ -35,6 +35,12 @@ assert.deepEqual(
   ['due'],
 );
 const accepted = applyPlan(data, draft, now, []);
+const simultaneousChange = { ...accepted, planning: { ...accepted.planning!, buffer: 35 } };
+assert.equal(
+  applyPlan(simultaneousChange, { ...draft, source: sourceKey(accepted, now, []) }, now, []),
+  simultaneousChange,
+  'a different plan at the same revision cannot be overwritten by a stale device draft',
+);
 assert.deepEqual(
   reviewRows({ ...accepted, quickNotes: logged }, day).map((row) => row.result),
   ['Partially worked on', 'Unfinished'],

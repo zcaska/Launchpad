@@ -745,9 +745,10 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     return await flushAppDataSaveWithLock() ? 'saved' as const : getPrimarySaveStatus();
   };
   const savePlan = async (expected: AppData, next: AppData) => {
-    if (workspace) return 'blocked';
+    if (workspace && !workspace.planningReady) return 'blocked';
     flushSync(() => setAppData(current => current === expected ? next : current));
     if (leavingRef.current.appData.planning !== next.planning) return 'conflict';
+    if (workspace) return cloudSync.waitForDeviceSave();
     if (await flushAppDataSaveWithLock()) return 'saved';
     setAppData(current => current.planning === next.planning
       ? { ...current, planning: expected.planning } : current);
@@ -962,9 +963,11 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const handleImportBackup = async (text: string) => {
     const imported = importDataFromJson(text, false);
     if (workspace) {
-      if (imported.planning) throw new Error('Restore this backup in a local workspace to preserve your plan.');
+      if (imported.planning && !workspace.planningReady) throw new Error('Restore this backup in a local workspace to preserve your plan.');
       setAppData(previous => ({
         ...imported,
+        energy: imported.energy ?? previous.energy,
+        planning: imported.planning ?? reconcilePlan({ ...imported, planning: previous.planning }).planning,
         settings: { ...imported.settings, openRouter: previous.settings.openRouter },
       }));
       return;
@@ -1188,7 +1191,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
             </main>
           ) : activeView === 'plan' ? (
             <Suspense fallback={<p role="status">Loading plan...</p>}>
-              <Planner data={appData} now={now} cloud={!!workspace} initialView='day'
+              <Planner key={workspace ? JSON.stringify([workspace.project.url, workspace.userId]) : 'local'} data={appData} now={now} cloud={!!workspace} cloudReady={workspace?.planningReady} cloudScope={workspace ? { projectUrl: workspace.project.url, userId: workspace.userId } : undefined} initialView='day'
                 active={[selectedFocusTaskId, resume?.id].filter((id): id is string => !!id)}
                 onEdit={handleOpenTaskEditFromFocus} onAdd={setQuickAddDate} save={savePlan}/>
             </Suspense>

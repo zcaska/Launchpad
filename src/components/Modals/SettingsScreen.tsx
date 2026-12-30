@@ -219,7 +219,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     reader.onload = (event) => {
         const text = event.target?.result as string;
         const message = workspace
-          ? 'Replace this browser’s workspace with the backup and sync its tasks? OpenRouter credentials stay in the local workspace.'
+          ? 'Restore this backup to your cloud workspace? Changes will sync across devices. Export the current workspace first to keep a copy. OpenRouter credentials stay on this device.'
           : 'Replace the open workspace with this backup? Export the current workspace first if you want to keep a copy.';
         if (!window.confirm(message)) { input.value = ''; return; }
         requestLeave(() => {
