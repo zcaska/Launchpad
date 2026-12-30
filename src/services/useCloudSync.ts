@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AppData } from '../types';
+import { cloudPollDelay, createSyncTrigger } from './cloudSyncSchedule';
 import {
   acceptCloudVersion, applyRemoteData, editCloudRecord, migrateCloudScope, prepareCloudWrite, reconcileCloudRevision, sameSharedData, sameValue,
   readCloudRecord, readCloudRevision, createCloudCacheWriter, writeCloudRecord, clearCloudWorkspaceData,
@@ -17,6 +18,8 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
   const [recoveryVersion, setRecoveryVersion] = useState(0);
   const [cacheError, setCacheError] = useState(false);
   const [cacheConflict, setCacheConflict] = useState(false);
+  const [startupReconciled, setStartupReconciled] = useState(!workspace?.openedFromCache);
+  const failures = useRef(0);
   const cacheWriteFailed = useRef(false);
   const cachePending = useRef<CloudRecord | undefined>(undefined);
   const cacheWriter = useMemo(() => workspace ? createCloudCacheWriter(workspace) : null, [workspace]);
@@ -93,6 +96,8 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
       return;
     }
     inFlight.current = true;
+    let reconciled = false;
+    let failed = false;
     const finishSave = (acknowledgement: CloudAcknowledgement) => {
       persist(acknowledgement.record);
       if (acknowledgement.action === 'queue') {
@@ -108,6 +113,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
         const revision = await readCloudRevision(workspace.client, workspace.userId);
         if (!active.current) return;
         if (revision === starting.revision && current.current === starting) {
+          reconciled = true;
           setAttention(null);
           setStatus('Synced with Supabase');
           return;
@@ -126,6 +132,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
         const migrated = local.reviewLegacyScope ? migrateCloudScope(local, remote) : undefined;
         if (migrated && migrated !== 'conflict') {
           acceptRecord(migrated, local);
+          reconciled = true;
           syncRequested.current = migrated.dirty;
           setStatus(migrated.dirty ? 'Waiting to save to cloud.' : 'Synced with Supabase');
           return;
@@ -133,12 +140,14 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
         const decision = migrated === 'conflict' ? { action: 'conflict' as const } : reconcileCloudRevision(local, remote.revision);
         if ('record' in decision) {
           finishSave(decision);
+          reconciled = true;
           return;
         }
         if (decision.action === 'conflict') {
           const downloaded = acceptCloudVersion(workspace, local, remote);
           if (!sameSharedData(local.data, downloaded.data)) setRecoveryVersion(version => version + 1);
           acceptRecord(downloaded, local);
+          reconciled = true;
           syncRequested.current = downloaded.dirty;
           setStatus(downloaded.dirty ? 'Waiting to save to cloud.' : 'Synced with Supabase');
           return;
@@ -149,6 +158,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
       } else if (local.revision) {
         throw new Error('The cloud workspace is missing. You can export the data currently open.');
       }
+      reconciled = true;
       if (local.dirty) {
         setStatus('Saving to Supabase…');
         const pending = prepareCloudWrite(local);
@@ -168,11 +178,17 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
       }
       setStatus('Synced with Supabase');
     } catch (error) {
+      failed = true;
+      failures.current += 1;
       if (active.current) {
         const message = error instanceof Error ? error.message : 'Connection failed.';
         setAttention(`Cloud sync paused. ${message}`);
       }
     } finally {
+      if (reconciled && active.current) {
+        if (!failed) failures.current = 0;
+        setStartupReconciled(true);
+      }
       inFlight.current = false;
       if (syncRequested.current && active.current) {
         syncRequested.current = false;
@@ -185,29 +201,43 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
     if (!workspace) return;
     active.current = true;
     void sync();
+    let realtimeHealthy = false;
+    let disposed = false;
+    const trigger = createSyncTrigger(() => { void sync(); });
     const syncWhenVisible = () => {
-      if (document.visibilityState === 'visible') void sync();
+      if (document.visibilityState === 'visible') trigger.request();
     };
-    const timer = window.setInterval(syncWhenVisible, 12000);
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) trigger.request();
+      timer = setTimeout(poll, cloudPollDelay(realtimeHealthy, failures.current));
+    };
+    timer = setTimeout(poll, cloudPollDelay(realtimeHealthy, failures.current));
     const onOffline = () => setAttention('Offline. Cloud sync will resume when you reconnect.');
-    window.addEventListener('online', sync);
-    window.addEventListener('focus', sync);
+    window.addEventListener('online', syncWhenVisible);
+    window.addEventListener('focus', syncWhenVisible);
     window.addEventListener('offline', onOffline);
     document.addEventListener('visibilitychange', syncWhenVisible);
     const channel = workspace.client.channel(`launchpad:${workspace.userId}`)
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'launchpad_workspaces',
         filter: `user_id=eq.${workspace.userId}`,
-      }, () => { void sync(); })
+      }, () => { trigger.request(); })
       .subscribe((state) => {
-        if (state === 'SUBSCRIBED') void sync();
+        if (disposed) return;
+        realtimeHealthy = state === 'SUBSCRIBED';
+        clearTimeout(timer);
+        timer = setTimeout(poll, cloudPollDelay(realtimeHealthy, failures.current));
+        if (realtimeHealthy) trigger.request();
       });
     return () => {
+      disposed = true;
       active.current = false;
       void workspace.client.removeChannel(channel);
-      window.clearInterval(timer);
-      window.removeEventListener('online', sync);
-      window.removeEventListener('focus', sync);
+      clearTimeout(timer);
+      trigger.cancel();
+      window.removeEventListener('online', syncWhenVisible);
+      window.removeEventListener('focus', syncWhenVisible);
       window.removeEventListener('offline', onOffline);
       document.removeEventListener('visibilitychange', syncWhenVisible);
     };
@@ -244,5 +274,5 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
     setStatus('Cloud workspace data cleared');
   }, [cacheWriter, persist, workspace]);
 
-  return { status, attention, cacheError, cacheConflict, recoveryVersion, sync, saveOnLeave, resumeAfterLeave, clearCloud, waitForDeviceSave };
+  return { status, attention, cacheError, cacheConflict, recoveryVersion, startupReconciled, sync, saveOnLeave, resumeAfterLeave, clearCloud, waitForDeviceSave };
 }

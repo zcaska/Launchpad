@@ -9,15 +9,15 @@ export interface FeatureGuideItem {
 export const FEATURE_GUIDES: Record<string, FeatureGuideItem> = {
   'header.brand': {
     id: 'header.brand',
-    title: 'LaunchPad Focus Hub',
+    title: 'Levier Focus Hub',
     category: 'Navigation',
-    summary: 'Your intentional landing dashboard. Right-click any widget or tool across LaunchPad to reveal a concise guide.',
+    summary: 'Your intentional landing dashboard. Right-click any widget or tool across Levier to reveal a concise guide.',
   },
   'header.newTask': {
     id: 'header.newTask',
     title: 'New Task',
     category: 'Focus',
-    summary: 'Quickly create a prioritized action item with duration estimates and optional deadline.',
+    summary: 'Add a task with a date, priority and estimate.',
     shortcut: 'N',
   },
   'header.sparkIdea': {
@@ -78,7 +78,7 @@ export const FEATURE_GUIDES: Record<string, FeatureGuideItem> = {
     id: 'growth.analytics',
     title: 'Growth & Mastery',
     category: 'Milestones',
-    summary: 'Comprehensive view of weekly focus distributions, streak records, and hero sublevel achievements.',
+    summary: 'Compare daily task counts over the last seven days. Select a point to see focus time, XP and daily goal achievements.',
   },
   'growth.streak': {
     id: 'growth.streak',

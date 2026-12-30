@@ -1,11 +1,12 @@
-import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { sumSubtaskMinutes } from './utils/estimatedDuration';
+import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense, memo } from 'react';
 import { flushSync } from 'react-dom';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import {
   X as CloseIcon,
   Lightbulb,
   IconContext,
-  House,
+  House, CalendarDots,
   CastleTurret,
   CheckSquare,
   Trophy,
@@ -22,8 +23,7 @@ import {
 } from './types';
 import { loadAppData, saveAppDataWithLock, saveAppDataDebounced, flushAppDataSaveWithLock, preserveAppDataOnLeave, exportDataAsJson, importDataFromJson, clearAllLocalData, clearAllLocalDataWithLock, removeRetiredIntegrationCredentials, StorageRecoveryError, getBackupStatus, subscribeBackupStatus, getPrimarySaveStatus, subscribePrimarySaveStatus } from './utils/storage';
 import { WorkspaceRecoveryNotice } from './components/Modals/WorkspaceRecoveryNotice';
-import { CloudWorkspaceSettings } from './components/Modals/CloudWorkspaceSettings';
-import { ACTIVE_CLOUD_KEY, openCloudWorkspace, readCloudProjects, type CloudWorkspace } from './services/cloudWorkspace';
+import { ACTIVE_CLOUD_KEY, stripSyncedSnapshot, openCloudWorkspace, readCloudProjects, type CloudWorkspace } from './services/cloudWorkspace';
 import { useCloudSync } from './services/useCloudSync';
 import { formatDateKey } from './utils/gamification';
 import { balanceCents, commitOpenTask, hasLedgerEntry, offerMission, partialProgressLedgerId, previewOpenCommitment, pruneLedger, settlePastDays } from './utils/castleEconomy';
@@ -33,25 +33,22 @@ import { AppUpdateToast } from './components/Layout/AppUpdateToast';
 import { applyAppUpdate, subscribeAppUpdate } from './utils/pwaUpdate';
 import { dismissBackupReminder, getBackupReminderCycle, isBackupReminderDismissed } from './utils/backupReminder';
 import { Sidebar } from './components/Sidebar/Sidebar';
-import { PersonalSourcesModal } from './components/Modals/PersonalSourcesModal';
-import { TaskClearReflection } from './components/Dashboard/TaskClearReflection';
 import { ActualTimeDialog } from './components/Dashboard/ActualTimeDialog';
-import { ConfettiOverlay } from './components/Dashboard/ConfettiOverlay';
-import { Today } from './components/Dashboard/Today';
+import { Today, type TodayProps } from './components/Dashboard/Today';
+import './components/Tasks/DifficultyPicker.css';
 import './components/Dashboard/Today.css';
-import './components/Tasks/Tasks.css';
+import './components/Dashboard/EnergyCheckIn.css';
+import './components/Plan/TimeHorizon.css';
+import './components/Plan/DayStrip.css';
 import './components/Tasks/Editor.css';
-import './components/Tasks/Preview.css';
 import './components/Modals/Preferences.css';
 import './components/Windows.css';
 import { readResume, writeResume } from './components/Dashboard/focusResume';
-import { TaskPreviewPopUp } from './components/Tasks/TaskPreviewPopUp';
 import { isTaskDialogOpen, type TaskDialogTrigger } from './components/Tasks/TaskDialog';
 import { SmartSuggestionCard } from './components/Dashboard/SmartSuggestionCard';
 import { ReadingDirectory, ReadingSwitch } from './components/Dashboard/ReadingLibrary';
 import { useSourceFeedback } from './components/Dashboard/useSourceFeedback';
 import { availableReadingSources } from './utils/sourceFeedback';
-import LaunchpadPet from './components/Pet/LaunchpadPet';
 import { usePetController } from './components/Pet/usePetController';
 import { petTierForStreak, petTaskChanges } from './utils/petState';
 import { earnedPetLevel } from './utils/petEvolution';
@@ -61,14 +58,30 @@ import {
   loadFocusTimer,
   saveFocusTimer,
 } from './utils/focusTimer';
-import { QuickNotesWidget } from './components/QuickNotes/QuickNotesWidget';
 import { QuickAddTaskModal, type QuickTaskDraft } from './components/Modals/QuickAddTaskModal';
+import { BudgetDecision } from './components/Tasks/BudgetDecision';
+import { taskPlanningConflict } from './components/Tasks/taskPlanning';
+import type { ScheduleConflict } from './utils/planning/conflict';
 import { ViewPlaceholder } from './components/Dashboard/DayPlan';
 import { collectLooseEnds } from './components/Dashboard/focusPlan';
 import { parsePeriodDeadline } from './utils/taskPeriod';
-import { StorageRecovery } from './components/Modals/StorageRecovery';
 import { FeatureGuideProvider } from './components/Common/FeatureGuideContext';
 
+// Keep the visible planner stable while scratchpad, pet and sync state update.
+const TodayView = memo(Today);
+const LaunchpadPet = lazy(() => import('./components/Pet/LaunchpadPet'));
+const TaskPreviewPopUp = lazy(async () => {
+  const [preview] = await Promise.all([
+    import('./components/Tasks/TaskPreviewPopUp'), import('./components/Tasks/Preview.css'),
+  ]);
+  return { default: preview.TaskPreviewPopUp };
+});
+const PersonalSourcesModal = lazy(() => import('./components/Modals/PersonalSourcesModal').then(m => ({ default: m.PersonalSourcesModal })));
+const TaskClearReflection = lazy(() => import('./components/Dashboard/TaskClearReflection').then(m => ({ default: m.TaskClearReflection })));
+const ConfettiOverlay = lazy(() => import('./components/Dashboard/ConfettiOverlay').then(m => ({ default: m.ConfettiOverlay })));
+const CloudWorkspaceSettings = lazy(() => import('./components/Modals/CloudWorkspaceSettings').then(m => ({ default: m.CloudWorkspaceSettings })));
+const StorageRecovery = lazy(() => import('./components/Modals/StorageRecovery').then(m => ({ default: m.StorageRecovery })));
+const QuickNotesWidget = lazy(() => import('./components/QuickNotes/QuickNotesWidget').then(m => ({ default: m.QuickNotesWidget })));
 const GrowthMasteryScreen = lazy(async () => {
   const [screen] = await Promise.all([
     import('./components/Growth/GrowthMasteryScreen'),
@@ -84,8 +97,11 @@ const castleGuidance = [
   'Small steps move the build forward.',
   'Your effort becomes something lasting.',
 ];
-const preloadTasks = () => import('./components/Tasks/TaskManagementScreen');
+const preloadTasks = () => Promise.all([
+  import('./components/Tasks/TaskManagementScreen'), import('./components/Tasks/Tasks.css'),
+]).then(([screen]) => screen);
 const preloadSettings = () => import('./components/Modals/SettingsScreen');
+const preloadReading = () => import('./utils/recommender');
 const preloadStarredSites = () => import('./components/Modals/StarredSitesModal');
 const preloadGrowth = () => Promise.all([
   import('./components/Growth/GrowthMasteryScreen'),
@@ -104,8 +120,20 @@ import {
   getTimeOfDayBucket,
   calculateDayTimeRemaining
 } from './utils/timeBudget';
-import { tasksDueToday } from './utils/taskPeriod';
-import { applyCompletedTaskReflection, getDailyReviewTasks, getReflectionTasks, resetReflectionTasks, registerCompletedTasks, registerPartialProgress, releasePendingProgress } from './utils/taskReflection';
+import { applyPlan, sourceKey, todayQueue, discardDraft, reviewRows } from './utils/planning/session';
+import { cleanPlanning } from './utils/planning/storage';
+import { capacity, loggedMinutes, remaining as remainingWork } from './utils/planning/rules';
+import { planningDate } from './utils/planning/phaseClock';
+import { emptyPlan } from './utils/planning/types';
+import { formatMinutesToHours } from './utils/timeBudget';
+const Planner = lazy(() => import('./components/Plan/Planner'));
+
+function reconcilePlan(data: AppData) {
+  if (!data.planning) return data;
+  const planning = cleanPlanning(data.planning, data.quickNotes);
+  return planning === data.planning ? data : { ...data, planning };
+}
+import { validReflection, applyCompletedTaskReflection, getDailyReviewTasks, getReflectionTasks, resetReflectionTasks, registerCompletedTasks, registerPartialProgress, releasePendingProgress } from './utils/taskReflection';
 import { useTaskView } from './components/Tasks/useTaskView';
 import { 
   pageTransitionVariants, 
@@ -160,7 +188,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       const interrupted = pending !== null && !next.quickNotes.includes(pending.originalTask);
       return {
         ...prev,
-        appData: next,
+        appData: next.quickNotes === prev.appData.quickNotes ? next : reconcilePlan(next),
         pendingTaskCompletion: interrupted ? null : pending,
         completionNotice: interrupted ? interruptedCompletionMessage : prev.completionNotice,
       };
@@ -169,7 +197,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const setSelectedFocusTaskId = useCallback((id: string) => {
     setSession(prev => ({ ...prev, selectedFocusTaskId: id }));
   }, []);
-  const [activeView, showView] = useState<'dashboard' | 'tasks' | 'growth' | 'settings'>('dashboard');
+  const [activeView, showView] = useState<'dashboard' | 'plan' | 'tasks' | 'growth' | 'settings'>('dashboard');
   const leaveGuardRef = useRef<((leave: () => void) => void) | null>(null);
   const setActiveView = useCallback((view: typeof activeView, prepare?: () => void) => {
     const navigate = () => {
@@ -181,7 +209,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   }, []);
   const [treasuryRequest, setTreasuryRequest] = useState(0);
   const [castleSceneActive, setCastleSceneActive] = useState(false);
-  const previousView = useRef<'dashboard' | 'tasks' | 'growth'>('dashboard');
+  const previousView = useRef<'dashboard' | 'plan' | 'tasks' | 'growth'>('dashboard');
   const openSettings = useCallback(() => {
     if (activeView !== 'settings') previousView.current = activeView;
     setActiveView('settings');
@@ -191,6 +219,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const [quickDraft, setQuickDraft] = useState<QuickTaskDraft>();
   const [savedTaskId, setSavedTaskId] = useState<string>();
   const [quietMode, setQuietMode] = useState(false);
+  const [workspaceFocus, setWorkspaceFocus] = useState(false);
   const savedTask = savedTaskId ? appData.quickNotes.find(task => task.id === savedTaskId) : undefined;
   const savedDue = savedTask && parsePeriodDeadline(savedTask.deadline, new Date());
   useEffect(() => {
@@ -200,15 +229,17 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   }, [savedTaskId]);
   const taskFormTrigger = useRef<TaskDialogTrigger | null>(null);
   const newTaskButton = useRef<HTMLButtonElement>(null);
+  const [quickAddDate, setQuickAddDate] = useState<string>();
+  const isQuickAddTaskOpen = !!quickAddDate;
+  const openQuickAdd = useCallback(() => setQuickAddDate(formatDateKey(new Date())), []);
   const openNewTask = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     if (activeView === 'tasks') {
       taskFormTrigger.current = event.currentTarget;
       setCreateTaskRequested(true);
     } else {
-      setIsQuickAddTaskOpen(true);
+      openQuickAdd();
     }
-  }, [activeView]);
-  const [isQuickAddTaskOpen, setIsQuickAddTaskOpen] = useState(false);
+  }, [activeView, openQuickAdd]);
   const [isQuickNotesOpen, setIsQuickNotesOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [isSparkIdeaModalOpen, setIsSparkIdeaModalOpen] = useState(false);
@@ -284,7 +315,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       }
       return {
         ...prev,
-        appData: { ...prev.appData, quickNotes: result.notes },
+        appData: reconcilePlan({ ...prev.appData, quickNotes: result.notes }),
         focusTimer: result.timer,
       };
     });
@@ -314,7 +345,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       }
       return {
         ...prev,
-        appData: nextData,
+        appData: reconcilePlan(nextData),
         focusTimer: result.timer,
         selectedFocusTaskId: prev.selectedFocusTaskId === id ? null : prev.selectedFocusTaskId,
         completedFocusTask: pending.fromFocus ? result.completedTask : prev.completedFocusTask,
@@ -354,7 +385,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const previousPetTasks = useRef(appData.quickNotes);
   const pet = usePetController({
     enabled: petEnabled,
-    paused: petPaused || quietMode,
+    paused: petPaused || quietMode || workspaceFocus,
     pendingCount: pendingTaskCount,
     uiActive: activeView === 'settings' || isSparkIdeaModalOpen || isQuickNotesOpen || isQuickAddTaskOpen,
   });
@@ -383,21 +414,25 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     );
   }, [now, appData.settings.daySchedule]);
 
-  const taskView = useTaskView(appData.quickNotes, now, appData.settings.daySchedule);
-
-  // Dashboard today-only scope: tasks due today (local date), includes done tasks.
-  // Derived from actual local `now` so midnight rollover updates via the existing App clock.
   const localMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const dashboardTodayTasks = useMemo(() => tasksDueToday(appData.quickNotes, new Date(localMidnight)),
-    [appData.quickNotes, localMidnight]);
-  const plan = useMemo(() => collectLooseEnds(appData.quickNotes, new Date(localMidnight)),
-    [appData.quickNotes, localMidnight]);
-
-  // Dashboard workload and time buffer calculated strictly from today-scoped tasks.
-  const todayTaskLoad = useMemo(
-    () => calculateTaskLoad(dashboardTodayTasks),
-    [dashboardTodayTasks]
-  );
+  const planningDay = planningDate(now, appData.settings.daySchedule);
+  const dashboardTodayTasks = useMemo(() => todayQueue(appData.quickNotes, appData.planning, now, appData.settings.daySchedule),
+    [appData.quickNotes, appData.planning, now, appData.settings.daySchedule]);
+  const plan = useMemo(() => {
+    const scheduled = new Set(appData.planning?.allocations.map(a => a.taskId));
+    return collectLooseEnds(appData.quickNotes.filter(t => !scheduled.has(t.id)), new Date(localMidnight));
+  }, [appData.quickNotes, appData.planning, localMidnight]);
+  const horizon = useMemo(() => {
+    const ctx = { data: appData, plan: appData.planning ?? emptyPlan(), now, protectedIds: [], excluded: [] };
+    return { ctx, budget: capacity(ctx, planningDay) };
+  }, [appData, now, planningDay]);
+  const budget = appData.planning && horizon.budget;
+  const taskView = useTaskView(appData.quickNotes, now, appData.settings.daySchedule,
+    activeView === 'tasks' && appData.planning ? horizon.ctx : undefined);
+  const todayTaskLoad = useMemo(() => {
+    const load = calculateTaskLoad(dashboardTodayTasks);
+    return budget ? { ...load, pendingMinutes: budget.required, formattedPending: formatMinutesToHours(budget.required) } : load;
+  }, [dashboardTodayTasks, budget]);
   useEffect(() => {
     if (resume && !appData.quickNotes.some(task => task.id === resume.id && !task.isDone)) saveResume(null);
   }, [appData.quickNotes, resume, saveResume]);
@@ -411,15 +446,22 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   }, [todayPendingCount, activeView]);
   // Recommender Engine: Candidates & Scored Suggestions
   const [recommender, setRecommender] = useState<typeof import('./utils/recommender')>();
+  const needsReading = isSparkIdeaModalOpen || (!sidebarCollapsed && !quiet);
+  const [readingFailed, setReadingFailed] = useState(false);
   useEffect(() => {
+    if (!needsReading || recommender) return;
     let cancelled = false;
-    void import('./utils/recommender').then(engine => {
+    setReadingFailed(false);
+    void preloadReading().then(engine => {
       if (!cancelled) setRecommender(engine);
     }).catch(error => {
-      if (!cancelled) console.error('Focus suggestions could not be loaded.', error);
+      if (!cancelled) {
+        setReadingFailed(true);
+        console.error('Focus suggestions could not be loaded.', error);
+      }
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [needsReading, recommender]);
   const libraries = useMemo(() => recommender?.buildReadingLibraries(appData.personalSources), [recommender, appData.personalSources]);
   const [readingMode, setReadingMode] = useState<ReadingMode>('light');
   const sourcePreferences = useSourceFeedback(workspaceScope);
@@ -428,12 +470,12 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const selectedSuggestionId = readingSelections[readingMode];
 
   const rankedSuggestions = useMemo(() => {
-    if (!recommender || !libraries) return [];
+    if (!needsReading || !recommender || !libraries) return [];
     return recommender.rankReadingSources(
       availableReadingSources(libraries[readingMode], sourcePreferences.feedback),
       appData.learnedPreferences, timeOfDay, [...libraries.light, ...libraries.long],
     );
-  }, [recommender, libraries, appData.learnedPreferences, timeOfDay, readingMode, sourcePreferences.feedback]);
+  }, [needsReading, recommender, libraries, appData.learnedPreferences, timeOfDay, readingMode, sourcePreferences.feedback]);
 
   const currentSuggestion = useMemo(() => {
     if (rankedSuggestions.length === 0) return null;
@@ -451,7 +493,11 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     visible: document.visibilityState !== 'hidden',
   }));
   useEffect(() => {
-    const update = () => setSuggestionViewport({ desktop: window.innerWidth >= 768, visible: document.visibilityState !== 'hidden' });
+    const update = () => {
+      const desktop = window.innerWidth >= 768;
+      const visible = document.visibilityState !== 'hidden';
+      setSuggestionViewport(prev => prev.desktop === desktop && prev.visible === visible ? prev : { desktop, visible });
+    };
     window.addEventListener('resize', update);
     document.addEventListener('visibilitychange', update);
     return () => {
@@ -496,9 +542,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   }, [recommender, timeOfDay, handleNextSuggestion, currentSuggestion]);
 
   // Preserve access to completed projects without mixing them into either rotation.
-  const completedExperiences = useMemo(() => recommender?.generateCandidatePool().filter(
+  const completedExperiences = useMemo(() => !isSparkIdeaModalOpen || readingMode !== 'long' ? [] : recommender?.generateCandidatePool().filter(
     item => item.recurrence === 'one-time' && appData.completedSuggestions?.[item.id]) ?? [],
-  [recommender, appData.completedSuggestions]);
+  [isSparkIdeaModalOpen, readingMode, recommender, appData.completedSuggestions]);
 
   const starredSuggestions = appData.starredSuggestions ?? [];
   const starredSuggestionIds = useMemo(
@@ -549,7 +595,16 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     }));
   }, []);
 
-  const handleFollowUpStarredSite = useCallback((item: StarredSuggestion) => {
+  const [followUpDecision, setFollowUpDecision] = useState<{ item: StarredSuggestion; conflict: ScheduleConflict }>();
+  const handleFollowUpStarredSite = (item: StarredSuggestion, confirmed = false) => {
+    const clock = new Date();
+    setFollowUpDecision(undefined);
+    if (!confirmed) {
+      const conflict = taskPlanningConflict({
+        text: item.title, durationMinutes: item.durationEstimateMinutes, deadline: formatDateKey(clock),
+      }, appData.quickNotes, clock, timeRemaining.totalMinutes, undefined, appData.planning ? horizon.ctx : undefined);
+      if (conflict) { setFollowUpDecision({ item, conflict }); return; }
+    }
     const newTask: QuickNote = {
       id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       text: item.title,
@@ -570,7 +625,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     setIsStarredSitesOpen(false);
     setActiveView('dashboard');
     setSelectedFocusTaskId(newTask.id);
-  }, [setSelectedFocusTaskId]);
+  };
 
   const [showReflection, setShowReflection] = useState(false);
   const [showDailyReflection, setShowDailyReflection] = useState(false);
@@ -581,7 +636,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   useEffect(() => {
     if (!partialSubmission) return;
     const recorded = (appData.castleEconomy && hasLedgerEntry(appData.castleEconomy, partialSubmission))
-      || appData.quickNotes.some(task => task.pendingProgress?.some(entry => partialProgressLedgerId(task.id, entry.date, entry.id) === partialSubmission));
+      || appData.quickNotes.some(task => [...(task.pendingProgress ?? []), ...(task.workLog ?? [])]
+        .some(entry => partialProgressLedgerId(task.id, entry.date, entry.id) === partialSubmission));
     setPartialSubmission(null);
     if (recorded) {
       setPartialError(undefined);
@@ -623,42 +679,6 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const reflectionKey = JSON.stringify(reflectionTasks.map(task => task.id).sort());
   const reflectionReady = reflectionTasks.length > 0;
   const dayKey = formatDateKey(now);
-  useEffect(() => {
-    if (!appData.castleEconomy) return;
-    setAppData(previous => {
-      if (!previous.castleEconomy) return previous;
-      const castleEconomy = pruneLedger(previous.castleEconomy, dayKey);
-      return castleEconomy === previous.castleEconomy ? previous : { ...previous, castleEconomy };
-    });
-  }, [appData.castleEconomy, dayKey]);
-  const reflectionEconomy = appData.castleEconomy;
-  const timedReflectionTasks = reflectionEconomy
-    ? reflectionTasks.filter(task => task.isDone && (!Number.isSafeInteger(task.actualMinutes) || (task.actualMinutes ?? 0) < Math.max(1, (task.partialMinutes ?? 0) + (task.pendingProgress ?? []).reduce((sum, entry) => sum + entry.minutes, 0)))) : [];
-  const needsActualTime = timedReflectionTasks.length > 0;
-  const openCompletedTaskReflection = (taskIds: string[]) => {
-    setManualReflectionIds(taskIds);
-    setReflectionStartedAt(new Date());
-    setShowReflection(true);
-  };
-  const openDailyReflection = () => {
-    const taskIds = (appData.settings.dailyReviewRequired === false ? getDailyReviewTasks(appData.quickNotes)
-      : getReflectionTasks(appData.quickNotes, new Date(), appData.castleEconomy)).map(task => task.id);
-    if (taskIds.length) {
-      openCompletedTaskReflection(taskIds);
-    } else {
-      setShowDailyReflection(true);
-    }
-  };
-  useEffect(() => {
-    if (!appData.castleEconomy || showReflection || reflectionReady || partialEntry || pendingTaskCompletion || dayKey < appData.castleEconomy.activatedOn) return;
-    const draw = Math.random();
-    setAppData(previous => {
-      if (!previous.castleEconomy) return previous;
-      const settled = settlePastDays(previous.castleEconomy, dayKey);
-      const castleEconomy = offerMission(settled, dayKey, draw);
-      return castleEconomy === previous.castleEconomy ? previous : { ...previous, castleEconomy };
-    });
-  }, [dayKey, appData.castleEconomy, showReflection, reflectionReady, !!partialEntry, pendingTaskCompletion]);
   const applyCloudDownload = useCallback((next: AppData, tasksChanged: boolean) => {
     if (tasksChanged) {
       setShowReflection(false);
@@ -679,11 +699,59 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     }));
   }, []);
   const cloudSync = useCloudSync(workspace, appData, applyCloudDownload);
+  // A returning cloud session can display a local snapshot before the server
+  // confirms it. Never automatically settle or release rewards on stale data.
+  const { startupReconciled } = cloudSync;
+  useEffect(() => {
+    if (!startupReconciled || !appData.castleEconomy) return;
+    setAppData(previous => {
+      if (!previous.castleEconomy) return previous;
+      const castleEconomy = pruneLedger(previous.castleEconomy, dayKey);
+      return castleEconomy === previous.castleEconomy ? previous : { ...previous, castleEconomy };
+    });
+  }, [startupReconciled, appData.castleEconomy, dayKey]);
+  const reflectionEconomy = appData.castleEconomy;
+  const timedReflectionTasks = reflectionEconomy
+    ? reflectionTasks.filter(task => task.isDone && (!Number.isSafeInteger(task.actualMinutes) || (task.actualMinutes ?? 0) < Math.max(1, loggedMinutes(task)))) : [];
+  const needsActualTime = timedReflectionTasks.length > 0;
+  const openCompletedTaskReflection = useCallback((taskIds: string[]) => {
+    setManualReflectionIds(taskIds);
+    setReflectionStartedAt(new Date());
+    setShowReflection(true);
+  }, []);
+  const openDailyReflection = useCallback(() => {
+    const taskIds = (appData.settings.dailyReviewRequired === false ? getDailyReviewTasks(appData.quickNotes)
+      : getReflectionTasks(appData.quickNotes, new Date(), appData.castleEconomy)).map(task => task.id);
+    if (taskIds.length) {
+      openCompletedTaskReflection(taskIds);
+    } else {
+      setShowDailyReflection(true);
+    }
+  }, [appData.quickNotes, appData.settings.dailyReviewRequired, appData.castleEconomy, openCompletedTaskReflection]);
+  useEffect(() => {
+    if (!startupReconciled || !appData.castleEconomy || showReflection || reflectionReady || partialEntry || pendingTaskCompletion || dayKey < appData.castleEconomy.activatedOn) return;
+    const draw = Math.random();
+    setAppData(previous => {
+      if (!previous.castleEconomy) return previous;
+      const settled = settlePastDays(previous.castleEconomy, dayKey);
+      const castleEconomy = offerMission(settled, dayKey, draw);
+      return castleEconomy === previous.castleEconomy ? previous : { ...previous, castleEconomy };
+    });
+  }, [startupReconciled, dayKey, appData.castleEconomy, showReflection, reflectionReady, !!partialEntry, pendingTaskCompletion]);
   const saveSettings = async (update: (current: AppData) => AppData) => {
     // Commit the edit before waiting for the corresponding workspace writer.
     flushSync(() => setAppData(update));
     if (workspace) return cloudSync.waitForDeviceSave();
     return await flushAppDataSaveWithLock() ? 'saved' as const : getPrimarySaveStatus();
+  };
+  const savePlan = async (expected: AppData, next: AppData) => {
+    if (workspace) return 'blocked';
+    flushSync(() => setAppData(current => current === expected ? next : current));
+    if (leavingRef.current.appData.planning !== next.planning) return 'conflict';
+    if (await flushAppDataSaveWithLock()) return 'saved';
+    setAppData(current => current.planning === next.planning
+      ? { ...current, planning: expected.planning } : current);
+    return getPrimarySaveStatus();
   };
   const leavingRef = useRef({ appData, workspace, reflectionStartedAt, manualReflectionIds, saveOnLeave: cloudSync.saveOnLeave, resume: cloudSync.resumeAfterLeave });
   leavingRef.current = { appData, workspace, reflectionStartedAt, manualReflectionIds, saveOnLeave: cloudSync.saveOnLeave, resume: cloudSync.resumeAfterLeave };
@@ -717,31 +785,31 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   }, []);
 
   useEffect(() => {
-    if (manualReflectionIds) return;
+    if (!startupReconciled || manualReflectionIds) return;
     setShowReflection(false);
     if (!reflectionReady) return;
     // A short celebration grace period, never gated by an optional pet or animation promise.
     setReflectionStartedAt(new Date());
     const timer = window.setTimeout(() => setShowReflection(true), 1500);
     return () => window.clearTimeout(timer);
-  }, [reflectionKey, reflectionReady, manualReflectionIds]);
+  }, [startupReconciled, reflectionKey, reflectionReady, manualReflectionIds]);
 
   useEffect(() => {
-    if (appData.settings.dailyReviewRequired !== false || !appData.quickNotes.some(task => !task.isDone && task.pendingProgress?.length)) return;
+    if (!startupReconciled || appData.settings.dailyReviewRequired !== false || !appData.quickNotes.some(task => !task.isDone && task.pendingProgress?.length)) return;
     setAppData(prev => {
       try { return releasePendingProgress(prev, new Date()); }
       catch { return prev; }
     });
-  }, [appData.settings.dailyReviewRequired, appData.quickNotes]);
+  }, [startupReconciled, appData.settings.dailyReviewRequired, appData.quickNotes]);
 
   useEffect(() => {
-    if (appData.settings.dailyReviewRequired !== false || !showReflection || !reflectionReady || needsActualTime || partialEntry || pendingTaskCompletion) return;
+    if (!startupReconciled || appData.settings.dailyReviewRequired !== false || !showReflection || !reflectionReady || needsActualTime || partialEntry || pendingTaskCompletion) return;
     setAppData(prev => {
       try { return registerCompletedTasks(prev, reflectionStartedAt ?? new Date(), new Date(), reflectionTasks); }
       catch { return prev; }
     });
     setShowReflection(false);
-  }, [appData.settings.dailyReviewRequired, showReflection, reflectionReady, needsActualTime, partialEntry, pendingTaskCompletion, reflectionStartedAt, reflectionTasks]);
+  }, [startupReconciled, appData.settings.dailyReviewRequired, showReflection, reflectionReady, needsActualTime, partialEntry, pendingTaskCompletion, reflectionStartedAt, reflectionTasks]);
 
   useEffect(() => {
     if (!completedFocusTask) return;
@@ -775,20 +843,25 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const handleOpenTreasury = useCallback(() => {
     setActiveView('growth', () => setTreasuryRequest(value => value + 1));
   }, []);
-  const handleOpenStarredSites = useCallback(() => setIsStarredSitesOpen(true), []);
+  // Keep filters and exit animation on subsequent opens, without mounting at startup.
+  const [starredVisited, setStarredVisited] = useState(false);
+  const handleOpenStarredSites = useCallback(() => {
+    setStarredVisited(true);
+    setIsStarredSitesOpen(true);
+  }, []);
   const handleOpenSparkIdea = useCallback(() => {
     setDirectoryOpen(false);
     setIsSparkIdeaModalOpen(true);
   }, []);
   const handleOpenSources = useCallback(() => setIsSourcesOpen(true), []);
   const handleToggleScratchpad = useCallback(() => setIsQuickNotesOpen(open => !open), []);
-  const handleCloseQuickAdd = useCallback(() => setIsQuickAddTaskOpen(false), []);
+  const handleCloseQuickAdd = useCallback(() => setQuickAddDate(undefined), []);
   const handleCloseStarredSites = useCallback(() => setIsStarredSitesOpen(false), []);
   const handleCloseSparkIdea = useCallback(() => setIsSparkIdeaModalOpen(false), []);
   const handleCloseSources = useCallback(() => setIsSourcesOpen(false), []);
   const handleOpenFullTasksFromQuickAdd = useCallback((draft: QuickTaskDraft) => {
     setActiveView('tasks', () => {
-      setIsQuickAddTaskOpen(false);
+      setQuickAddDate(undefined);
       setQuickDraft(draft);
       taskFormTrigger.current = null;
       setCreateTaskRequested(true);
@@ -806,7 +879,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       // N -> Quick Add Task (when not typing in an input)
       if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'n' || e.key === 'N')) {
         e.preventDefault();
-        setIsQuickAddTaskOpen(true);
+        openQuickAdd();
         return;
       }
 
@@ -816,7 +889,10 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         else if (isSparkIdeaModalOpen) setIsSparkIdeaModalOpen(false);
         else if (isQuickNotesOpen) setIsQuickNotesOpen(false);
         else if (activeView === 'settings') closeSettings();
-        else if (!isInput && !taskDetails && !pendingTaskCompletion) setQuietMode(false);
+        else if (!isInput && !taskDetails && !pendingTaskCompletion) {
+          setQuietMode(false);
+          setWorkspaceFocus(false);
+        }
         return;
       }
 
@@ -834,7 +910,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showReflection, isQuickAddTaskOpen, isSparkIdeaModalOpen, activeView, isQuickNotesOpen, suggestionVisible, rankedSuggestions.length, handleNextSuggestion, taskDetails, pendingTaskCompletion, closeSettings]);
+  }, [showReflection, isQuickAddTaskOpen, openQuickAdd, isSparkIdeaModalOpen, activeView, isQuickNotesOpen, suggestionVisible, rankedSuggestions.length, handleNextSuggestion, taskDetails, pendingTaskCompletion, closeSettings]);
 
   const handleAddQuickTask = useCallback((taskData: QuickTaskDraft) => {
     const newNote: QuickNote = {
@@ -844,7 +920,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       createdAt: Date.now(),
       durationMinutes: taskData.durationMinutes || 30,
       priority: taskData.priority || 'medium',
-      deadline: taskData.deadline || undefined,
+      difficulty: taskData.difficulty,
+      deadline: taskData.deadline,
     };
     setAppData((prev) => {
       return { ...prev, quickNotes: [newNote, ...prev.quickNotes] };
@@ -855,6 +932,15 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const handleUpdateNotes = useCallback((update: QuickNote[] | ((notes: QuickNote[]) => QuickNote[])) => {
     setAppData(prev => ({ ...prev, quickNotes: typeof update === 'function' ? update(prev.quickNotes) : update }));
   }, []);
+
+  const { setPeriod } = taskView;
+  const openTaskPeriod = useCallback<TodayProps['onTasks']>(period => {
+    setPeriod(period);
+    setActiveView('tasks');
+  }, [setPeriod, setActiveView]);
+  const addToday = useCallback((text: string) => handleAddQuickTask({
+    text, deadline: formatDateKey(new Date()), durationMinutes: 30, priority: 'medium',
+  }), [handleAddQuickTask]);
 
   const handleUpdateScratchpad = (text: string) => {
     setAppData((prev) => ({ ...prev, scratchpadText: text }));
@@ -868,7 +954,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     };
 
     if (workspace) await cloudSync.clearCloud(nextAppData);
-    else await clearAllLocalDataWithLock(nextAppData);
+    else { await clearAllLocalDataWithLock(nextAppData); discardDraft(); }
     sourcePreferences.clear();
     setSession({ appData: nextAppData, focusTimer: null, selectedFocusTaskId: null, completedFocusTask: null, completionSoundTaskId: null, pendingTaskCompletion: null, completionNotice: null });
   }, [appData.settings, cloudSync, workspace, sourcePreferences.clear]);
@@ -876,6 +962,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
   const handleImportBackup = async (text: string) => {
     const imported = importDataFromJson(text, false);
     if (workspace) {
+      if (imported.planning) throw new Error('Restore this backup in a local workspace to preserve your plan.');
       setAppData(previous => ({
         ...imported,
         settings: { ...imported.settings, openRouter: previous.settings.openRouter },
@@ -883,8 +970,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       return;
     }
     if (!await flushAppDataSaveWithLock() || !await saveAppDataWithLock(imported)) {
-      throw new Error('The workspace could not be replaced safely. Keep your backup file and reload LaunchPAD before trying again.');
+      throw new Error('The workspace could not be replaced safely. Keep your backup file and reload Levier before trying again.');
     }
+    discardDraft();
     setAppData(imported);
   };
 
@@ -913,6 +1001,9 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
     && !hasLedgerEntry(reflectionEconomy, `shortfall:${dayKey}`)
     && reflectionEconomy.commitments.some(commitment => commitment.date === dayKey && commitment.id === viewingTask.id
       && !commitment.completed && !commitment.replacementIds);
+  const canLogWork = viewingTask && !viewingTask.isDone && !viewingTask.pendingReflection &&
+    !reflectionEconomy?.commitments.some(c => c.id === viewingTask.id && !c.replacementIds);
+  const progressTask = partialEntry && appData.quickNotes.find(t => t.id === partialEntry.taskId);
   const viewedTaskCommitment = viewingTask && reflectionEconomy
     ? previewOpenCommitment(reflectionEconomy, viewingTask, dayKey).commitment
     : undefined;
@@ -943,13 +1034,15 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       <MotionConfig reducedMotion="user">
       <IconContext.Provider value={{ size: 20, weight: 'regular', mirrored: false }}>
         <div className="launchpad-shell relative h-dvh flex flex-col overflow-hidden bg-serene-bg-light dark:bg-serene-bg-dark text-serene-text-primary dark:text-serene-text-darkPrimary">
-      {appData.castleEconomy && (
+      {appData.castleEconomy && activeView === 'dashboard' && !quiet && (
         <Suspense fallback={null}>
-          <DashboardCastleBackdrop active={activeView === 'dashboard' && !quiet} />
+          <DashboardCastleBackdrop active />
         </Suspense>
       )}
       {/* Streamlined Header */}
-      {!quiet && <Header
+      {!quiet && <div className={workspaceFocus ? 'workspace-focus-header' : undefined}><Header
+        workspaceFocus={workspaceFocus}
+        onToggleWorkspaceFocus={() => setWorkspaceFocus(value => !value)}
         cashBalanceCents={appData.castleEconomy ? balanceCents(appData.castleEconomy) : undefined}
         showMobileCash
         onOpenTreasury={handleOpenTreasury}
@@ -957,12 +1050,13 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         onOpenStarredSites={handleOpenStarredSites}
         onPrefetchStarredSites={preloadStarredSites}
         onOpenSparkIdea={handleOpenSparkIdea}
+        onPrefetchReading={preloadReading}
         onOpenSettings={openSettings}
         onPrefetchSettings={preloadSettings}
         onNewTask={openNewTask}
         newTaskButtonRef={newTaskButton}
         onOpenScratchpad={handleToggleScratchpad}
-      />}
+      /></div>}
 
       {completionNotice && (
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm">
@@ -982,12 +1076,13 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           </button>
         </div>
       )}
+      {workspace && !startupReconciled && !cloudSync.attention && <p role="status" className="text-center text-xs py-1">Showing saved tasks. Checking for changes…</p>}
       {workspace && cloudSync.attention && (
         <p role="status" className="shrink-0 border-b border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm">{cloudSync.attention}</p>
       )}
       {!workspace && primarySaveStatus === 'failed' && (
         <p role="alert" className="shrink-0 border-b border-rose-300 bg-rose-50 px-4 py-2 text-sm text-rose-950">
-          Your latest changes could not be saved on this device. Export a backup from Settings before closing LaunchPAD.
+          Your latest changes could not be saved on this device. Export a backup from Settings before closing Levier.
         </p>
       )}
       {!workspace && primarySaveStatus === 'saved' && backupStatus === 'stale' && (
@@ -1006,7 +1101,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           <div className="flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-2xl border border-serene-border-light bg-white py-1 pl-4 pr-1 text-sm shadow-lg dark:border-serene-border-dark dark:bg-serene-surface-dark">
             <span role="status">{savedDue
               ? `Task saved · Due ${savedDue.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
-              : 'Saved to Undated'}</span>
+              : 'Task saved'}</span>
             <button className="min-h-11 px-2 font-semibold text-serene-primary dark:text-serene-primary-dark" onClick={() => {
               setSavedTaskId(undefined);
               openTaskDetails(savedTask.id, null);
@@ -1034,7 +1129,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       {/* Main Workspace Layout */}
       <div className="flex-1 flex w-full overflow-hidden relative z-10">
         {/* Sidebar */}
-        {!quiet && <Sidebar
+        {!quiet && <div className={workspaceFocus ? 'workspace-focus-sidebar' : 'contents'}><Sidebar
           isCollapsed={sidebarCollapsed}
           onToggleCollapse={handleToggleSidebar}
           currentView={activeView}
@@ -1043,6 +1138,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           gamification={appData.gamification}
           castleActive={!!appData.castleEconomy}
           suggestionCandidate={currentSuggestion}
+          onPrefetchReading={preloadReading}
+          readingLoading={!recommender && !readingFailed}
           onSourceFeedback={sourcePreferences.mark}
           readingMode={readingMode}
           onReadingModeChange={setReadingMode}
@@ -1053,11 +1150,20 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           onBrowseSources={() => { setDirectoryOpen(true); setIsSparkIdeaModalOpen(true); }}
           onPrefetchTasks={preloadTasks}
           onPrefetchGrowth={preloadGrowth}
-        />}
+        /></div>}
 
         {/* Launchpad Pet */}
-        {petEnabled && !quiet && (
-          <div className="hidden md:contents"><LaunchpadPet dockInRail={(activeView === 'dashboard' || activeView === 'tasks') && sidebarCollapsed} controller={pet} paused={petPaused} onTogglePaused={handleTogglePetPaused} tier={petTier} evolutionLevel={petLevel} castleMessage={castleSceneActive ? castleGuidance[(Number(dayKey.slice(-2)) - 1) % castleGuidance.length] : undefined} /></div>
+        {petEnabled && !quiet && !workspaceFocus && (
+          <Suspense fallback={null}>
+            <div className="hidden md:contents">
+              <LaunchpadPet
+                dockInRail={['dashboard', 'plan', 'tasks', 'settings'].includes(activeView) && sidebarCollapsed}
+                controller={pet} paused={petPaused} onTogglePaused={handleTogglePetPaused}
+                tier={petTier} evolutionLevel={petLevel}
+                castleMessage={castleSceneActive ? castleGuidance[(Number(dayKey.slice(-2)) - 1) % castleGuidance.length] : undefined}
+              />
+            </div>
+          </Suspense>
         )}
 
         {/* Content Area */}
@@ -1080,6 +1186,12 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                 />
               </Suspense>
             </main>
+          ) : activeView === 'plan' ? (
+            <Suspense fallback={<p role="status">Loading plan...</p>}>
+              <Planner data={appData} now={now} cloud={!!workspace} initialView='day'
+                active={[selectedFocusTaskId, resume?.id].filter((id): id is string => !!id)}
+                onEdit={handleOpenTaskEditFromFocus} onAdd={setQuickAddDate} save={savePlan}/>
+            </Suspense>
           ) : activeView === 'growth' ? (
             <motion.main
               key="growth-view"
@@ -1091,6 +1203,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
             >
               <Suspense fallback={<ViewPlaceholder label="Growth" />}>
                 <GrowthMasteryScreen
+                  energy={appData.energy}
+                  onEnergyChange={energy => setAppData(prev => ({ ...prev, energy }))}
                   treasuryRequest={treasuryRequest}
                   onTreasuryOpened={() => setTreasuryRequest(0)}
                   onCastleSceneChange={setCastleSceneActive}
@@ -1134,7 +1248,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               <Suspense fallback={<ViewPlaceholder label="Tasks" />}>
                 <TaskManagementScreen
                   castleEconomy={appData.castleEconomy}
-                  availableMinutes={timeRemaining.totalMinutes}
+                  planningContext={horizon.ctx}
+                  availableMinutes={budget?.available ?? timeRemaining.totalMinutes}
                   castleActive={!!appData.castleEconomy}
                   createTaskRequested={createTaskRequested}
                   requestedFormTrigger={taskFormTrigger.current}
@@ -1144,6 +1259,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                   notes={appData.quickNotes}
                   view={taskView}
                   now={now}
+                  clockFormat={appData.settings.clockFormat}
                   onUpdateNotes={handleUpdateNotes}
                   onViewTask={openTaskDetails}
                   onBackToDashboard={() => {
@@ -1165,20 +1281,28 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               exit="exit"
               className={`launchpad-print-view relative flex-1 h-full min-w-0 overflow-hidden @container ${appData.castleEconomy ? 'dashboard-with-castle' : ''}`}
             >
-              <Today schedule={appData.settings.daySchedule} today={dashboardTodayTasks} all={appData.quickNotes} plan={plan} time={timeRemaining}
+              <TodayView onEnergyChange={energy => setAppData(prev => ({ ...prev, energy }))}
+                onMovePhase={workspace ? undefined : async (id, phase) => {
+                  const plan = appData.planning;
+                  if (!plan || !plan.allocations.some(a => a.taskId === id && a.date === planningDay)) return false;
+                  const allocations = plan.allocations.map(a => a.taskId === id ? { ...a, phase } : a);
+                  const next = applyPlan(appData, {
+                    plan: { ...plan, allocations }, excluded: [], source: sourceKey(appData, now, []),
+                  }, new Date(), []);
+                  return next !== appData && await savePlan(appData, next) === 'saved';
+                }}
+                horizon={horizon} schedule={appData.settings.daySchedule} today={dashboardTodayTasks} all={appData.quickNotes} plan={plan} accepted={appData.planning} onPlan={() => setActiveView('plan')}
+                time={budget ? { ...timeRemaining, totalMinutes: budget.available, formatted: formatMinutesToHours(budget.available),
+                  isDayOff: timeRemaining.isDayOff && !budget.available } : timeRemaining}
                 load={todayTaskLoad} now={now} clock={appData.settings.clockFormat} castle={!!appData.castleEconomy}
                 selected={selectedFocusTaskId} quiet={quiet} onFocus={setQuietMode} resume={resume} onResume={saveResume}
                 onSelect={setSelectedFocusTaskId} onOpen={openTaskDetails} onEdit={handleOpenTaskEditFromFocus}
-                onTasks={period => { taskView.setPeriod(period); setActiveView('tasks'); }}
-                onAdd={() => setIsQuickAddTaskOpen(true)}
-                onToday={text => handleAddQuickTask({ text, deadline: formatDateKey(new Date()), durationMinutes: 30, priority: 'medium' })}
-                onSchedule={id => {
-                  const today = formatDateKey(new Date());
-                  handleUpdateNotes(notes => notes.map(note => note.id === id && !note.isDone && !note.deadline
-                    ? { ...note, deadline: today } : note));
-                  setSavedTaskId(id);
-                }}
+                onTasks={openTaskPeriod} onAdd={openQuickAdd} onToday={addToday}
+                onAdjustToday={text => handleOpenFullTasksFromQuickAdd({
+                  text, deadline: formatDateKey(new Date()), durationMinutes: 30, priority: 'medium',
+                })}
                 onReview={reflectionReady ? openDailyReflection : undefined}
+                onSubtasksChange={(id, subtasks) => setAppData(current => ({ ...current, quickNotes: current.quickNotes.map(task => task.id === id && !task.isDone && !task.pendingReflection ? { ...task, subtasks, durationMinutes: sumSubtaskMinutes(subtasks) ?? task.durationMinutes } : task) }))}
                 onComplete={completeFocusTask} onStep={toggleFocusSubtask} onIdea={handleOpenSparkIdea}
               />
             </motion.main>
@@ -1203,18 +1327,21 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                 exit="exit"
                 className="fixed top-0 bottom-0 right-0 z-50 w-full sm:w-96 shadow-2xl overflow-hidden flex flex-col"
               >
+                <Suspense fallback={<p role="status">Loading scratchpad…</p>}>
                 <QuickNotesWidget
                   scratchpadText={appData.scratchpadText}
                   onUpdateScratchpad={handleUpdateScratchpad}
                   onClose={() => setIsQuickNotesOpen(false)}
                 />
+                </Suspense>
               </motion.aside>
             </>
           )}
         </AnimatePresence>
-      {!quiet && <nav aria-label="Main navigation" className="mobile-navigation relative z-20 grid shrink-0 grid-cols-4 border-t border-serene-border-light bg-transparent px-2 pb-[env(safe-area-inset-bottom)] dark:border-serene-border-dark md:hidden">
+      {!quiet && <nav aria-label="Main navigation" className="mobile-navigation relative z-20 grid shrink-0 grid-cols-5 border-t border-serene-border-light bg-transparent px-2 pb-[env(safe-area-inset-bottom)] dark:border-serene-border-dark md:hidden">
         {([
           ['dashboard', 'Today', House],
+          ['plan', 'Plan', CalendarDots],
           ['tasks', 'Tasks', CheckSquare],
           ['growth', appData.castleEconomy ? 'Castle' : 'Growth', appData.castleEconomy ? CastleTurret : Trophy],
           ['settings', 'Settings', GearSix],
@@ -1232,15 +1359,15 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               if (view === 'settings') openSettings();
               else setActiveView(view);
             }}
-            className="my-1 flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold aria-[current=page]:bg-serene-primary/10 aria-[current=page]:text-serene-primary dark:aria-[current=page]:text-serene-primary-dark"
+            className="my-1 flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-xs"
           >
             <Icon size={22} aria-hidden="true" />
-            {label}
+            <span>{label}</span>
           </button>
         ))}
       </nav>}
 
-      {taskDetails && viewingTask && (
+      {taskDetails && viewingTask && <Suspense fallback={<p role="status">Loading task…</p>}>
         <TaskPreviewPopUp
           castleActive={!!appData.castleEconomy}
           key={viewingTask.id}
@@ -1252,21 +1379,21 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           onClose={() => setTaskDetails(null)}
           onEdit={() => openTaskEdit(viewingTask.id, taskDetails.trigger)}
           onCommitToday={viewedTaskCommitment ? commitViewedTask : undefined}
-          onReflectProgress={canReflectOnViewedTask
+          onReflectProgress={canReflectOnViewedTask || canLogWork
             ? () => {
               setTaskDetails(null);
               setPartialEntry({ taskId: viewingTask.id, date: formatDateKey(new Date()), id: crypto.randomUUID() });
             } : undefined}
         />
-      )}
+      </Suspense>}
 
       {/* On-Demand Spark Focus Idea Modal */}
-      {isSourcesOpen && <PersonalSourcesModal
+      {isSourcesOpen && <Suspense fallback={<p role="status">Loading sources…</p>}><PersonalSourcesModal
         sources={appData.personalSources ?? []}
         onClose={handleCloseSources}
         onSave={handleSavePersonalSource}
         onDelete={handleDeletePersonalSource}
-      />}
+      /></Suspense>}
       <AnimatePresence>
         {isSparkIdeaModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -1304,7 +1431,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               </div>
 
               <ReadingSwitch mode={readingMode} onChange={setReadingMode} />
-              {!directoryOpen && <SmartSuggestionCard
+              {!recommender && <p role="status" className="py-4 text-sm">{readingFailed ? 'Reading suggestions could not load. Reopen to retry.' : 'Loading suggestions…'}</p>}
+              {recommender && !directoryOpen && <SmartSuggestionCard
                 onSourceFeedback={sourcePreferences.mark}
                 candidate={currentSuggestion}
                 onApprove={(c) => {
@@ -1345,24 +1473,32 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
       {/* Starred Sites Collection Modal (Desktop) */}
       <Suspense fallback={null}>
-        <StarredSitesModal
+        {starredVisited && <StarredSitesModal
           isOpen={isStarredSitesOpen}
           items={starredSuggestions}
           onClose={handleCloseStarredSites}
           onUnstar={handleUnstarSuggestion}
           onFollowUp={handleFollowUpStarredSite}
-        />
+        />}
+        {isStarredSitesOpen && followUpDecision && (
+          <BudgetDecision task={followUpDecision.item.title} conflict={followUpDecision.conflict}
+            adjustLabel="Keep starred" confirmLabel="Add anyway"
+            onCancel={() => setFollowUpDecision(undefined)}
+            onConfirm={() => handleFollowUpStarredSite(followUpDecision.item, true)} />
+        )}
       </Suspense>
 
       {/* Quick Add Task Modal */}
       <QuickAddTaskModal
         notes={appData.quickNotes}
-        availableMinutes={timeRemaining.totalMinutes}
+        planningContext={horizon.ctx}
+        availableMinutes={budget?.available ?? timeRemaining.totalMinutes}
         isOpen={isQuickAddTaskOpen}
+        initialDate={quickAddDate}
         onClose={handleCloseQuickAdd}
         onAddTask={handleAddQuickTask}
         onViewExistingTask={id => {
-          setIsQuickAddTaskOpen(false);
+          setQuickAddDate(undefined);
           openTaskDetails(id, newTaskButton.current);
         }}
         onOpenFullTasksView={handleOpenFullTasksFromQuickAdd}
@@ -1371,24 +1507,35 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       {pendingTaskCompletion && (
         <ActualTimeDialog
           tasks={[pendingTaskCompletion.previewTask]}
+          completedAt={pendingTaskCompletion.requestedAt}
           description={appData.settings.dailyReviewRequired === false
-            ? 'Enter the total time spent on this task, including any previously recorded work.'
-            : 'Enter total time, including earlier work. Completion requires 5 reflection answers of at least 150 words each. Leaving the reflection unfinished resets pending tasks.'}
+            ? 'Total time, including earlier work.'
+            : 'Include earlier work. Reflection requires 3 answers of 25+ words each. Unfinished reviews reset pending tasks.'}
           submitLabel="Mark complete"
           onCancel={() => cancelTaskCompletion(pendingTaskCompletion)}
           onSave={minutes => confirmTaskCompletion(pendingTaskCompletion, minutes[pendingTaskCompletion.originalTask.id])}
         />
       )}
-      {partialEntry && partialEntry.minutes === undefined && appData.quickNotes.some(task => task.id === partialEntry.taskId) && (
-        <ActualTimeDialog tasks={appData.quickNotes.filter(task => task.id === partialEntry.taskId).map(task => ({ ...task, actualMinutes: undefined, partialMinutes: undefined, pendingProgress: undefined }))} maxMinutes={525600 - (appData.quickNotes.find(task => task.id === partialEntry.taskId)?.partialMinutes || 0) - (appData.quickNotes.find(task => task.id === partialEntry.taskId)?.pendingProgress ?? []).reduce((sum, entry) => sum + entry.minutes, 0)} description={partialError || (appData.settings.dailyReviewRequired === false ? 'Enter only the additional minutes worked since your last progress entry.' : 'Enter only the additional minutes worked since your last progress entry. Earnings wait for your daily review after today’s tasks are complete.')} onCancel={() => { setPartialEntry(null); setPartialError(undefined); }} onSave={values => {
+      {partialEntry && progressTask && partialEntry.minutes === undefined && (
+        <ActualTimeDialog
+          tasks={[{ ...progressTask, durationMinutes: remainingWork(progressTask) || undefined, actualMinutes: undefined, partialMinutes: undefined, pendingProgress: undefined, workLog: undefined }]}
+          progressBaseline={{ estimate: progressTask.durationMinutes ?? 0, logged: loggedMinutes(progressTask) }}
+          maxMinutes={525600 - loggedMinutes(progressTask)}
+          submitLabel="Save progress"
+          description={partialError || ('Additional time only.' +
+            (appData.settings.dailyReviewRequired !== false && reflectionEconomy?.commitments.some(c => c.id === progressTask.id && c.date === partialEntry.date)
+              ? ' Earnings wait for daily review.' : ''))}
+          onCancel={() => { setPartialEntry(null); setPartialError(undefined); }} onSave={values => {
           const entry = { ...partialEntry, minutes: values[partialEntry.taskId] };
           setPartialError(undefined);
           setPartialSubmission(partialProgressLedgerId(entry.taskId, entry.date, entry.id));
           setAppData(prev => { try { return registerPartialProgress(prev, entry, new Date()); } catch { return prev; } });
         }} />
       )}
+      <Suspense fallback={<p role="status">Loading review…</p>}>
       {showDailyReflection && (
         <TaskClearReflection
+          planRows={reviewRows(appData, formatDateKey(reflectionStartedAt ?? now))}
           mode="daily"
           onClose={() => setShowDailyReflection(false)}
           onSubmit={(questions, answers) => {
@@ -1411,6 +1558,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       )}
       {showReflection && reflectionReady && !showDailyReflection && !partialEntry && !pendingTaskCompletion && !needsActualTime && appData.settings.dailyReviewRequired !== false && (
         <TaskClearReflection
+          planRows={reviewRows(appData, formatDateKey(reflectionStartedAt ?? now))}
           style={appData.settings.confettiStyle}
           error={reflectionError}
           onClose={() => {
@@ -1420,8 +1568,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
             setManualReflectionIds(null);
           }}
           onSubmit={(questions, answers) => {
-            if (questions.length !== 5 || answers.length !== 5
-              || answers.some((answer) => answer.trim().split(/\s+/u).filter(Boolean).length < 150)) return;
+            if (!validReflection(questions, answers)) return;
             const reflectionDate = reflectionStartedAt ?? new Date();
             const submittedAt = new Date();
             const completedTasks = reflectionTasks;
@@ -1442,7 +1589,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           }}
         />
       )}
-      {showReflectionCelebration && <ConfettiOverlay style={appData.settings.confettiStyle} />}
+      </Suspense>
+      {showReflectionCelebration && <Suspense fallback={null}><ConfettiOverlay style={appData.settings.confettiStyle} /></Suspense>}
     </div>
     </IconContext.Provider>
     </MotionConfig>
@@ -1452,11 +1600,11 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
 
 export default function WorkspaceApp() {
   const [workspace, setWorkspace] = useState<CloudWorkspace | null>(null);
-  const [restoring, setRestoring] = useState(true);
   const [recoveryAttempt, setRecoveryAttempt] = useState(0);
   const [pinnedCloudUrl, setPinnedCloudUrl] = useState<string | null>(() => {
     try { return localStorage.getItem(ACTIVE_CLOUD_KEY); } catch { return null; }
   });
+  const [restoring, setRestoring] = useState(() => !!pinnedCloudUrl);
   const [restoreError, setRestoreError] = useState('');
   const switchWorkspace = useCallback(async (next: CloudWorkspace | null) => {
     await flushAppDataSaveWithLock();
@@ -1466,9 +1614,12 @@ export default function WorkspaceApp() {
     } catch {
       // The active workspace can still be used when device storage is unavailable.
     }
+    if (workspace && (!next || workspace.userId !== next.userId || workspace.project.url !== next.project.url)) {
+      stripSyncedSnapshot(workspace);
+    }
     setPinnedCloudUrl(next?.project.url ?? null);
     setWorkspace(next);
-  }, []);
+  }, [workspace]);
   const markCloudPending = useCallback((projectUrl: string) => {
     try { localStorage.setItem(ACTIVE_CLOUD_KEY, projectUrl); } catch { /* Keep the selection for this session. */ }
     setPinnedCloudUrl(projectUrl);
@@ -1480,7 +1631,7 @@ export default function WorkspaceApp() {
   }, []);
 
   useEffect(() => {
-    if (workspace) return;
+    if (workspace || !pinnedCloudUrl) return;
     const controller = new AbortController();
     const { signal } = controller;
     let restoringProject = false;
@@ -1501,7 +1652,7 @@ export default function WorkspaceApp() {
         if (!signal.aborted) {
           const transient = !navigator.onLine || /failed to fetch|network request failed|timeout|timed out/i.test(String(error));
           setRestoreError(transient
-            ? 'Cloud connection unavailable. LaunchPAD will retry when this device reconnects.'
+            ? 'Cloud connection unavailable. Levier will retry when this device reconnects.'
             : error instanceof Error ? error.message : 'Could not open the cloud workspace. Try resuming your session.');
           if (transient && navigator.onLine) retryTimer = window.setTimeout(restore, 12000);
         }
@@ -1523,6 +1674,7 @@ export default function WorkspaceApp() {
     if (!workspace) return;
     const { data: { subscription } } = workspace.client.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || (session && session.user.id !== workspace.userId)) {
+        if (!stripSyncedSnapshot(workspace)) console.warn('Could not clear the synced workspace snapshot.');
         setWorkspace(null);
         setPinnedCloudUrl(workspace.project.url);
       }
@@ -1535,15 +1687,15 @@ export default function WorkspaceApp() {
     try { return { data: loadAppData() }; } catch (error) { return { error }; }
   }, [restoring, workspace, pinnedCloudUrl, recoveryAttempt]);
 
-  if (restoring) return <main className="p-6" role="status">Opening LaunchPAD…</main>;
+  if (restoring) return <main className="p-6" role="status">Opening Levier…</main>;
   if (pinnedCloudUrl && !workspace) return <main className="min-h-screen overflow-y-auto bg-stone-50 p-4 text-stone-900 dark:bg-stone-950 dark:text-stone-100 sm:p-8">
     <div className="mx-auto max-w-3xl rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-800 dark:bg-stone-900">
       <h1 className="mb-4 text-xl font-semibold">Reconnect your cloud workspace</h1>
       {restoreError && <p role="status" className="mb-4 text-sm">{restoreError}</p>}
-      <CloudWorkspaceSettings key={pinnedCloudUrl} workspace={null} onSwitch={switchWorkspace} initialProjectUrl={pinnedCloudUrl} onCloudPending={markCloudPending} />
+      <Suspense fallback={<p role="status">Loading connection settings…</p>}><CloudWorkspaceSettings key={pinnedCloudUrl} workspace={null} onSwitch={switchWorkspace} initialProjectUrl={pinnedCloudUrl} onCloudPending={markCloudPending} /></Suspense>
     </div>
   </main>;
-  if (localLoad && 'error' in localLoad) return <StorageRecovery hasRollingBackup={localLoad.error instanceof StorageRecoveryError && !!localLoad.error.backup} onRecovered={() => setRecoveryAttempt(value => value + 1)} />;
+  if (localLoad && 'error' in localLoad) return <Suspense fallback={<p role="status">Loading recovery…</p>}><StorageRecovery hasRollingBackup={localLoad.error instanceof StorageRecoveryError && !!localLoad.error.backup} onRecovered={() => setRecoveryAttempt(value => value + 1)} /></Suspense>;
   const key = workspace ? `${workspace.project.url}:${workspace.userId}` : 'local';
   return <App key={key} workspace={workspace} initialLocalData={localLoad?.data} onSwitchWorkspace={switchWorkspace} onCloudPending={markCloudPending} />;
 }

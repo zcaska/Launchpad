@@ -8,6 +8,13 @@ export function formatLocalYMD(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+export function newTaskDate(now: Date, selected?: string) {
+  const today = formatLocalYMD(now);
+  const tomorrow = formatLocalYMD(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+  const date = selected && selected >= today ? selected : today;
+  return { today, tomorrow, date };
+}
+
 function joinDeadlineParts(date: string, time: string): string {
   if (date && time) return `${date} ${time}`;
   return date || time;

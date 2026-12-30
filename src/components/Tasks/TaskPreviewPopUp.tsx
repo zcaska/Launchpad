@@ -2,6 +2,7 @@ import { useId, type RefObject } from 'react';
 import { CheckCircle, Circle, PencilSimple, NoteBlank, X } from '@phosphor-icons/react';
 import type { QuickNote } from '../../types';
 import { formatElapsed } from '../../utils/focusTimer';
+import { loggedMinutes, remaining } from '../../utils/planning/rules';
 import { sumSubtaskMinutes } from '../../utils/estimatedDuration';
 import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
 import { formatTaskCountdown, parseTaskDeadline } from '../../utils/taskUrgency';
@@ -91,6 +92,12 @@ export function TaskPreviewPopUp({
                 <dd className="font-semibold tabular-nums">{formatEventDuration(task.actualMinutes)}</dd>
               </div>
             )}
+            {!task.isDone && loggedMinutes(task) > 0 && (
+              <div>
+                <dt className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">Progress</dt>
+                <dd className="font-semibold tabular-nums">{formatEventDuration(loggedMinutes(task))} logged · {remaining(task) ? formatEventDuration(remaining(task)) + ' left' : 'Update estimate'}</dd>
+              </div>
+            )}
             {task.timeSpentSeconds != null && task.actualMinutes == null && (
               <div>
                 <dt className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">Time logged</dt>
@@ -156,7 +163,7 @@ export function TaskPreviewPopUp({
 
         <footer className="task-preview__footer flex shrink-0 flex-wrap justify-end gap-2 p-2.5 sm:px-5">
           {onCommitToday && <button type="button" onClick={onCommitToday} className="mr-auto min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Commit for today</button>}
-          {onReflectProgress && <button type="button" onClick={onReflectProgress} className="mr-auto min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Reflect on progress</button>}
+          {onReflectProgress && <button type="button" onClick={onReflectProgress} className="mr-auto min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Log progress</button>}
           <button type="button" onClick={onClose} className="min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Close</button>
           <button type="button" onClick={onEdit} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-serene-primary px-3 text-sm font-semibold text-white hover:bg-serene-primary-hover">
             <PencilSimple size={16} aria-hidden="true" /> Edit task

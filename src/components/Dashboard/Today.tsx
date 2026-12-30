@@ -1,20 +1,40 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookmarkSimple, CalendarBlank, Check, CheckCircle, Circle, Clock, Compass, Flag, List, Money, NotePencil, PencilSimple, Play, Plus, Scan, Target, Tray, X } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, BookmarkSimple, CalendarBlank, Check, CheckCircle, Info, Clock, Compass, Flag, List, Money, NotePencil, PencilSimple, Play, Plus, Scan, Target, X } from '@phosphor-icons/react';
 import type { DaySchedule, QuickNote } from '../../types';
 import { formatEventTime } from '../../utils/textFormatting';
 import { formatMinutesToHours, type DayTimeRemaining, type TaskLoadSummary } from '../../utils/timeBudget';
+import { EnergyCheckIn } from './EnergyCheckIn';
+import { phaseTitle, planningMinute } from '../../utils/planning/phaseClock';
+import { dayBlocks } from '../../utils/planning/phases';
+import { dateKey, type EnergyEntry, type Phase, type Planning } from '../../utils/planning/types';
+import { remaining as workLeft } from '../../utils/planning/rules';
 import { parseDeadline } from '../../utils/taskDeadline';
 import { orderFocusTasks } from '../../utils/taskUrgency';
 import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
 import type { TaskPeriod } from '../../utils/taskPeriod';
 import type { collectLooseEnds } from './focusPlan';
-import { TaskLinks } from '../Tasks/TaskLinks';
+import { TaskLinkCatalogue } from '../Tasks/TaskLinkCatalogue';
+import { FocusSubtasksDialog } from './FocusSubtasksDialog';
 import { ViewPlaceholder } from './DayPlan';
+import TimeHorizon, { type HorizonProps } from '../Plan/TimeHorizon';
+import { todayFlow } from '../../utils/planning/todayFlow';
+import { remainingMeetings } from '../../utils/planning/horizon';
+import { clock as slotClock } from '../Plan/format';
+import { TodayAgenda } from './TodayAgenda';
+import { DayStrip } from '../Plan/DayStrip';
+import { BudgetDecision } from '../Tasks/BudgetDecision';
+import { taskPlanningConflict } from '../Tasks/taskPlanning';
+import type { ScheduleConflict } from '../../utils/planning/conflict';
 
 const Radar = lazy(() => import('./CommitmentRadarWidget').then(m => ({ default: m.CommitmentRadarWidget })));
 type Resume = { id: string; cue: string };
 export type TodayProps = {
+  horizon?: Pick<HorizonProps, 'ctx' | 'budget'>;
   today: QuickNote[];
+  accepted?: Planning;
+  onEnergyChange?: (entries: EnergyEntry[]) => void;
+  onMovePhase?: (id: string, phase: Phase) => Promise<boolean>;
+  onPlan?: () => void;
   all: QuickNote[];
   plan: ReturnType<typeof collectLooseEnds>;
   schedule?: DaySchedule;
@@ -34,9 +54,10 @@ export type TodayProps = {
   onTasks: (period: TaskPeriod) => void;
   onAdd: () => void;
   onToday: (title: string) => void;
-  onSchedule: (id: string) => void;
+  onAdjustToday?: (title: string) => void;
   onComplete: (task: QuickNote) => void;
   onStep: (id: string, step: string) => void;
+  onSubtasksChange?: (id: string, subtasks: NonNullable<QuickNote['subtasks']>) => void;
   onReview?: () => void;
   onIdea: () => void;
 };
@@ -53,10 +74,11 @@ function segmentColor(priority: QuickNote['priority'] | undefined, indexInPriori
   return palette[indexInPriority % palette.length];
 }
 
-function Capacity({ time, load, tasks, activeId, onSelect, onTasks }: Pick<TodayProps, 'time' | 'load' | 'onTasks' | 'onSelect'> & {
+function Capacity({ time, load, tasks, activeId, onSelect, onTasks, onPlan }: Pick<TodayProps, 'time' | 'load' | 'onTasks' | 'onSelect' | 'onPlan'> & {
   tasks: QuickNote[];
   activeId?: string;
 }) {
+  const minutes = workLeft;
   const free = time.totalMinutes - load.pendingMinutes;
   const over = free < 0;
   const scaleTotal = Math.max(time.totalMinutes, load.pendingMinutes, 1);
@@ -65,8 +87,8 @@ function Capacity({ time, load, tasks, activeId, onSelect, onTasks }: Pick<Today
   const MAX_INDIVIDUAL = tasks.length <= 5 ? tasks.length : 4;
   const visibleTasks = tasks.slice(0, MAX_INDIVIDUAL);
   const overflowTasks = tasks.slice(MAX_INDIVIDUAL);
-  const overflowMinutes = overflowTasks.reduce((sum, t) => sum + (t.durationMinutes || 30), 0);
-  const taskMinutesSum = tasks.reduce((sum, t) => sum + (t.durationMinutes || 30), 0);
+  const overflowMinutes = overflowTasks.reduce((sum, t) => sum + minutes(t), 0);
+  const taskMinutesSum = tasks.reduce((sum, t) => sum + minutes(t), 0);
   const extraMinutes = Math.max(0, load.pendingMinutes - taskMinutesSum);
 
   const priorityCounts: Record<string, number> = {};
@@ -84,7 +106,7 @@ function Capacity({ time, load, tasks, activeId, onSelect, onTasks }: Pick<Today
     return {
       key: t.id,
       label: t.text,
-      minutes: t.durationMinutes || 30,
+      minutes: minutes(t),
       color: segmentColor(t.priority, count),
       taskId: t.id,
       isActive: t.id === activeId,
@@ -108,12 +130,12 @@ function Capacity({ time, load, tasks, activeId, onSelect, onTasks }: Pick<Today
     });
   }
 
-  return <section className="lp-capacity" aria-label="Time budget">
-    <h3><Clock size={20} />Time budget</h3>
+  return <section className="lp-capacity" data-over={over} aria-label="Time budget">
+    <h3><Clock size={20} weight="duotone" />Time budget</h3>
     {time.isDayOff && <p className="text-xs">Today is a day off. You can change workdays in Settings.</p>}
     <div className="lp-net"><strong>{formatMinutesToHours(Math.abs(free))}</strong> {over ? 'over budget' : 'to spare'}</div>
 
-    <div className="lp-meter-wrap">
+    {segments.length > 0 && <div className="lp-meter-wrap">
       <div className="lp-meter" role="group" aria-label="Planned task durations compared to available time">
         {segments.map(seg => {
           const width = Math.max(0, (seg.minutes / scaleTotal) * 100);
@@ -150,7 +172,7 @@ function Capacity({ time, load, tasks, activeId, onSelect, onTasks }: Pick<Today
           aria-hidden="true"
         />
       )}
-    </div>
+    </div>}
 
     {segments.length > 0 && (
       <ul className="lp-breakdown" aria-label="Task time breakdown">
@@ -175,31 +197,23 @@ function Capacity({ time, load, tasks, activeId, onSelect, onTasks }: Pick<Today
       <div><dt>Work planned</dt><dd>{load.formattedPending}</dd></div>
       <div><dt>Time available</dt><dd>{time.formatted}</dd></div>
     </dl>
-    {over && <button className="lp-link" onClick={() => onTasks('Today')}>Review today’s plan <ArrowRight /></button>}
+    {over && <button className="lp-link" onClick={onPlan ?? (() => onTasks('Today'))}>Review today’s plan <ArrowRight /></button>}
   </section>;
 }
 
-function Capture({onToday, onAdd, text, setText, time}: Pick<TodayProps, 'onToday'|'onAdd'|'time'> & {
+function Capture({onToday, onAdd, text, setText}: Pick<TodayProps, 'onToday'|'onAdd'> & {
   text: string;
   setText: (value: string) => void;
 }) {
-  const submitted = useRef(false);
   return <form className="lp-capture" onSubmit={e => {
     e.preventDefault();
-    if (text.trim() && !submitted.current) {
-      submitted.current = true;
-      onToday(text.trim());
-      setText('');
-    }
+    if (text.trim()) onToday(text.trim());
   }}>
-    <label htmlFor="lp-first">Due today · 30 min estimate</label>
-    <div><input id="lp-first" value={text} onChange={e => { submitted.current = false; setText(e.target.value); }} placeholder="Write a task" required />
+    <label className="sr-only" htmlFor="lp-first">Task name</label>
+    <div><input id="lp-first" value={text} onChange={e => setText(e.target.value)} placeholder="Write a task" required />
       <button className="lp-primary" disabled={!text.trim()}>Add to today <ArrowRight size={17} /></button>
     </div>
-    {text.trim() && time.totalMinutes < 30 && <small role="status">
-      {time.isDayOff ? 'Today is a day off.' : `This puts you ${30 - time.totalMinutes} min over today’s budget.`} You can still add it.
-    </small>}
-    {!text && <button type="button" className="lp-text" onClick={onAdd}>Choose a different date or duration</button>}
+    <button type="button" className="lp-text" onClick={onAdd}><CalendarBlank/>Today <Clock/>30 min <PencilSimple/></button>
   </form>;
 }
 
@@ -229,31 +243,66 @@ export function Today(p: TodayProps) {
   const {now, today, all, plan, load, quiet, selected, resume, onSelect, onFocus, onTasks, onOpen} = p;
   const [radar, setRadar] = useState(false);
   const [draft, setDraft] = useState('');
+  const [decision, setDecision] = useState<{ conflict: ScheduleConflict; title: string }>();
+  function saveToday(title: string) {
+    setDecision(undefined);
+    p.onToday(title);
+    setDraft('');
+  }
+  function checkToday(title: string) {
+    const now = new Date();
+    const conflict = taskPlanningConflict({
+      text: title, deadline: dateKey(now), durationMinutes: 30, priority: 'medium',
+    }, p.all, now, p.time.totalMinutes, undefined, p.accepted ? p.horizon?.ctx : undefined);
+    if (conflict) setDecision({ conflict, title });
+    else saveToday(title);
+  }
   const [expanded, setExpanded] = useState(false);
   const [checklist, setChecklist] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const ranked = useMemo(() => orderFocusTasks(today, now), [today, now]);
-  const active = ranked.find(t => t.id === selected) ?? ranked.find(t => t.id === resume?.id) ?? ranked[0];
-  const task = active ?? plan.candidate;
+  const ranked = useMemo(() => p.accepted ? today.filter(t => !t.isDone) : orderFocusTasks(today, now), [today, now, p.accepted]);
+  const {active, queue, earlier, current, date: planDate, phaseOf, move} = todayFlow(ranked, now, selected, resume?.id, p.horizon);
+  const placed = new Set(p.accepted?.allocations.filter(a => a.date === planDate).map(a => a.taskId));
+  const outside = p.accepted ? ranked.filter(t => !placed.has(t.id)) : [];
+  const meetings = p.horizon ? remainingMeetings(p.horizon.ctx) : [];
+  const meeting = meetings[0];
+  const minute = p.schedule ? planningMinute(now, p.schedule) : now.getHours() * 60 + now.getMinutes();
+  const inMeeting = meeting && meeting.start <= minute;
+  const agenda = p.horizon && meeting ? <TodayAgenda {...p.horizon} onPlan={p.onPlan}/> : undefined;
+  const later = !active && queue.length > 0;
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState(false);
+  async function moveTo(id: string, target: Phase) {
+    if (!p.onMovePhase || moving) return;
+    setMoving(true);
+    try { setMoveError(!await p.onMovePhase(id, target)); }
+    catch { setMoveError(true); }
+    finally { setMoving(false); }
+  }
+  const dueLabel = (date: Date) => dateKey(date) === dateKey(now) ? formatEventTime(date,p.clock)
+    : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const phaseLabel = current && (!active || !phaseOf.has(active.id) || phaseOf.get(active.id)?.active)
+    ? phaseTitle(current.id) + ' until ' + formatEventTime(slotClock(current.end % 1440), p.clock)
+    : undefined;
+  const task = active ?? (ranked.length || meeting ? undefined : plan.candidate);
   const step = active?.subtasks?.find(s => !s.isDone);
   const rest = active?.subtasks?.filter(s => !s.isDone).length ?? 0;
   const cue = active && resume?.id === active.id ? resume.cue : '';
   const due = task && parseDeadline(task.deadline, now);
   const remaining = due ? due.getTime() - now.getTime() : Infinity;
-  const duration = task?.durationMinutes || 30;
+  const duration = task ? workLeft(task) : 30;
   const cash = task && p.castle && formatTaskCashEstimate(task, now);
-  const queue = ranked.filter(t => t.id !== active?.id);
   const done = today.filter(t => t.isDone);
   const upcoming = useMemo(() => {
     if (ranked.length > 1) return [];
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     return all.flatMap(t => {
-      if (t.isDone) return [];
+      if (t.isDone || ranked.some(item => item.id === t.id)) return [];
       const date = parseDeadline(t.deadline, now);
       return date && date >= tomorrow ? [{task:t, date}] : [];
     }).sort((a,b) => +a.date - +b.date).slice(0,3);
-  }, [all, now, ranked.length]);
+  }, [all, now, ranked]);
   useEffect(() => { setChecklist(false); }, [active?.id]);
   function returnToTop() {
     scroll.current?.scrollTo({top: 0});
@@ -261,7 +310,14 @@ export function Today(p: TodayProps) {
   }
   function choose(id: string) { onSelect(id); returnToTop(); }
   const awaitingReview = done.some(item => item.pendingReflection);
-  const title = task?.text ?? (awaitingReview ? 'Daily review pending' : done.length ? 'All done for today' : 'What’s first today?');
+  const waiting = !task && (ranked.length > 0 || !!meeting);
+  const featuredMeeting = !task && (inMeeting || (!later && !earlier.length)) ? meeting : undefined;
+  const title = task?.text ?? (inMeeting ? meeting.title : later ? queue[0].text : earlier.length ? 'Still open from earlier' : meeting?.title ?? (awaitingReview ? 'Daily review pending' : done.length ? 'All done for today' : 'What’s first today?'));
+  const waitingLabel = inMeeting ? 'Now · until ' + formatEventTime(slotClock(meeting.end % 1440), p.clock)
+    : later ? 'Next up in ' + phaseTitle(phaseOf.get(queue[0].id)?.id)
+    : earlier.length ? 'Choose when to continue'
+    : meeting ? (meeting.start - minute <= 10 ? 'In ' + (meeting.start - minute) + 'm · ' : 'Next at ') +
+      formatEventTime(slotClock(meeting.start % 1440), p.clock) : '';
   return <div className="lp-today" ref={scroll} data-quiet={quiet}>
     <div className="lp-inner">
       <div className="lp-datebar">
@@ -269,30 +325,54 @@ export function Today(p: TodayProps) {
           <div className="lp-date"><h2>Today</h2><span>{now.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}</span></div>}
         {quiet ? <button className="lp-link" onClick={p.onAdd}><Plus size={18}/>Capture a task</button> :
           <div className="lp-switch" role="group" aria-label="Dashboard view">
-            <button aria-pressed={!radar} onClick={() => setRadar(false)}><List size={18}/>Plan</button>
+            <button aria-pressed={!radar} onClick={() => setRadar(false)}><List size={18}/>Queue</button>
             <button aria-pressed={radar} onClick={() => setRadar(true)}><Scan size={18}/>Radar</button>
           </div>}
       </div>
-      {!quiet && radar ? <Suspense fallback={<ViewPlaceholder label="Radar"/>}>
-        <Radar schedule={p.schedule} tasks={all} todayBufferMinutes={p.time.totalMinutes - load.pendingMinutes}
+      {!quiet && radar ? <>
+        {agenda}
+        <Suspense fallback={<ViewPlaceholder label="Radar"/>}>
+        <Radar schedule={p.schedule} tasks={all} todayBufferMinutes={p.time.totalMinutes - load.pendingMinutes} todayConflicts={p.horizon?.budget.conflicts ?? 0} planningContext={p.accepted && p.horizon?.ctx}
           onPreviewTask={onOpen} onSelectTask={onSelect} onOpenTasks={() => onTasks('All time')}/>
-      </Suspense> : <>
+        </Suspense>
+      </> : <>
         <section className="lp-hero" aria-label="Current focus">
           <div className="lp-sky" aria-hidden="true"/>
+          <div className="lp-hero-toolbar">
+            {active && <div className="lp-card-controls">
+              <button type="button" aria-label="Task details" title="Task details" onClick={e => onOpen(active.id,e.currentTarget)}><Info aria-hidden="true" /></button>
+              <button type="button" aria-label="Edit task" title="Edit task" onClick={() => p.onEdit(active)}><PencilSimple aria-hidden="true" /></button>
+            </div>}
+          </div>
           <div className="lp-story">
             <div className="lp-kicker">
-              {cue ? <BookmarkSimple weight="fill"/> : done.length && !task ? <CheckCircle/> : <Target/>}
-              {cue ? 'Pick up where you left off' : quiet ? 'In focus' : active ? 'Your focus' : task ? (due ? 'Past due' : 'From undated tasks') : awaitingReview ? 'Tasks finished' : done.length ? 'Plan complete' : 'A clear day'}
+              {cue ? <BookmarkSimple weight="fill"/> : waiting ? <Clock/> : done.length && !task ? <CheckCircle/> : <Target/>}
+              {waiting ? waitingLabel : cue ? 'Pick up where you left off' : quiet ? 'In focus' : active ? phaseLabel ?? 'Your focus'
+                : task ? 'Past due' : awaitingReview ? 'Tasks finished' : done.length ? 'Plan complete' : phaseLabel ?? 'A clear day'}
             </div>
             <h2 ref={heading} tabIndex={-1} aria-live="polite">{title}</h2>
             {task && <div className="lp-meta">
               <span title="Estimated duration"><b aria-hidden="true">≈</b><span className="sr-only">Estimated duration </span>{formatMinutesToHours(duration)}</span>
-              {due && <span data-late={remaining <= duration*60000}><CalendarBlank/>{remaining < 0 ? 'Past due' : 'Due'} {active ? formatEventTime(due,p.clock) : due.toLocaleDateString(undefined,{day:'numeric',month:'short'})}</span>}
+              {due && <span data-late={remaining <= duration*60000}><CalendarBlank/>{remaining < 0 ? 'Past due' : 'Due'} {task.deadline === dateKey(now) ? 'today' : active ? dueLabel(due) : due.toLocaleDateString(undefined,{day:'numeric',month:'short'})}</span>}
               {task.priority && <span><Flag aria-hidden="true"/><span className="sr-only">Priority </span>{task.priority[0].toUpperCase()+task.priority.slice(1)}</span>}
               {cash && <span className="lp-reward" title="Estimated reward"><Money weight="duotone" aria-hidden="true"/><span className="sr-only">Estimated reward </span>{cash}</span>}
             </div>}
+            {current && !quiet && !!current.tasks.length &&
+              (current.tasks.length > 1 || current.tasks[0].id !== active?.id || current.planned > current.available) &&
+              <button type="button" className="lp-phase-load"
+              data-over={current.planned > current.available} onClick={p.onPlan}>
+              {phaseTitle(current.id)} workload &middot; {formatMinutesToHours(current.planned)}
+              {current.planned > current.available && ' \u00b7 ' + formatMinutesToHours(current.planned-current.available) + ' over'}
+              <ArrowRight size={16}/>
+            </button>}
             {cue && <div className="lp-cue"><span>{cue}</span><button aria-label="Clear return note" onClick={() => p.onResume(null)}><X size={17}/></button></div>}
-            {step && (quiet || !cue) && <div className="lp-next"><strong>Next step</strong> {step.text}</div>}
+            {active && ((step && (quiet || !cue)) || !!active.subtasks?.length) && <div className="lp-next">
+              <strong>{step ? 'Next step' : 'Subtasks'}</strong>
+              <div className="lp-next-line">
+                {step && (quiet || !cue) && <span>{step.text}</span>}
+                <button type="button" aria-label={`Manage subtasks, ${rest} remaining`} title="Manage subtasks" onClick={() => setChecklist(true)}><List aria-hidden="true" />{rest}</button>
+              </div>
+            </div>}
             {active ? <>
               <div className="lp-actions">
                 {quiet ? <button className="lp-primary" onClick={() => step ? p.onStep(active.id,step.id) : p.onComplete(active)}>
@@ -303,54 +383,93 @@ export function Today(p: TodayProps) {
                 {quiet && <ReturnNote key={active.id} task={active} resume={resume} onResume={p.onResume} onFocus={onFocus}/>}
               </div>
             </> : task ? <div className="lp-actions">
-              <button className="lp-primary" onClick={() => task.deadline ? p.onEdit(task) : p.onSchedule(task.id)}>
-                <CalendarBlank/>{task.deadline ? 'Review deadline' : 'Set due today'}</button>
+              <button className="lp-primary" onClick={() => p.onEdit(task)}>
+                <CalendarBlank/>Review deadline</button>
               <button className="lp-text" onClick={e => onOpen(task.id,e.currentTarget)}>View task <ArrowRight/></button>
+            </div> : waiting ? <div className="lp-actions">
+              <button className="lp-primary" onClick={p.onPlan}><CalendarBlank/>Open day</button>
+              {awaitingReview && p.onReview && <button className="lp-text" onClick={p.onReview}>Review tasks</button>}
             </div> : done.length ? <div className="lp-actions">
               {awaitingReview && p.onReview
                 ? <button className="lp-primary" onClick={p.onReview}><NotePencil/>Review tasks</button>
                 : <button className="lp-primary" onClick={p.onIdea}><Compass/>Explore an idea</button>}
               <button className="lp-text" onClick={p.onAdd}><Plus/>New task</button>
-            </div> : <Capture onToday={p.onToday} onAdd={p.onAdd} text={draft} setText={setDraft} time={p.time}/>}
+            </div> : <Capture onToday={checkToday} onAdd={() => draft.trim() && p.onAdjustToday ? p.onAdjustToday(draft.trim()) : p.onAdd()} text={draft} setText={setDraft}/>}
           </div>
         </section>
-        {active && <div className="lp-tools">
-          <button onClick={e => onOpen(active.id,e.currentTarget)}><NotePencil/>Task details</button>
-          <button onClick={() => p.onEdit(active)}><PencilSimple/>Edit</button>
-          {!!active.subtasks?.length && <button aria-expanded={checklist} onClick={() => setChecklist(!checklist)}><List/>Steps {active.subtasks.length-rest}/{active.subtasks.length}</button>}
-          <TaskLinks links={active.attachedUrls} variant="plain" />
+        {p.horizon && <TimeHorizon key={JSON.stringify([active?.id, quiet])}
+          {...p.horizon} task={active} focusing={quiet} agenda={quiet ? undefined : agenda}
+          featuredMeetingId={featuredMeeting?.id} />}
+        {!quiet && (earlier.length > 0 || move || moveError) && <section className="lp-phase-changes" aria-label="Phase changes">
+          {moveError && <p role="alert">Could not save this move. Check your plan and try again.</p>}
+          {earlier.length > 0 && (active || later || inMeeting) && <h3>Still open</h3>}
+          {earlier.map(t => <div key={t.id}>
+            <button type="button" onClick={() => choose(t.id)}>{t.text}
+              <small>{phaseTitle(phaseOf.get(t.id)?.id)} &middot; {formatMinutesToHours(workLeft(t))}</small>
+            </button>
+            {current && p.onMovePhase ? <button type="button" className="lp-link" disabled={moving}
+              onClick={() => moveTo(t.id,current.id)}>Move to {phaseTitle(current.id)}</button> :
+              <button type="button" className="lp-link" onClick={p.onPlan}>Open day</button>}
+          </div>)}
+          {move && p.onMovePhase && <div>
+            <span>{move.task.id === active?.id ? 'Prefer to do this later?' : move.task.text}</span>
+            <button type="button" className="lp-link" disabled={moving}
+              onClick={() => moveTo(move.task.id,move.target)}>Move to {phaseTitle(move.target)}</button>
+          </div>}
+        </section>}
+        {(active || (!quiet && current && p.onEnergyChange)) && <div className="lp-tools">
+          {active && <>
+          <TaskLinkCatalogue key={active.id} links={active.attachedUrls} />
+          </>}
+        {!quiet && current && p.onEnergyChange && <EnergyCheckIn key={planDate + current.id}
+          phase={current.id} date={planDate} entries={p.horizon?.ctx.data.energy ?? []} onChange={p.onEnergyChange}/>}
         </div>}
-        {checklist && active?.subtasks?.map(s => <button className="lp-step" key={s.id} aria-pressed={s.isDone} onClick={() => p.onStep(active.id,s.id)}>
-          {s.isDone ? <CheckCircle weight="fill"/> : <Circle/>}<span className="flex-1 text-left">{s.text}</span>
-          {s.durationMinutes ? <small className="ml-auto tabular-nums text-xs opacity-75">{formatMinutesToHours(s.durationMinutes)}</small> : null}</button>)}
+        {checklist && active && p.onSubtasksChange && <FocusSubtasksDialog key={active.id} task={active}
+          onSave={subtasks => p.onSubtasksChange?.(active.id, subtasks)} onClose={() => setChecklist(false)} />}
+
         {!quiet && <div className="lp-deck">
           <section className="lp-queue" aria-label="Day plan">
-            <div className="lp-section-title"><h3>{queue.length ? 'Up next' : upcoming.length ? 'Coming up' : 'Today’s list'}</h3>
+            <div className="lp-section-title"><h3>{later ? 'Later today' : queue.length ? 'Up next' : upcoming.length ? 'Coming up' : 'Today’s plan'}</h3>
               <button className="lp-link" onClick={() => onTasks('All time')}>All tasks <ArrowRight size={16}/></button>
             </div>
+            {!!outside.length && <button className="lp-link" onClick={p.onPlan}>
+              Due or overdue outside your plan ({outside.length}) <ArrowRight size={16}/>
+            </button>}
             {queue.slice(0,expanded ? undefined : 3).map(t => {
               const date = parseDeadline(t.deadline,now);
               return <button key={t.id} className="lp-row" aria-label={'Focus on '+t.text} onClick={() => choose(t.id)}>
                 <span className="lp-dot" data-level={t.priority}/><span>{t.text}</span>
-                <small>{formatMinutesToHours(t.durationMinutes || 30)}</small><time>{date && formatEventTime(date,p.clock)}</time><ArrowRight size={17}/>
+                <small>{formatMinutesToHours(workLeft(t))}</small><time>{date && t.deadline?.includes(':') ? dueLabel(date) : phaseTitle(phaseOf.get(t.id)?.id)}</time><ArrowRight size={17}/>
               </button>;
             })}
             {queue.length > 3 && <button className="lp-link" onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'Show '+(queue.length-3)+' more'}</button>}
             {!queue.length && upcoming.map(({task:t,date}) => <button className="lp-row" key={t.id} onClick={e => onOpen(t.id,e.currentTarget)}>
-              <span className="lp-dot" data-level={t.priority}/><span>{t.text}</span><small>{formatMinutesToHours(t.durationMinutes || 30)}</small>
+              <span className="lp-dot" data-level={t.priority}/><span>{t.text}</span><small>{formatMinutesToHours(workLeft(t))}</small>
               <time>{date.toLocaleDateString(undefined,{day:'numeric',month:'short'})}</time><ArrowRight size={17}/>
             </button>)}
-            {!queue.length && !upcoming.length && <p className="lp-hint">{active ? 'This is your only task due today.' : done.length ? 'Nothing else due today.' : 'Tasks you schedule for today will appear here.'}</p>}
+            {!queue.length && !upcoming.length && !earlier.length && p.horizon && p.onPlan &&
+              <button type="button" className="lp-day-preview" onClick={p.onPlan}>
+                <DayStrip schedule={p.horizon.ctx.data.settings.daySchedule} format={p.clock}
+                  events={dayBlocks(p.horizon.ctx,planDate)}
+                  budget={p.horizon.budget} now={now}/>
+                <span><CalendarBlank size={18}/>Open day</span>
+              </button>}
             <div className="lp-links">
-              <button className="lp-link" onClick={p.onAdd}><Plus size={18}/>Add task</button>
-              {!!plan.undated && <button className="lp-link" onClick={() => onTasks('Undated')}><Tray size={18}/>Undated ({plan.undated})</button>}
+              {(task || waiting || !!done.length || !!upcoming.length) && <button className="lp-link" onClick={p.onAdd}><Plus size={18}/>Add task</button>}
               {!!plan.overdue && <button className="lp-link" onClick={() => onTasks('All time')}>{plan.overdue} past due</button>}
             </div>
             {!!done.length && <details><summary>Completed today ({done.length})</summary>{done.map(t => <button className="lp-step" key={t.id} onClick={e => onOpen(t.id,e.currentTarget)}><CheckCircle/>{t.text}</button>)}</details>}
           </section>
-          <Capacity time={p.time} load={load} tasks={ranked} activeId={active?.id} onSelect={choose} onTasks={onTasks}/>
+          <Capacity onPlan={p.onPlan} time={p.time} load={load} tasks={ranked} activeId={active?.id} onSelect={choose} onTasks={onTasks}/>
         </div>}
       </>}
+      {decision && <BudgetDecision task={decision.title} conflict={decision.conflict} confirmLabel="Add anyway"
+        onCancel={() => setDecision(undefined)}
+        onAdjust={() => {
+          setDecision(undefined);
+          p.onAdjustToday?.(decision.title);
+        }}
+        onConfirm={() => saveToday(decision.title)} />}
     </div>
   </div>;
 }

@@ -18,7 +18,7 @@
   min-width: 0;
   color: var(--cp-text);
   background: var(--lp-bg, #0c151a);
-  font-family: var(--font-launchpad, 'Poppins', system-ui, sans-serif);
+  font-family: var(--font-launchpad, system-ui, sans-serif);
 }
 .cp-header {
   display: flex;
@@ -256,3 +256,30 @@
   .cp-financial { grid-template-columns: 1fr; padding: 8px 12px; }
   .cp-fin-item { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; }
 }
+
+/* Castle actions disclose over the scene, preserving its available height. */
+.cp-header { position: relative; z-index: 5; flex-direction: row; flex-wrap: nowrap; }
+.cp-title-row { min-width: 0; flex: 1; }
+.cp-title-group { min-width: 0; }
+.cp-menu { position: relative; flex: none; }
+.cp-menu-toggle { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--cp-border); border-radius: 15px; color: var(--cp-text); background: var(--cp-slate); cursor: pointer; transition: background 180ms ease, border-color 180ms ease; }
+.cp-menu-toggle:hover { border-color: var(--cp-muted); }
+.cp-menu-toggle:focus-visible, .cp-menu-panel .cp-btn:focus-visible { outline: 2px solid var(--cp-emerald); outline-offset: 3px; }
+.cp-menu-icon { position: relative; width: 22px; height: 18px; }
+.cp-menu-icon span { position: absolute; left: 0; width: 22px; height: 2px; border-radius: 2px; background: currentColor; transition: transform 250ms cubic-bezier(.22,1,.36,1), opacity 160ms ease, width 250ms ease; }
+.cp-menu-icon span:nth-child(1) { top: 0; }
+.cp-menu-icon span:nth-child(2) { top: 8px; width: 16px; }
+.cp-menu-icon span:nth-child(3) { top: 16px; }
+.cp-menu-toggle[aria-expanded="true"] .cp-menu-icon span:nth-child(1) { transform: translateY(8px) rotate(45deg); }
+.cp-menu-toggle[aria-expanded="true"] .cp-menu-icon span:nth-child(2) { opacity: 0; transform: translateX(6px); }
+.cp-menu-toggle[aria-expanded="true"] .cp-menu-icon span:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
+.cp-menu-panel { position: absolute; right: 0; top: calc(100% + 12px); width: min(280px, calc(100vw - 28px)); max-height: min(440px, calc(100dvh - 190px)); overflow-y: auto; padding: 8px; display: grid; gap: 3px; background: var(--cp-card); border: 1px solid var(--cp-border); border-radius: 18px; box-shadow: 0 18px 45px #0006; transform-origin: top right; opacity: 0; visibility: hidden; transform: translateY(-8px) scale(.97); transition: opacity 170ms ease, transform 200ms cubic-bezier(.22,1,.36,1), visibility 0s linear 200ms; }
+.cp-menu-panel[data-open="true"] { opacity: 1; visibility: visible; transform: translateY(0) scale(1); transition-delay: 0s; }
+.cp-header .cp-menu-panel .cp-btn { justify-content: flex-start; min-height: 46px; padding: 10px 14px; font-size: .875rem; border-radius: 11px; }
+.cp-menu-panel .cp-btn:hover { background: var(--cp-slate); }
+@media (prefers-reduced-motion: reduce) {
+  .cp-menu-panel, .cp-menu-icon span, .cp-menu-toggle { transition: none; }
+}
+
+.cp-menu-panel > [data-guide-id] { display: flex; }
+.cp-menu-panel > [data-guide-id] > .cp-btn { width: 100%; }

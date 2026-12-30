@@ -162,8 +162,9 @@ export const DEFAULT_SEED_DATA: AppData = {
     confettiStyle: 'cascade',
     pet: { enabled: true },
     daySchedule: {
-      startHour: 9,
+      startHour: 6,
       endHour: 22,
+      phaseStarts: [660, 960, 1200],
       workDays: [1, 2, 3, 4, 5],
     },
     openRouter: {

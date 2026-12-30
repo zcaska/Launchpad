@@ -27,6 +27,8 @@ export interface CloudWorkspace {
   email?: string;
   initial: CloudRecord;
   cacheBaseline?: string | null;
+  // A verified account opened a complete local snapshot; sync must reconcile it.
+  openedFromCache?: boolean;
 }
 
 export function editCloudRecord(local: CloudRecord, data: AppData): CloudRecord {
@@ -96,6 +98,7 @@ export const DEFAULT_CLOUD_PROJECT: CloudProject = {
 export const CLOUD_PROJECTS_KEY = 'launchpad_cloud_projects_v1';
 export const ACTIVE_CLOUD_KEY = 'launchpad_active_cloud_v1';
 const TABLE = 'launchpad_workspaces';
+export const PLANNING_CLOUD_HOLD = 'Planning is available in the local workspace only. Shared planning is paused until older cloud clients can preserve plans safely. Export this copy before switching workspaces.';
 
 export function validateCloudProject(name: string, address: string, key: string): CloudProject {
   const url = new URL(address.trim());
@@ -143,8 +146,9 @@ function cloudSettings(settings: AppData['settings']) {
 export function cloudData(data: AppData) {
   const { lastBackupTimestamp: _backup, ...gamification } = data.gamification;
   // A pre-retention client must not settle days whose detail was compacted.
-  const syncFormat = data.castleEconomy?.ledgerArchive ? 3 : 2;
+  const syncFormat = data.planning ? 4 : data.castleEconomy?.ledgerArchive ? 3 : 2;
   return {
+    ...(data.planning ? { planning: data.planning } : {}),
     syncFormat, version: data.version, quickNotes: data.quickNotes,
     castleEconomy: data.castleEconomy ?? null, reflections: data.reflections ?? [],
     growthHistory: data.growthHistory, dailyFocus: data.dailyFocus, gamification,
@@ -160,6 +164,7 @@ function hasCompleteCloudScope(snapshot: StoredSnapshot) {
 
 function deviceFields(data: AppData) {
   return {
+    energy: data.energy,
     settings: data.settings, scratchpadText: data.scratchpadText, folders: data.folders,
     links: data.links, learnedPreferences: data.learnedPreferences,
     starredSuggestions: data.starredSuggestions ?? [],
@@ -197,16 +202,16 @@ export function readCloudCache(project: CloudProject, userId: string): CloudReco
   }
 }
 
-function decodeCloudCache(raw: string | null): CloudRecord | null {
+function decodeCloudCache(raw: string | null, parsed?: CloudRecord & { cacheFormat?: number; device?: ReturnType<typeof deviceFields> }): CloudRecord | null {
   if (!raw) return null;
   try {
-    const record: CloudRecord & { cacheFormat?: number; device?: ReturnType<typeof deviceFields> } = JSON.parse(raw);
+    const record = parsed ?? JSON.parse(raw) as CloudRecord & { cacheFormat?: number; device?: ReturnType<typeof deviceFields> };
     if (record.cacheFormat === 3 && !record.dirty && record.device) {
       const data = sanitizeAppData(withDeviceFields(DEFAULT_SEED_DATA, record.device), false);
       return { data, revision: record.revision, dirty: false };
     }
     const data = decodeDeviceData(record.data);
-    const legacyCache = record.cacheFormat !== 2;
+    const legacyCache = record.cacheFormat !== 2 && record.cacheFormat !== 4;
     if (legacyCache) record.reviewLegacyScope = true;
     // Loading can repair older snapshots. A retry of the repaired payload
     // needs a fresh token just like an edit made by the user.
@@ -220,13 +225,36 @@ function decodeCloudCache(raw: string | null): CloudRecord | null {
 }
 
 function serializeCache(record: CloudRecord) {
-  if (!record.dirty && !record.reviewLegacyScope) {
-    return JSON.stringify({ cacheFormat: 3, revision: record.revision, dirty: false, device: deviceFields(record.data) });
-  }
-  return JSON.stringify({ ...record, cacheFormat: 2 });
+  return JSON.stringify({ ...record, cacheFormat: record.reviewLegacyScope ? 2 : 4 });
+}
+
+/** Device-only and repaired/legacy records cannot supply authoritative startup data. */
+export function readStartupCloudCache(raw: string | null): CloudRecord | null {
+  if (!raw) return null;
+  try {
+    const stored = JSON.parse(raw);
+    if (stored.cacheFormat !== 4 || stored.dirty !== false || typeof stored.revision !== 'string'
+      || !stored.revision || stored.pendingRevision || stored.previousPendingRevisions?.length || stored.reviewLegacyScope) return null;
+    const record = decodeCloudCache(raw, stored);
+    return record && !record.reviewLegacyScope && sameSharedData(record.data, stored.data) ? record : null;
+  } catch { return null; }
 }
 
 const cloudDraftPrefix = (workspace: CloudWorkspace) => `${cacheKey(workspace.project, workspace.userId)}:conflict:`;
+const stoppedCacheWriters = new WeakSet<CloudWorkspace>();
+
+/** Drop downloaded shared data on sign-out without discarding pending recovery. */
+export function stripSyncedSnapshot(workspace: CloudWorkspace): boolean {
+  stoppedCacheWriters.add(workspace);
+  try {
+    const key = cacheKey(workspace.project, workspace.userId);
+    const record = decodeCloudCache(localStorage.getItem(key));
+    if (record && !record.dirty && !record.reviewLegacyScope) {
+      localStorage.setItem(key, JSON.stringify({ cacheFormat: 3, revision: record.revision, dirty: false, device: deviceFields(record.data) }));
+    }
+    return true;
+  } catch { return false; }
+}
 export function archiveCloudCopy(workspace: CloudWorkspace, data: AppData) {
   return writeStorageDraft(createStorageDraftKey(cloudDraftPrefix(workspace)), data);
 }
@@ -276,14 +304,17 @@ export function createCloudCacheWriter(workspace: CloudWorkspace) {
   let mergedDeviceData: AppData | undefined;
   let replacingDeviceData = false;
   let hasDraft = false;
+  let lastSavedRecord: CloudRecord | undefined;
   const preserve = (record: CloudRecord): 'conflict' | 'failed' => {
     const saved = writeStorageDraft(draftKey, record.data);
     hasDraft ||= saved;
     return saved ? 'conflict' : 'failed';
   };
   const save = (record: CloudRecord): 'saved' | 'conflict' | 'failed' => {
+    if (stoppedCacheWriters.has(workspace)) return record.dirty ? preserve(record) : 'saved';
     try {
       const latest = localStorage.getItem(key);
+      if (record === lastSavedRecord && latest === baseline) return 'saved';
       let serialized = serializeCache(record);
       if (baseline === undefined) baseline = latest;
       // Another tab can update the device cache without changing the cloud
@@ -321,6 +352,7 @@ export function createCloudCacheWriter(workspace: CloudWorkspace) {
         baseline = serialized;
         savedDeviceData = record.data;
         savedRevision = record.revision;
+        lastSavedRecord = record;
         if (hasDraft) {
           removeCloudConflictDraft(workspace, draftKey);
           hasDraft = false;
@@ -393,6 +425,9 @@ export async function readCloudRecord(client: SupabaseClient, userId: string, un
   if (!data) return null;
   validateSnapshot(data.snapshot);
   const snapshot = data.snapshot;
+  // Client-only CAS cannot stop a legacy client dropping an unknown field.
+  // Hold shared planning until a server-enforced capability gate is deployed.
+  if ('planning' in snapshot || snapshot.syncFormat === 4) throw new Error(PLANNING_CLOUD_HOLD);
   if (snapshot.syncFormat !== undefined && (!hasCompleteCloudScope(snapshot)
     || !('castleEconomy' in snapshot) || !Array.isArray(snapshot.reflections)
     || !snapshot.dailyFocus || !snapshot.gamification || !snapshot.growthHistory)) {
@@ -414,6 +449,7 @@ export function applyRemoteData(device: AppData, remote: RemoteRecord): CloudRec
   const snapshot = remote.snapshot;
   const data: AppData = {
     ...device, quickNotes: shared.quickNotes,
+    planning: device.planning,
     castleEconomy: 'castleEconomy' in snapshot ? shared.castleEconomy ?? undefined : device.castleEconomy,
     reflections: 'reflections' in snapshot ? shared.reflections : device.reflections,
     personalSources: 'personalSources' in snapshot ? shared.personalSources : device.personalSources,
@@ -443,6 +479,7 @@ export function migrateCloudScope(local: CloudRecord, remote: RemoteRecord): Clo
 }
 
 export function initialCloudRecord(remote: RemoteRecord | null, copyLocal?: AppData): CloudRecord {
+  if (copyLocal?.planning) throw new Error(PLANNING_CLOUD_HOLD);
   let settings = DEFAULT_SEED_DATA.settings;
   try {
     const device = copyLocal ?? loadAppData(false);
@@ -474,11 +511,12 @@ export function reconcileCloudStartup(workspace: CloudWorkspace, remote: RemoteR
   return { ...applyRemoteData(cached.data, remote), dirty: !hasCompleteCloudScope(remote.snapshot) };
 }
 
-export async function openCloudWorkspace(project: CloudProject, { importGuest = false, signal }: {
+export async function openCloudWorkspace(project: CloudProject, { importGuest = false, signal, client: providedClient }: {
   importGuest?: boolean;
   signal?: AbortSignal;
+  client?: SupabaseClient;
 } = {}): Promise<CloudWorkspace | null> {
-  const client = await getCloudClient(project);
+  const client = providedClient ?? await getCloudClient(project);
   const { data: { session }, error } = await client.auth.getSession();
   signal?.throwIfAborted();
   if (error) throw error;
@@ -492,8 +530,37 @@ export async function openCloudWorkspace(project: CloudProject, { importGuest = 
   } catch { /* A blocked browser can still open its cloud account. */ }
   let cacheBaseline: string | null = null;
   try { cacheBaseline = localStorage.getItem(cacheKey(project, userId)); } catch { /* Online use can continue. */ }
+  const startupCandidate = !pendingImport ? readStartupCloudCache(cacheBaseline) : null;
+  if (startupCandidate) {
+    // getSession alone reads untrusted persisted identity. Verify this token
+    // before exposing account-scoped data, then check for sign-out/account races.
+    const verified = await client.auth.getUser(session.access_token);
+    signal?.throwIfAborted();
+    if (verified.error) throw verified.error;
+    const latestSession = await client.auth.getSession();
+    signal?.throwIfAborted();
+    if (latestSession.error) throw latestSession.error;
+    if (!latestSession.data.session) return null;
+    if (verified.data.user?.id !== userId || latestSession.data.session.user.id !== userId) {
+      throw new Error('The signed-in account changed while opening this workspace. Try again.');
+    }
+    const candidateBaseline = cacheBaseline;
+    try { cacheBaseline = localStorage.getItem(cacheKey(project, userId)); } catch { cacheBaseline = null; }
+    const cached = cacheBaseline === candidateBaseline ? startupCandidate : readStartupCloudCache(cacheBaseline);
+    if (cached) return {
+      project, client, userId, email: verified.data.user.email,
+      initial: cached, cacheBaseline, openedFromCache: true,
+    };
+  }
   const remote = await readCloudRecord(client, userId);
   signal?.throwIfAborted();
+  const latestSession = await client.auth.getSession();
+  signal?.throwIfAborted();
+  if (latestSession.error) throw latestSession.error;
+  if (!latestSession.data.session) return null;
+  if (latestSession.data.session.user.id !== userId) {
+    throw new Error('The signed-in account changed while opening this workspace. Try again.');
+  }
   // A different tab may have saved preferences while the network was slow.
   // Only adopt a newer clean cache for the exact snapshot we just fetched.
   if (remote) {
@@ -527,6 +594,7 @@ export async function openCloudWorkspace(project: CloudProject, { importGuest = 
 
 // Compare-and-swap prevents stale devices from overwriting newer edits.
 export async function writeCloudRecord(workspace: CloudWorkspace, record: CloudRecord, nextRevision: string, base?: RemoteRecord | null) {
+  if (record.data.planning || base?.data.planning || (base && 'planning' in base.snapshot)) throw new Error(PLANNING_CLOUD_HOLD);
   if (base && record.revision !== base.revision) return false;
   return writeSnapshot(workspace, cloudData(record.data), record.revision, nextRevision);
 }
@@ -549,6 +617,7 @@ export async function clearCloudWorkspaceData(
   clearedData: AppData,
   currentRevision?: string | null
 ): Promise<CloudRecord> {
+  if (clearedData.planning) throw new Error(PLANNING_CLOUD_HOLD);
   const nextRevision = crypto.randomUUID();
   const base = await readCloudRecord(workspace.client, workspace.userId);
   if (currentRevision !== undefined && currentRevision !== (base?.revision ?? null)) {

@@ -2,6 +2,7 @@ import type { AppData, QuickNote } from '../types';
 import { findReflectionCommitment, hasLedgerEntry, partialProgressLedgerId, recordReflectedProgress, registerReflectedTasks, type CastleEconomy } from './castleEconomy';
 import { formatDateKey, recordTaskCompletion } from './gamification';
 import { tasksDueToday } from './taskPeriod';
+import { loggedMinutes } from './planning/rules';
 
 function localDay(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -93,9 +94,11 @@ export function resetReflectionTasks(notes: QuickNote[], now: Date, economy?: Ca
   return changed ? next : notes;
 }
 
-function validReflection(questions: string[], answers: string[]): boolean {
-  return questions.length === 5 && answers.length === 5
-    && answers.every(answer => answer.trim().split(/\s+/u).filter(Boolean).length >= 150);
+export const REFLECTION_QUESTION_COUNT = 3;
+export const REFLECTION_MIN_WORDS = 25;
+export function validReflection(questions: string[], answers: string[]): boolean {
+  return questions.length === REFLECTION_QUESTION_COUNT && answers.length === REFLECTION_QUESTION_COUNT
+    && answers.every(answer => answer.trim().split(/\s+/u).filter(Boolean).length >= REFLECTION_MIN_WORDS);
 }
 
 function isOpenDay(economy: CastleEconomy, day: string): boolean {
@@ -179,15 +182,25 @@ export function applyPartialTaskReflection(data: AppData, entry: { taskId: strin
 
 export function registerPartialProgress(data: AppData, entry: { taskId: string; date: string; id: string; minutes: number }, submittedAt: Date, review?: { questions: string[]; answers: string[] }): AppData {
   const task = data.quickNotes.find(item => item.id === entry.taskId);
-  if (!task || task.isDone || task.pendingReflection || !data.castleEconomy || !Number.isSafeInteger(entry.minutes) || entry.minutes <= 0) return data;
+  if (!task || task.isDone || task.pendingReflection || !Number.isSafeInteger(entry.minutes) || entry.minutes <= 0 || entry.minutes > 525600) return data;
+  const entryDate = new Date(`${entry.date}T00:00:00`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || Number.isNaN(entryDate.getTime()) || localDay(entryDate) !== entry.date) return data;
+  const submittedDay = formatDateKey(submittedAt);
+  if (entry.date > submittedDay || !entry.id) return data;
+  const taskHasCommitment = (data.castleEconomy?.commitments ?? []).some(item => item.id === task.id && !item.replacementIds);
+  if (!taskHasCommitment) {
+    if (task.workLog?.some(item => item.id === entry.id && item.date === entry.date)) return data;
+    if (loggedMinutes(task) + entry.minutes > 525600) throw new Error('Partial time exceeds the remaining supported final total');
+    return { ...data, quickNotes: data.quickNotes.map(item => item.id === task.id
+      ? { ...item, workLog: [...(item.workLog ?? []), { id: entry.id, date: entry.date, minutes: entry.minutes }] } : item) };
+  }
+  if (!data.castleEconomy) return data;
   const ledgerId = partialProgressLedgerId(entry.taskId, entry.date, entry.id);
   if (hasLedgerEntry(data.castleEconomy, ledgerId)) return data;
   if (task.pendingProgress?.some(item => item.id === entry.id && item.date === entry.date)) return data;
-  const totalMinutes = (task.partialMinutes || 0) + (task.pendingProgress ?? []).reduce((sum, item) => sum + item.minutes, 0) + entry.minutes;
-  if (totalMinutes > 525600) throw new Error('Partial time exceeds the remaining supported final total');
-  const submittedDay = formatDateKey(submittedAt);
-  if (entry.date > submittedDay) return data;
-  if (!entry.id || !data.castleEconomy.commitments.some(item => item.id === task.id && item.date === entry.date && !item.completed && !item.replacementIds)) return data;
+  if (loggedMinutes(task) + entry.minutes > 525600) throw new Error('Partial time exceeds the remaining supported final total');
+  if (!data.castleEconomy.commitments.some(item => item.id === task.id && item.date === entry.date && !item.completed && !item.replacementIds)) return data;
+  const castleTotalMinutes = (task.partialMinutes || 0) + (task.pendingProgress ?? []).reduce((sum, item) => sum + item.minutes, 0) + entry.minutes;
   if (data.settings.dailyReviewRequired !== false) {
     return { ...data, quickNotes: data.quickNotes.map(item => item.id === task.id
       ? { ...item, pendingProgress: [...(item.pendingProgress ?? []), { id: entry.id, date: entry.date, minutes: entry.minutes }] } : item) };
@@ -196,12 +209,12 @@ export function registerPartialProgress(data: AppData, entry: { taskId: string; 
   const released = releasePendingProgress(data, submittedAt, [task.id]);
   const paidTask = released.quickNotes.find(item => item.id === task.id)!;
   const postingDay = reflectionCreditDay(released.castleEconomy!, entry.date, submittedDay);
-  const castleEconomy = recordReflectedProgress(released.castleEconomy!, paidTask, entry.date, entry.id, totalMinutes, postingDay);
+  const castleEconomy = recordReflectedProgress(released.castleEconomy!, paidTask, entry.date, entry.id, castleTotalMinutes, postingDay);
   return {
     ...released,
     castleEconomy,
     quickNotes: released.quickNotes.map(item => item.id === task.id
-      ? { ...item, partialMinutes: totalMinutes }
+      ? { ...item, partialMinutes: castleTotalMinutes }
       : item),
     ...(review ? { reflections: [...(data.reflections || []), {
       date: submittedAt.toISOString(), questions: [...review.questions], answers: [...review.answers], taskTitles: [task.text],

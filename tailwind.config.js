@@ -30,8 +30,8 @@ export default {
             hover: '#125347',
             light: '#3e655b',
             soft: '#e6f3ef',
-            dark: '#87e0c6',
-            darkHover: '#6ee7b7',
+            dark: 'var(--lp-link)',
+            darkHover: '#b2dfd1',
           },
           secondary: {
             DEFAULT: '#416279',
@@ -42,9 +42,9 @@ export default {
             primary: '#162b32',
             secondary: '#51646c',
             muted: '#51646c',
-            darkPrimary: '#eff6f5',
-            darkSecondary: '#c7d7d8',
-            darkMuted: '#aababe',
+            darkPrimary: 'rgb(var(--serene-text-dark) / <alpha-value>)',
+            darkSecondary: 'rgb(var(--serene-text-dark-secondary) / <alpha-value>)',
+            darkMuted: 'rgb(var(--serene-text-dark-muted) / <alpha-value>)',
           },
           accent: {
             amber: '#d97706',

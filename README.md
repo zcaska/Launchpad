@@ -1,10 +1,10 @@
 <div align="center">
 
-# LaunchPAD
+# Levier
 
 **Turn distracted tabs into intentional action.**
 
-A local-first personal focus workspace, time-budget radar, and virtual-stake accountability system — built to stand alone as your daily command center or act as the redirect landing page for site blockers like **Time Snatch**.
+*Levier* (French for *lever* / *advantage*) is a local-first personal focus workspace, time-budget radar, and virtual-stake accountability system — built to stand alone as your daily command center or act as the redirect landing page for site blockers like **Time Snatch**.
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
@@ -16,11 +16,11 @@ A local-first personal focus workspace, time-budget radar, and virtual-stake acc
 
 ---
 
-## Why LaunchPAD?
+## Why Levier?
 
-Most productivity apps expect you to already be disciplined enough to open them. **LaunchPAD meets you at the exact moment your attention slips.**
+Most productivity apps expect you to already be disciplined enough to open them. **Levier meets you at the exact moment your attention slips.**
 
-Originally created as a calm redirect destination when a site blocker intercepts distracting sites, LaunchPAD has grown into a full productivity space that answers three questions the instant you land on it:
+Originally created as a calm redirect destination when a site blocker intercepts distracting sites, Levier has grown into a full productivity space that answers three questions the instant you land on it:
 
 1. **What matters right now?** — *Primary Focus* surfaces your highest-urgency task with countdowns, subtasks, and a built-in focus timer.
 2. **Do I actually have time for this?** — *Time Budget* compares your remaining hours before cutoff against your pending workload so you stop overbooking.
@@ -81,7 +81,7 @@ npm run preview
 
 ### Using as a Site-Blocker Redirect
 1. Deploy `dist/` to GitHub Pages (configured via `.github/workflows/deploy.yml`) or any static HTTPS host.
-2. Point your site blocker (such as **Time Snatch**) to your deployed LaunchPAD URL.
+2. Point your site blocker (such as **Time Snatch**) to your deployed Levier URL.
 3. Every blocked distraction now drops you straight into your **Primary Focus** and **Time Budget**.
 
 ---

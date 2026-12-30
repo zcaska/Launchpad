@@ -79,8 +79,13 @@ export function addMonthsInclusive(start: Date, months: number): Date {
 
 /** Default local range for a period: Today = now, Weekly = Mon–Sun, Monthly = calendar month.
  *  The monthly end is built directly from year/month+1/1 so Jan 31 never rolls into March. */
-export function defaultPeriodRange(period: TaskPeriod, now: Date): DateRange {
-  const today = startOfLocalDay(now);
+function planningMidnight(now: Date, endHour: number) {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  return addDays(now, minutes < Math.round(endHour * 60) - 1440 ? -1 : 0);
+}
+
+export function defaultPeriodRange(period: TaskPeriod, now: Date, endHour = 24): DateRange {
+  const today = planningMidnight(now, endHour);
   if (period === 'Weekly') {
     const start = mondayOf(today);
     return { start, end: addDays(start, 7) };
@@ -103,7 +108,7 @@ export function getTaskPeriod(
   schedule: { startHour: number; endHour: number; workDays?: number[] },
   range?: DateRange
 ): PeriodResult {
-  const requested = range ?? defaultPeriodRange(period, now);
+  const requested = range ?? defaultPeriodRange(period, now, schedule.endHour);
   const start = startOfLocalDay(requested.start);
   const end = startOfLocalDay(requested.end);
 
@@ -112,11 +117,11 @@ export function getTaskPeriod(
 
   let availableMinutes = 0;
   if (valid) {
-    const today = startOfLocalDay(now);
+    const today = planningMidnight(now, schedule.endHour);
     let day = start < today ? today : start;
     while (day < end) {
       availableMinutes += calculateDayTimeRemaining(
-        day < now ? now : day, schedule.startHour, schedule.endHour, schedule.workDays
+        +day === +today ? now : new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(schedule.startHour * 60)), schedule.startHour, schedule.endHour, schedule.workDays
       ).totalMinutes;
       day = addDays(day, 1);
     }
@@ -129,8 +134,12 @@ export function tasksInPeriod(
   notes: QuickNote[],
   period: TaskPeriod,
   now: Date,
-  range: { start: Date; end: Date }
+  range: { start: Date; end: Date },
+  endHour = 24,
 ): QuickNote[] {
+  const offset = Math.max(0, Math.round(endHour * 60) - 1440);
+  const start = new Date(range.start).setMinutes(offset);
+  const end = new Date(range.end).setMinutes(offset);
   return notes.filter((task) => {
     if (period === 'All time') return true;
     const due = parsePeriodDeadline(task.deadline, now);
@@ -138,7 +147,7 @@ export function tasksInPeriod(
     // Date-scoped views: only tasks due inside [start, end). No undated tasks,
     // no carry-forward of overdue work from outside the range, completion ignored.
     if (!due) return false;
-    return due >= range.start && due < range.end;
+    return +due >= start && +due < end;
   });
 }
 

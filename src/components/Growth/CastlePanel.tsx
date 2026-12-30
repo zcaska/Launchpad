@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, ShoppingBag, Wallet, X, CastleTurret, CheckCircle, MapPin, LockSimple, Coins } from '@phosphor-icons/react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChartLineUp, Lightning, CalendarCheck, ArrowLeft, BookOpen, ShoppingBag, Wallet, X, CastleTurret, CheckCircle, MapPin, LockSimple, Coins } from '@phosphor-icons/react';
 import { CastleScene, type CastleInspection } from './CastleScene';
 import { CastlePartPreview } from './CastlePartPreview';
 import {
@@ -16,7 +16,7 @@ import { GuideTarget } from '../Common/GuideTarget';
 const money = (cents: number) => `${cents < 0 ? '−' : ''}$${(Math.abs(cents) / 100).toFixed(2)}`;
 type District = BlueprintPart['district'];
 type Category = BlueprintPart['category'] | 'all';
-type CastleDialog = 'store' | 'accountability' | 'ledger';
+type CastleDialog = 'store' | 'accountability' | 'ledger' | 'energy';
 export type CastleOperation = (current: CastleEconomy) => CastleEconomy;
 const categories: { id: Category; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'monument', label: 'Monuments' },
@@ -146,7 +146,7 @@ export function CastleStore({ economy, today, onBuy, onSelect, initialPiece }: {
 
 export function CastlePanel({
   economy, today, currentStreak = 0, onBack, onEarlierGrowth, onChange,
-  onDailyReview, treasuryRequest = 0, onTreasuryOpened,
+  onDailyReview, treasuryRequest = 0, onTreasuryOpened, energyContent,
 }: {
   economy: CastleEconomy;
   today: string;
@@ -157,7 +157,12 @@ export function CastlePanel({
   onDailyReview?: () => void;
   treasuryRequest?: number;
   onTreasuryOpened?: () => void;
+  energyContent?: ReactNode;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
   const [error, setError] = useState('');
   const [selectedPiece, setSelectedPiece] = useState<string>();
   const [inspection, setInspection] = useState<CastleInspection>();
@@ -172,6 +177,25 @@ export function CastlePanel({
       onTreasuryOpened?.();
     }
   }, [treasuryRequest, onTreasuryOpened]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const outside = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [menuOpen]);
 
   const owned = useMemo(() => getOwnedBlueprintIds(economy), [economy]);
   const ownedIds = useMemo(() => [...owned], [owned]);
@@ -255,26 +279,28 @@ export function CastlePanel({
               <span className="cp-mini-meter"><span style={{width:`${completion}%`}} /></span>
             </div>
           </div>
-          <GuideTarget id="castle.store" className="cp-store-mobile" hoverLabel="Construction store">
-            {storeButton}
-          </GuideTarget>
         </div>
-        <nav className="cp-actions" aria-label="Castle actions">
-          <button type="button" className="cp-btn" aria-haspopup="dialog" onClick={() => openDialog('accountability')}>
-            <Wallet size={18} aria-hidden="true" /> Accountability
+        <div className="cp-menu" ref={menuRef} onBlur={event => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setMenuOpen(false);
+        }}>
+          <button ref={menuButton} type="button" className="cp-menu-toggle"
+            aria-label={menuOpen ? 'Close castle menu' : 'Open castle menu'}
+            aria-expanded={menuOpen} aria-controls={menuId}
+            onClick={() => setMenuOpen(value => !value)}>
+            <span className="cp-menu-icon" aria-hidden="true"><span /><span /><span /></span>
           </button>
-          <button type="button" className="cp-btn" aria-haspopup="dialog" onClick={() => openDialog('ledger')}>
-            <BookOpen size={18} aria-hidden="true" /> Ledger
-          </button>
-          {onDailyReview && (
-            <GuideTarget id="castle.reflection" hoverLabel="Daily review">
-              <button type="button" className="cp-btn" aria-haspopup="dialog" onClick={onDailyReview}>Daily review</button>
-            </GuideTarget>
-          )}
-          <GuideTarget id="castle.store" className="cp-store-desktop" hoverLabel="Construction store">
-            {storeButton}
-          </GuideTarget>
-        </nav>
+          <nav id={menuId} className="cp-menu-panel" aria-label="Castle actions" inert={!menuOpen}
+            data-open={menuOpen} onClick={event => {
+              if ((event.target as HTMLElement).closest('button')) { setMenuOpen(false); menuButton.current?.focus(); }
+            }}>
+            <GuideTarget id="castle.store" hoverLabel="Construction store">{storeButton}</GuideTarget>
+            {onEarlierGrowth && <button type="button" className="cp-btn" onClick={onEarlierGrowth}><ChartLineUp size={18} aria-hidden="true" /> XP Progress</button>}
+            {energyContent && <button type="button" className="cp-btn" aria-haspopup="dialog" onClick={() => openDialog('energy')}><Lightning size={18} aria-hidden="true" /> Energy</button>}
+            <button type="button" className="cp-btn" aria-haspopup="dialog" onClick={() => openDialog('accountability')}><Wallet size={18} aria-hidden="true" /> Accountability</button>
+            <button type="button" className="cp-btn" aria-haspopup="dialog" onClick={() => openDialog('ledger')}><BookOpen size={18} aria-hidden="true" /> Ledger</button>
+            {onDailyReview && <GuideTarget id="castle.reflection" hoverLabel="Daily review"><button type="button" className="cp-btn" onClick={onDailyReview}><CalendarCheck size={18} aria-hidden="true" /> Daily review</button></GuideTarget>}
+          </nav>
+        </div>
       </header>
 
       <div className="cp-hero-scene" ref={sceneRef} tabIndex={-1} role="region" aria-label="Castle view">
@@ -289,13 +315,14 @@ export function CastlePanel({
           <header className="cp-dialog-header">
             <div>
               <h2 id={dialogTitleId}>
-                {activeDialog === 'store' ? <CastleTurret /> : activeDialog === 'ledger' ? <BookOpen /> : <Wallet />}{activeDialog === 'store' ? 'Construction store' : activeDialog === 'ledger' ? 'Ledger' : 'Accountability'}</h2>
+                {activeDialog === 'store' ? <CastleTurret /> : activeDialog === 'ledger' ? <BookOpen /> : activeDialog === 'accountability' ? <Wallet /> : null}{activeDialog === 'store' ? 'Construction store' : activeDialog === 'ledger' ? 'Ledger' : activeDialog === 'energy' ? 'Energy' : 'Accountability'}</h2>
               {activeDialog === 'store' && <p className="cp-muted">Available <strong className="cp-money-cash">{money(balance)}</strong> &middot; {progress.ownedCount} of {total} built</p>}
             </div>
             <button type="button" className="cp-btn cp-close" onClick={closeDialog} aria-label="Close window"><X size={20} /></button>
           </header>
           {error && <p role="alert" className="cp-error">{error}</p>}
           <div className="cp-dialog-body">
+            {activeDialog === 'energy' && energyContent}
             {activeDialog === 'store' && (
               <CastleStore economy={economy} today={today} initialPiece={selectedPiece} onBuy={buy} onSelect={inspect} />
             )}
@@ -347,7 +374,6 @@ export function CastlePanel({
                   {!mission.claimed && <button type="button" className="cp-btn cp-btn-emerald cp-work-action" disabled={!todayIsOpen || !missionProgress.ready} onClick={() => changeToday(current => claimMission(current, mission.id, today))}>Claim {money(mission.bonusCents)}</button>}
                 </section>
               )}
-              {onEarlierGrowth && <button type="button" className="cp-btn" onClick={onEarlierGrowth}>View earlier XP progress</button>}
             </>}
             {activeDialog === 'ledger' && <>
               <div className="cp-balance"><span>Current balance</span><strong>{money(balance)}</strong></div>

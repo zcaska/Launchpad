@@ -4,7 +4,7 @@ import { formatDateKey } from './gamification';
 import { toggleTaskInList, toggleSubtaskInList } from './taskUrgency';
 
 type EditorFields = Pick<QuickNote,
-  'text' | 'description' | 'durationMinutes' | 'priority' | 'deadline' | 'attachedUrls' | 'subtasks'
+  'text' | 'description' | 'durationMinutes' | 'difficulty' | 'priority' | 'deadline' | 'attachedUrls' | 'subtasks'
 >;
 
 export type TaskAction =

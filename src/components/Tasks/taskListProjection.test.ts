@@ -75,11 +75,11 @@ function rowIds(
   return [...pending, ...completed].map(({ task }) => task.id);
 }
 
-function badgeFor(projection: Projection, id: string) {
+function badgeFor(projection: Projection, id: string, format?: '12h' | '24h') {
   const { pending, completed } = selectTaskRows(projection, 'All', '');
   const row = [...pending, ...completed].find(({ task }) => task.id === id);
   assert.ok(row, `Expected a row for ${id}`);
-  return taskDeadlineBadge(row, projection.clock);
+  return taskDeadlineBadge(row, projection.clock, format);
 }
 
 const mixed = projectTaskList(mixedTasks, now);
@@ -93,6 +93,17 @@ assert.deepEqual(rowIds(mixed, 'Due Soon'), [
 ]);
 assert.deepEqual(rowIds(mixed, 'Medium'), ['today', 'overdue-time'], 'Missing priorities sort with Medium without joining its tab');
 assert.deepEqual(rowIds(mixed, 'Completed'), ['done-low', 'done-urgent'], 'Completed keeps source order');
+
+const searchable = projectTaskList([
+  task('acquisition memo', undefined, { description: 'Beacon diligence summary', priority: 'urgent' }),
+  task('Beacon review', undefined, { description: 'Call Atlas', priority: 'high' }),
+  task('routine', undefined, { description: 'Unrelated note' }),
+], now);
+assert.deepEqual(rowIds(searchable, 'All', 'beacon'), ['acquisition memo', 'Beacon review'], 'Search finds titles and notes without changing the active tab');
+assert.equal(taskTabCount(projectTaskList([
+  task('acquisition memo', undefined, { description: 'Beacon diligence summary', priority: 'urgent' }),
+  task('Beacon review', undefined, { description: 'Call Atlas', priority: 'high' }),
+], now), 'Urgent'), 1, 'Filtered counts can be projected from search matches');
 
 for (const tab of taskFilterTabs) {
   assert.equal(taskTabCount(mixed, tab), rowIds(mixed, tab).length, `${tab} badge agrees with unsearched rows`);
@@ -123,6 +134,8 @@ assert.deepEqual(rowIds(clocks, 'Due Soon'), ['elapsed', 'nearby', 'upcoming']);
 assert.equal(badgeFor(clocks, 'elapsed')?.label, 'Overdue (9:15)');
 assert.equal(badgeFor(clocks, 'nearby')?.label, 'Due in 90m');
 assert.equal(badgeFor(clocks, 'upcoming')?.label, 'Due at 14:30');
+assert.equal(badgeFor(clocks, 'upcoming', '12h')?.label, 'Due at 2:30 PM');
+assert.equal(badgeFor(clocks, 'elapsed', '24h')?.label, 'Overdue (09:15)');
 assert.equal(badgeFor(projectTaskList(importedClocks, now), 'invalid')?.label, ' 9:60 ');
 
 const matches = projectTaskList([
@@ -215,6 +228,8 @@ for (const period of ['All time', 'Today'] as const) {
   });
   assert.equal(badgeFor(legacyProjection, 'rfc-date-time')?.label, `Due today ${timeLabel(13)}`);
   assert.equal(badgeFor(legacyProjection, 'slash-date-time')?.label, `Due today ${timeLabel(18)}`);
+  assert.equal(badgeFor(legacyProjection, 'slash-date-time', '12h')?.label, 'Due today 6:30 PM');
+  assert.equal(badgeFor(legacyProjection, 'slash-date-time', '24h')?.label, 'Due today 18:30');
 }
 assert.deepEqual(tasksInPeriod(legacyDateTimes, 'Undated', legacyNow, legacyRange).map(({ id }) => id), ['unparsed']);
 

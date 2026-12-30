@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "LaunchPad — Focus Dashboard",
-  "short_name": "LaunchPad",
+  "name": "Levier — Focus Dashboard",
+  "short_name": "Levier",
   "description": "Your tasks, focus sessions, and personal progress in one calm workspace.",
   "start_url": "./",
   "scope": "./",

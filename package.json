@@ -1,5 +1,5 @@
 {
-  "name": "launchpad",
+  "name": "levier",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -7,15 +7,17 @@
     "dev": "vite",
     "test:pwa": "node scripts/pwa.test.mjs",
     "test:extra": "node scripts/test-extra.mjs",
-    "test:focus": "tsx src/components/Dashboard/focusPlan.test.ts && tsx src/components/Dashboard/ActualTimeDialog.test.tsx && tsx src/components/Dashboard/PrimaryFocusCard.test.ts && tsx src/components/Dashboard/focusResume.test.ts && tsx src/components/Dashboard/Today.test.tsx",
+    "test:focus": "tsx src/components/Dashboard/focusSubtasks.test.ts && tsx src/components/Dashboard/focusPlan.test.ts && tsx src/components/Dashboard/ActualTimeDialog.test.tsx && tsx src/components/Dashboard/PrimaryFocusCard.test.ts && tsx src/components/Dashboard/focusResume.test.ts && tsx src/components/Dashboard/Today.test.tsx",
     "build": "tsc && vite build",
-    "test": "tsx src/utils/storage.test.ts && tsx src/services/cloudWorkspace.test.ts && tsx src/utils/taskPeriod.test.ts && tsx src/utils/taskDeadline.test.ts && tsx src/components/Tasks/taskListProjection.test.ts && tsx src/components/Tasks/taskDeadlineEditor.test.ts && tsx src/components/Tasks/taskDialog.test.tsx && tsx src/utils/petEvolution.test.ts && tsx src/utils/taskReflection.test.ts && tsx src/utils/castleEconomy.test.ts && tsx src/utils/castleBlueprint.test.ts && tsx src/utils/castlePersistence.test.ts && tsx src/utils/castleJourney.test.ts && tsx src/components/Growth/CastlePanel.test.tsx && tsx src/components/Growth/CastleScene.test.tsx && tsx src/components/Growth/castleModel.test.ts && tsx src/components/Dashboard/ActualTimeDialog.test.tsx && tsx src/components/Modals/StorageRecovery.test.tsx && tsx src/components/Dashboard/TaskClearReflection.test.tsx && tsx src/utils/dailyReview.test.ts && tsx src/domain/taskLifecycle.test.ts && tsx src/services/recovery/legacyBackup.test.ts && tsx tests/migration/migration.test.ts && tsx src/utils/importedTaskBehavior.test.ts",
+    "test:planning": "tsx src/utils/planning/monthSummary.test.ts && tsx src/components/Dashboard/energyPrompt.test.tsx && tsx src/utils/planning/phaseClock.test.ts && tsx src/utils/planning/energy.test.ts && tsx src/utils/planning/phases.test.ts && tsx src/utils/planning/storage.test.ts && tsx src/services/cloudWorkspacePlanning.test.ts && tsx src/utils/planning/rules.test.ts && tsx src/utils/planning/session.test.ts && tsx src/utils/planning/horizon.test.tsx && tsx src/utils/planning/board.test.ts && tsx src/utils/planning/todayFlow.test.tsx && tsx src/utils/planning/reviewRisks.test.ts && tsx src/utils/planning/calendarExport.test.ts && tsx src/utils/planning/progress.test.ts && tsx src/components/Tasks/taskPlanningBudget.test.ts",
+    "test": "node --test scripts/encoding.test.mjs && tsx src/components/Growth/WeeklyFocusChart.test.tsx && npm run test:planning && tsx src/utils/storage.test.ts && tsx src/services/cloudWorkspace.test.ts && tsx src/utils/taskPeriod.test.ts && tsx src/utils/taskDeadline.test.ts && tsx src/components/Tasks/taskListProjection.test.ts && tsx src/components/Tasks/taskDeadlineEditor.test.ts && tsx src/components/Tasks/taskDialog.test.tsx && tsx src/utils/petEvolution.test.ts && tsx src/utils/taskReflection.test.ts && tsx src/utils/castleEconomy.test.ts && tsx src/utils/castleBlueprint.test.ts && tsx src/utils/castlePersistence.test.ts && tsx src/utils/castleJourney.test.ts && tsx src/components/Growth/CastlePanel.test.tsx && tsx src/components/Growth/CastleScene.test.tsx && tsx src/components/Growth/castleModel.test.ts && tsx src/components/Dashboard/ActualTimeDialog.test.tsx && tsx src/components/Modals/StorageRecovery.test.tsx && tsx src/components/Dashboard/TaskClearReflection.test.tsx && tsx src/utils/dailyReview.test.ts && tsx src/domain/taskLifecycle.test.ts && tsx src/services/recovery/legacyBackup.test.ts && tsx tests/migration/migration.test.ts && tsx src/utils/importedTaskBehavior.test.ts",
     "preview": "vite preview",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist"
   },
   "dependencies": {
-    "@fontsource/poppins": "^5.3.0",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/source-sans-3": "^6.0.1",
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "2.119.0",
     "clsx": "^2.1.1",

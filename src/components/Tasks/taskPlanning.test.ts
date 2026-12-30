@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { appendPendingSubtask, appendPendingUrl, completeChecklistEstimate, deadlineValidationError, normalizeTaskUrl, taskDeletionWarning, taskPlanningWarnings, activeTaskCommitment } from './taskPlanning';
+import { appendPendingSubtask, appendPendingUrl, completeChecklistEstimate, deadlineValidationError, normalizeTaskUrl, taskDeletionWarning, taskPlanningConflict, findDuplicateTask, activeTaskCommitment } from './taskPlanning';
 import type { QuickNote } from '../../types';
 import { activateEconomy } from '../../utils/castleEconomy';
 
@@ -35,11 +35,13 @@ assert.equal(added.urls.length, 1, 'Save includes a pending URL');
 assert.ok(appendPendingUrl(added.urls, 'https://example.com/', '').error, 'Canonical duplicate URLs are rejected');
 assert.ok(appendPendingUrl([], '', 'Missing address').error);
 const task: QuickNote = { id: 't', text: 'Write Report', durationMinutes: 60, deadline: '2026-12-26', isDone: false, createdAt: 0 };
-const warnings = taskPlanningWarnings({ text: ' write report ', durationMinutes: 60, deadline: '2026-12-26' }, [task], now, 90);
-assert.equal(warnings.length, 2, 'Duplicate and overload warnings can coexist');
-assert.equal(taskPlanningWarnings({ ...task, durationMinutes: 60 }, [task], now, 90, 't').length, 0, 'Editing excludes its existing load and duplicate');
-assert.equal(taskPlanningWarnings({ text: 'Next', durationMinutes: 60, deadline: '2026-12-26 12:30' }, [], now).length, 1, 'Impossible estimate warns without blocking');
-assert.equal(taskPlanningWarnings({ text: 'Next', durationMinutes: 60 }, [task], now, 0).length, 0, 'Undated tasks do not consume today’s budget');
+const duplicate = { text: ' write report ', durationMinutes: 60, deadline: '2026-12-26' };
+assert.equal(findDuplicateTask(duplicate, [task], now), task);
+assert.equal(taskPlanningConflict(duplicate, [task], now, 90)?.kind, 'over');
+assert.equal(findDuplicateTask(task, [task], now, 't'), undefined);
+assert.equal(taskPlanningConflict({ ...task, durationMinutes: 60 }, [task], now, 90, 't'), undefined);
+assert.equal(taskPlanningConflict({ text: 'Next', durationMinutes: 60, deadline: '2026-12-26 12:30' }, [], now)?.kind, 'cutoff');
+assert.equal(taskPlanningConflict({ text: 'Next', durationMinutes: 60 }, [task], now, 0), undefined);
 assert.equal(taskDeletionWarning(task), undefined);
 assert.match(taskDeletionWarning({ ...task, pendingProgress: [{ id: 'p', date: '2026-12-26', minutes: 10 }] })!, /awaiting review/);
 const economy = { ...activateEconomy(10000, '2026-12-25'), commitments: [{ id: 't', title: 'Task', estimatedValueCents: 1000, date: '2026-12-26', completed: false }] };

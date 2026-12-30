@@ -1,0 +1,128 @@
+.day-timeline {
+  min-width: 0;
+  container: timeline / inline-size;
+  overflow-wrap: anywhere;
+}
+
+.day-timeline ol {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.day-timeline > .day-strip {padding:12px 0;margin-top:4px}
+.day-timeline .day-strip-track {height:14px}
+.day-timeline .day-strip-labels {font-size:.75rem}
+
+.day-timeline li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.day-timeline .day-range {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--lp-sub);
+  width: 10.5rem;
+  flex: none;
+}
+
+.day-timeline .day-range span {
+  margin: 0 4px;
+}
+
+.day-timeline li > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 12px 10px 12px 16px;
+  margin: 4px 0;
+  border-inline-start: 3px solid var(--accent);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 10%,transparent),transparent);
+  border-radius:4px 10px 10px 4px;
+}
+
+.day-timeline li[data-kind='free'] > div {
+  border-inline-start: 3px dotted var(--lp-rule);
+  color: var(--lp-link);
+  padding-block: 6px;
+  background:none;
+}
+
+.day-timeline li[data-kind='fixed'] > div {
+  border-color: var(--amber);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--amber) 11%,transparent),transparent);
+}
+
+.day-timeline li[data-kind='fixed'] small:not(.plan-risk) {
+  color: var(--amber);
+}
+
+.day-timeline strong {
+  font-size: 0.9375rem;
+}
+
+.day-timeline small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.day-timeline .day-unscheduled {
+  border-top: 1px solid var(--lp-rule);
+  margin-top: 12px;
+  padding-top: 16px;
+}
+
+.plan-screen form.day-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.plan-screen .day-timeline .day-task-title {
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 4px 8px;
+  margin: -6px -8px;
+}
+
+.plan-screen .day-timeline .day-task-title strong {
+  min-width: 0;
+}
+
+.plan-screen .day-timeline .day-task-title:hover strong {
+  color: var(--lp-link);
+}
+
+.day-timeline .day-unscheduled > div {
+  margin-top: 12px;
+}
+
+.day-editor .day-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
+  gap: 12px;
+}
+
+@container timeline (max-width: 530px) {
+  .day-timeline .day-range {
+    display: grid;
+    gap: 4px;
+    width: 4.75rem;
+  }
+  .day-timeline .day-range span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .day-timeline li {
+    gap: 6px;
+  }
+  .day-timeline li > div {
+    padding-left: 10px;
+  }
+}

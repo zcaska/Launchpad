@@ -1,10 +1,11 @@
+import { prefetchOnIntent } from '../../utils/prefetchOnIntent';
 import React, { useMemo } from 'react';
 import { motion } from 'motion/react';
 import {
   CaretLeft as ChevronLeft,
   CaretRight as ChevronRight,
   CheckSquare,
-  Compass,
+  Compass, CalendarDots,
   Trophy,
   CastleTurret,
   Lightbulb,
@@ -19,9 +20,11 @@ import type { SourceFeedbackReason } from '../../utils/sourceFeedback';
 
 export interface SidebarProps {
   isCollapsed: boolean;
+  readingLoading?: boolean;
+  onPrefetchReading?: () => void;
   onToggleCollapse: () => void;
-  currentView?: 'dashboard' | 'tasks' | 'growth' | 'settings';
-  onSelectView?: (view: 'dashboard' | 'tasks' | 'growth' | 'settings') => void;
+  currentView?: 'dashboard' | 'plan' | 'tasks' | 'growth' | 'settings';
+  onSelectView?: (view: 'dashboard' | 'plan' | 'tasks' | 'growth' | 'settings') => void;
   pendingTasksCount?: number;
   gamification?: GamificationState;
   castleActive?: boolean;
@@ -65,6 +68,8 @@ const ActivePill: React.FC<{ layoutId: string; tone: 'primary' | 'amber'; transi
 
 export const Sidebar: React.FC<SidebarProps> = React.memo(({
   isCollapsed,
+  readingLoading,
+  onPrefetchReading,
   onToggleCollapse,
   currentView = 'dashboard',
   onSelectView,
@@ -107,13 +112,14 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
   return (
     <>
       <aside
-        className={`relative h-full bg-transparent border-r border-serene-border-light dark:border-serene-border-dark hidden md:flex flex-col shrink-0 transition-all duration-300 select-none ${
+        className={`levier-sidebar relative h-full border-r border-serene-border-light dark:border-serene-border-dark hidden md:flex flex-col shrink-0 transition-all duration-300 select-none ${
           isCollapsed ? 'w-[88px]' : 'w-64 lg:w-72'
         }`}
       >
         {/* Floating Border Collapse/Expand Trigger Button */}
         <button
           type="button"
+          {...prefetchOnIntent(onPrefetchReading)}
           onClick={onToggleCollapse}
           title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
@@ -125,7 +131,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
         {/* Desktop Sidebar Scrollable Content */}
         <div className="p-3 flex-1 flex flex-col gap-2 overflow-y-auto">
           {/* Primary Navigation Items */}
-          <div className="space-y-1.5">
+          <div className="levier-navigation space-y-1.5">
             {/* Overview / Today */}
             <button
               type="button"
@@ -134,8 +140,8 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
               title={isCollapsed ? 'Today' : undefined}
               className={`relative flex items-center transition-all cursor-pointer ${
                 isCollapsed
-                  ? 'w-full h-16 flex-col gap-1 mx-auto justify-center rounded-xl text-xs font-medium'
-                  : 'w-full gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold'
+                  ? 'w-full h-16 flex-col gap-1 mx-auto justify-center rounded-xl text-xs'
+                  : 'w-full gap-3.5 px-3.5 py-2.5 rounded-xl text-sm'
               } ${
                 currentView === 'dashboard'
                   ? 'text-white'
@@ -148,11 +154,35 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
               <Compass
                 className={`shrink-0 stroke-[2] ${
                   isCollapsed ? 'w-6 h-6' : 'w-5 h-5'
-                } ${
-                  currentView === 'dashboard' ? 'text-white' : 'text-serene-primary dark:text-serene-primary-dark'
                 }`}
               />
               <span className={isCollapsed ? undefined : "flex-1 text-left truncate"}>Today</span>
+            </button>
+            {/* Overview / Plan */}
+            <button
+              type="button"
+              onClick={() => onSelectView?.('plan')}
+              aria-current={currentView === 'plan' ? 'page' : undefined}
+              title={isCollapsed ? 'Plan' : undefined}
+              className={`relative flex items-center transition-all cursor-pointer ${
+                isCollapsed
+                  ? 'w-full h-16 flex-col gap-1 mx-auto justify-center rounded-xl text-xs'
+                  : 'w-full gap-3.5 px-3.5 py-2.5 rounded-xl text-sm'
+              } ${
+                currentView === 'plan'
+                  ? 'text-white'
+                  : 'text-serene-text-secondary dark:text-serene-text-darkSecondary hover:bg-serene-surfaceAlt-light dark:hover:bg-serene-surfaceAlt-dark hover:text-serene-text-primary dark:hover:text-serene-text-darkPrimary'
+              }`}
+            >
+              {currentView === 'plan' && (
+                <ActivePill layoutId="navPillDesktop" tone="primary" transition={{ type: 'spring', bounce: 0.15, duration: 0.3 }} />
+              )}
+              <CalendarDots
+                className={`shrink-0 stroke-[2] ${
+                  isCollapsed ? 'w-6 h-6' : 'w-5 h-5'
+                }`}
+              />
+              <span className={isCollapsed ? undefined : "flex-1 text-left truncate"}>Plan</span>
             </button>
 
             {/* Tasks & Action Items */}
@@ -160,14 +190,13 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
               type="button"
               onClick={() => onSelectView?.('tasks')}
               aria-current={currentView === 'tasks' ? 'page' : undefined}
-              onPointerEnter={onPrefetchTasks}
-              onFocus={onPrefetchTasks}
+              {...prefetchOnIntent(onPrefetchTasks)}
               title={isCollapsed ? `Tasks (${pendingTasksCount} pending)` : undefined}
               aria-label={`Tasks (${pendingTasksCount} pending)`}
               className={`relative flex items-center transition-all cursor-pointer ${
                 isCollapsed
-                  ? 'w-full h-16 flex-col gap-1 mx-auto justify-center rounded-xl text-xs font-medium'
-                  : 'w-full gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold'
+                  ? 'w-full h-16 flex-col gap-1 mx-auto justify-center rounded-xl text-xs'
+                  : 'w-full gap-3.5 px-3.5 py-2.5 rounded-xl text-sm'
               } ${
                 currentView === 'tasks'
                   ? 'text-white'
@@ -180,8 +209,6 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
               <CheckSquare
                 className={`shrink-0 stroke-[2] ${
                   isCollapsed ? 'w-6 h-6' : 'w-5 h-5'
-                } ${
-                  currentView === 'tasks' ? 'text-white' : 'text-teal-600 dark:text-teal-400'
                 }`}
               />
               {isCollapsed && <span>Tasks</span>}
@@ -214,13 +241,12 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
               type="button"
               onClick={() => onSelectView?.('growth')}
               aria-current={currentView === 'growth' ? 'page' : undefined}
-              onPointerEnter={onPrefetchGrowth}
-              onFocus={onPrefetchGrowth}
+              {...prefetchOnIntent(onPrefetchGrowth)}
               title={isCollapsed ? (castleActive ? 'Your castle' : `Growth & Mastery (${heroLevelBadge})`) : undefined}
               className={`relative flex items-center transition-all cursor-pointer ${
                 isCollapsed
-                  ? 'w-full h-16 flex-col gap-1 mx-auto justify-center rounded-xl text-xs font-medium'
-                  : 'w-full gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold'
+                  ? 'w-full h-16 flex-col gap-1 mx-auto justify-center rounded-xl text-xs'
+                  : 'w-full gap-3.5 px-3.5 py-2.5 rounded-xl text-sm'
               } ${
                 currentView === 'growth'
                   ? 'text-white'
@@ -233,8 +259,6 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
               <GrowthIcon
                 className={`shrink-0 stroke-[2] ${
                   isCollapsed ? 'w-6 h-6' : 'w-5 h-5'
-                } ${
-                  currentView === 'growth' ? 'text-white' : 'text-amber-500 dark:text-amber-400'
                 }`}
               />
               {isCollapsed && <span>{castleActive ? 'Castle' : 'Growth'}</span>}
@@ -266,7 +290,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
           {/* Embedded Live Focus Spark Idea Card */}
           <div className="flex-1 flex flex-col justify-start min-h-0">
             {!isCollapsed ? (
-              suggestionCandidate ? (
+              readingLoading ? <span role="status" className="p-4 text-xs">Loading suggestions…</span> : suggestionCandidate ? (
                 <div className="rounded-2xl bg-amber-500/5 border border-amber-500/20 p-3">
                   {readingMode && onReadingModeChange && <ReadingSwitch mode={readingMode} onChange={onReadingModeChange} />}
                   <SmartSuggestionCard compact candidate={suggestionCandidate}

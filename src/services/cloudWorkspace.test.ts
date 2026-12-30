@@ -9,7 +9,7 @@ import {
   clearCloudWorkspaceData, editCloudRecord, prepareCloudWrite, reconcileCloudRevision,
   readCloudCache, saveCloudCache, type CloudWorkspace,
   createCloudCacheWriter, readCloudConflictDrafts, removeCloudConflictDraft,
-  reconcileCloudStartup,
+  reconcileCloudStartup, openCloudWorkspace, readStartupCloudCache, stripSyncedSnapshot,
 } from './cloudWorkspace';
 
 const project = DEFAULT_CLOUD_PROJECT;
@@ -221,7 +221,7 @@ saveCloudCache(workspace, applyRemoteTasks(local, tabBRemote));
 const offlineEdit = prepareCloudWrite(editCloudRecord(applyRemoteTasks(local, tabBRemote), withTitle(local, 'Edit during quota failure')));
 cacheQuotaExceeded = true;
 assert.equal(saveCloudCache(workspace, offlineEdit), false, 'Quota errors must report a failed offline save');
-assert.deepEqual(readCloudCache(project, userId)?.data.quickNotes, [], 'Acknowledged tasks live in the cloud alone');
+assert.deepEqual(readCloudCache(project, userId)?.data.quickNotes, tabBRemote.data.quickNotes, 'Acknowledged tasks remain available for verified local startup');
 assert(await writeCloudRecord(workspace, offlineEdit, offlineEdit.pendingRevision));
 const onlineCopy = await readCloudRecord(client, userId);
 assert.equal(onlineCopy?.data.quickNotes[0].text, 'Edit during quota failure', 'The newest edit still reaches the cloud');
@@ -230,7 +230,7 @@ assert(offlineAck.action === 'synced');
 assert.equal(saveCloudCache(workspace, offlineAck.record), false, 'Device storage failures are still reported');
 cacheQuotaExceeded = false;
 assert.equal(saveCloudCache(workspace, offlineAck.record), true);
-assert.deepEqual(readCloudCache(project, userId)?.data.quickNotes, []);
+assert.deepEqual(readCloudCache(project, userId)?.data.quickNotes, offlineAck.record.data.quickNotes);
 assert.equal(readCloudCache(project, userId)?.revision, offlineEdit.pendingRevision);
 const deviceMetadata = readCloudCache(project, userId);
 assert(deviceMetadata && onlineCopy);
@@ -404,8 +404,8 @@ const newDownload = applyRemoteTasks(desktop.data, { ...remoteEdit, revision: 'n
 assert.equal(secondWriter.save(newDownload), 'saved');
 const mergedCache = readCloudCache(project, userId);
 assert.equal(mergedCache?.revision, 'new-download');
-assert.deepEqual(mergedCache?.data.quickNotes, []);
-assert.equal(mergedCache?.data.castleEconomy, undefined, 'Acknowledged castle history is stored only in cloud');
+assert.deepEqual(mergedCache?.data.quickNotes, newDownload.data.quickNotes);
+assert.deepEqual(mergedCache?.data.castleEconomy, newDownload.data.castleEconomy, 'Acknowledged castle history survives verified local startup');
 assert.equal(mergedCache?.data.scratchpadText, 'First tab private note', 'download preserves another tab’s local-only edit');
 const personalEdit = editCloudRecord(newDownload, { ...newDownload.data, settings: deviceSettings });
 assert.equal(secondWriter.save(personalEdit), 'saved', 'independent settings edits continue after a download');
@@ -457,4 +457,87 @@ await assert.rejects(readCloudRecord(client, userId), /unreadable ledger archive
   delete (legacySnapshot as Partial<typeof legacySnapshot>).completedSuggestions;
   assert.deepEqual(applyRemoteTasks(device, { data: cloudData(local), snapshot: legacySnapshot, revision: 'legacy-completion' }).data.completedSuggestions, device.completedSuggestions);
   assert.deepEqual(sanitizeAppData({ ...device, completedSuggestions: { valid: 100, invalid: -1, malformed: 'yes' } }, false).completedSuggestions, { valid: 100 });
+}
+
+// Only a complete cache belonging to a server-verified, still-active session
+// may avoid a blocking snapshot download. All other cases retain recovery.
+{
+  row = { revision: 'startup', snapshot: cloudData(local) };
+  const clean = { data: local, revision: 'startup', dirty: false };
+  const key = `launchpad_cloud_cache_v1:${project.url}:${userId}`;
+  let authReads = 0, snapshotReads = 0;
+  let verifiedId = userId;
+  let signedOut = false;
+  let revoke = false;
+  let duringVerification = () => {};
+  let duringRead = () => {};
+  const startupClient = {
+    auth: {
+      getSession: async () => ({ data: { session: signedOut ? null : { user: { id: userId }, access_token: 'fixture-token' } }, error: null }),
+      getUser: async (token: string) => {
+        authReads++;
+        assert.equal(token, 'fixture-token');
+        duringVerification();
+        return { data: { user: { id: verifiedId, email: 'fixture@example.test' } }, error: revoke ? new Error('Revoked session') : null };
+      },
+    },
+    from: (...args: Parameters<typeof client.from>) => { snapshotReads++; duringRead(); return client.from(...args); },
+  } as unknown as typeof client;
+  saveCloudCache(workspace, clean);
+  const raw = cache.get(key)!;
+  assert(readStartupCloudCache(raw));
+  assert.equal(readStartupCloudCache(JSON.stringify({ ...JSON.parse(raw), dirty: true })), null);
+  assert.equal(readStartupCloudCache(JSON.stringify({ ...JSON.parse(raw), pendingRevision: 'pending' })), null);
+  assert.equal(readStartupCloudCache(JSON.stringify({ ...JSON.parse(raw), cacheFormat: 3 })), null);
+  assert.equal(readStartupCloudCache(JSON.stringify({ ...JSON.parse(raw), data: { version: local.version, quickNotes: 'broken' } })), null);
+  assert.equal(readStartupCloudCache('{broken'), null);
+  const fast = await openCloudWorkspace(project, { client: startupClient });
+  assert.equal(fast?.openedFromCache, true);
+  assert.deepEqual(fast?.initial.data.quickNotes, local.quickNotes);
+  assert.deepEqual(fast?.initial.data.castleEconomy, local.castleEconomy);
+  assert.equal(authReads, 1);
+  assert.equal(snapshotReads, 0, 'verified full cache opens before any snapshot request');
+  verifiedId = 'other-account';
+  await assert.rejects(openCloudWorkspace(project, { client: startupClient }), /account changed/);
+  verifiedId = userId;
+  revoke = true;
+  await assert.rejects(openCloudWorkspace(project, { client: startupClient }), /Revoked/);
+  revoke = false;
+  duringVerification = () => { signedOut = true; };
+  assert.equal(await openCloudWorkspace(project, { client: startupClient }), null);
+  signedOut = false;
+  duringVerification = () => { saveCloudCache(workspace, { ...clean, dirty: true }); };
+  const changed = await openCloudWorkspace(project, { client: startupClient });
+  assert.equal(changed?.openedFromCache, undefined, 'a pending edit written during auth disables fast opening');
+  assert.equal(changed?.initial.dirty, true);
+  duringVerification = () => {};
+  cache.delete(key);
+  const beforeAuth = authReads;
+  const slow = await openCloudWorkspace(project, { client: startupClient });
+  assert.equal(slow?.openedFromCache, undefined);
+  assert.equal(authReads, beforeAuth, 'cache misses do not add an auth request');
+  saveCloudCache(workspace, clean);
+  const signedOutWorkspace = { ...workspace, initial: clean };
+  const lateWriter = createCloudCacheWriter(signedOutWorkspace);
+  assert(stripSyncedSnapshot(signedOutWorkspace));
+  assert.equal(readStartupCloudCache(cache.get(key)!), null);
+  assert.deepEqual(readCloudCache(project, userId)?.data.quickNotes, []);
+  assert.equal(lateWriter.save(clean), 'saved');
+  assert.equal(readStartupCloudCache(cache.get(key)!), null, 'late clean writes cannot restore a signed-out snapshot');
+  const legacyAuthReads = authReads;
+  const legacyOpen = await openCloudWorkspace(project, { client: startupClient });
+  assert.equal(legacyOpen?.openedFromCache, undefined);
+  assert.deepEqual(legacyOpen?.initial.data.quickNotes, local.quickNotes, 'device-only legacy cache downloads shared data');
+  assert.equal(authReads, legacyAuthReads);
+  assert.equal(lateWriter.save(editCloudRecord(clean, withTitle(local, 'Late pending edit'))), 'conflict');
+  assert(readCloudConflictDrafts(signedOutWorkspace).some(draft => draft.data.quickNotes[0]?.text === 'Late pending edit'));
+  cache.delete(key);
+  duringRead = () => { signedOut = true; };
+  assert.equal(await openCloudWorkspace(project, { client: startupClient }), null, 'slow download cannot reopen a signed-out workspace');
+  signedOut = false;
+  duringRead = () => {};
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(openCloudWorkspace(project, { client: startupClient, signal: controller.signal }), /aborted/i);
+  console.log('Verified cache startup, account races, revocation, pending edits, legacy fallback and sign-out privacy passed.');
 }

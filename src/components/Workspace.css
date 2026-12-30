@@ -1,0 +1,107 @@
+/* Shared light, navigation and control treatments. Overlay surfaces inherit the same tokens. */
+.launchpad-shell .launchpad-header {
+  background: color-mix(in srgb, var(--lp-paper) 64%, var(--lp-bg));
+  box-shadow: var(--lp-inset), 0 2px 10px #061f2406;
+}
+.dark .launchpad-shell :is(.launchpad-header,.mobile-navigation) {
+  background:linear-gradient(180deg,#1c252b,var(--lp-paper));
+  box-shadow:var(--lp-inset),0 2px 8px #070b1033;
+}
+.launchpad-wordmark {font-size:1.125rem; letter-spacing:-.028em; font-weight:600}
+.levier-sidebar {
+  background:linear-gradient(175deg, color-mix(in srgb,var(--lp-paper) 64%,var(--lp-bg)),var(--lp-bg) 78%);
+}
+.levier-navigation button {isolation:isolate}
+:is(.levier-navigation,.mobile-navigation) > button {font-weight:450}
+:is(.levier-navigation,.mobile-navigation) > button:not([aria-current=page]):not(:hover) {color:var(--lp-sub)}
+.mobile-navigation > button[aria-current=page] {background:var(--lp-tint); color:var(--lp-ink)}
+.mobile-navigation > button[aria-current=page] > svg {color:var(--lp-link)}
+.levier-navigation button[aria-current=page] > span[aria-hidden=true] {
+  background:linear-gradient(150deg,#218674,#126358);
+  box-shadow:inset 0 1px 1px #a8ffeb55,inset 0 -1px 1px #09272240,0 5px 14px -5px #05624e7d;
+}
+.dark .levier-navigation button[aria-current=page] > span[aria-hidden=true] {
+  background:linear-gradient(145deg,#31514a,#233934);
+  box-shadow:inset 0 1px 0 #bdddd036,inset 0 0 0 1px #b8ddcb26,0 6px 18px -5px #060d0c;
+}
+.levier-navigation button > svg, .levier-shortcuts button > svg {
+  transition:transform .2s cubic-bezier(.25,.7,.25,1);
+}
+.levier-shortcuts button:not(.launchpad-new-task) {
+  background:transparent;
+  border-color:transparent;
+  box-shadow:none;
+  transition:background-color .16s,color .16s;
+}
+.levier-shortcuts button[aria-pressed=true] {color:var(--lp-link); background:var(--lp-tint)}
+.levier-shortcuts button[aria-label="Spark idea"] {color:#a25c00}
+.dark .levier-shortcuts button[aria-label="Spark idea"] {color:#ffc16a}
+.levier-shortcuts .launchpad-new-task, .quick-capture button[type=submit], .plan-screen .plan-tools .plan-primary {
+  color:white;
+  background:linear-gradient(#218574,#126356);
+  box-shadow:inset 0 1px 0 #b9ffe350,0 2px 2px #082d2c20,0 5px 12px -5px #13675775;
+}
+.dark .launchpad-shell .launchpad-new-task, .dark .quick-capture button[type=submit],
+.dark .plan-screen .plan-tools .plan-primary, .dark .lp-today .lp-primary {
+  background:var(--lp-action-bg);
+  color:var(--lp-action-ink);
+  box-shadow:var(--lp-action-shadow);
+}
+.dark .lp-today .lp-primary:enabled:hover {
+  background:linear-gradient(180deg,#a7cbbb,#8eb4a5);
+  box-shadow:var(--lp-action-shadow);
+}
+.launchpad-shell .lp-switch, .plan-screen .plan-views {
+  background:color-mix(in srgb,var(--lp-rule) 36%,var(--lp-bg));
+  box-shadow:inset 0 1px 3px #062e3214,0 1px 0 #ffffff08;
+  border:1px solid color-mix(in srgb,var(--lp-rule) 67%,transparent);
+}
+.lp-today .lp-switch button[aria-pressed=true], .plan-screen .plan-views button[aria-pressed=true] {
+  color:var(--lp-link);
+  background:var(--lp-surface);
+  box-shadow:var(--lp-inset), 0 1px 4px #06181d28;
+  font-weight:600;
+}
+.dark :is(.lp-today .lp-switch,.plan-screen .plan-views) button[aria-pressed=true] {
+  background:linear-gradient(155deg,#35474b,#293b3e);
+}
+.launchpad-shell :is(.lp-today,.plan-screen,.task-workspace) {background:var(--lp-canvas)}
+.launchpad-shell .dashboard-with-castle .lp-today {background:transparent}
+.launchpad-shell :is(.lp-inner,.task-inner) {padding-top:clamp(18px,2.25cqw,32px)}
+.launchpad-shell :is(.lp-date h2,.tasks-toolbar-heading h1,.plan-title h1) {
+  font-weight:600;
+  letter-spacing:-.032em;
+}
+:is(.plan-sheet,.quick-capture,.task-dialog,.lp-ideas,.lp-notebook) {
+  box-shadow:var(--lp-inset),0 32px 80px -12px #04181d66,0 8px 20px #0210121f;
+}
+.quick-capture button[aria-pressed=true] {box-shadow:var(--lp-inset)}
+.quick-capture input:focus-visible {
+  border-color:var(--lp-link);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--lp-link) 14%,transparent);
+}
+@media (hover:hover) {
+  .levier-shortcuts button:not(.launchpad-new-task):hover {background:var(--lp-control); color:var(--lp-ink)}
+  .levier-navigation button:hover > svg, .levier-shortcuts button:hover > svg {transform:translateY(-1px) scale(1.08)}
+  .levier-shortcuts :is(.launchpad-new-task:hover,button[aria-label="Spark idea"]:hover) > svg {transform:rotate(-10deg)}
+  .levier-shortcuts .launchpad-new-task:hover, .quick-capture button[type=submit]:enabled:hover {filter:brightness(1.055)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .levier-shortcuts button:active, .lp-today .lp-primary:enabled:active, .plan-tools button:enabled:active,
+  .quick-capture button:enabled:active {transform:translateY(1px) scale(.98)}
+}
+@media (max-width:767px) {
+  .launchpad-wordmark {font-size:clamp(.875rem,4.3vw,1.0625rem)}
+  .launchpad-shell .launchpad-header-inner .launchpad-new-task {border-radius:13px}
+  .launchpad-shell .mobile-navigation {
+    background:var(--lp-paper);
+    box-shadow:0 -8px 24px #02101309;
+  }
+}
+
+.launchpad-shell .launchpad-header-inner { padding-block:calc(2px + env(safe-area-inset-top)) 2px; }
+.launchpad-shell .launchpad-wordmark { font-size:1.25rem; }
+.launchpad-header-inner button:is(.h-9,.h-10) { min-width:44px; height:44px; }
+.launchpad-header-inner button > svg { width:24px; height:24px; flex-shrink:0; }
+.launchpad-header-inner .launchpad-new-task { font-size:1rem; }
+@media (max-width:359px) { .launchpad-shell .launchpad-wordmark { font-size:1.125rem; } }

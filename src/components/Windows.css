@@ -72,6 +72,77 @@ aside .reading-switch button { min-height:34px; }
 }
 .lp-time-entry form > div:last-child { margin-top:14px; flex-shrink:0; }
 #reflection-answer { font-size:1rem; line-height:1.75; background:var(--lp-bg); }
+.reflection-steps {
+  display:flex;
+  position:relative;
+  justify-content:space-between;
+  margin-top:14px;
+}
+.reflection-steps::before {
+  content:"";
+  position:absolute;
+  height:2px;
+  inset:calc(50% - 1px) 22px auto;
+  background:var(--lp-rule);
+}
+.reflection-steps button {
+  position:relative;
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  background:var(--lp-paper);
+  font-size:.875rem;
+  font-weight:600;
+  color:var(--lp-sub);
+}
+.reflection-steps button span {
+  display:grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  transition:background-color .16s,color .16s;
+}
+.reflection-steps button:hover span,.reflection-steps [data-complete=true] span {
+  color:var(--lp-link);
+  background:var(--lp-tint);
+}
+.reflection-steps button[aria-current=step] span {
+  color:var(--lp-bg);
+  background:var(--lp-link);
+  box-shadow:var(--lp-inset),var(--lp-shadow);
+}
+.reflection-steps button > svg {
+  position:absolute;
+  width:40px;
+  height:40px;
+  transform:rotate(-90deg);
+}
+.reflection-steps circle {transition:stroke-dashoffset .18s}
+dialog[aria-labelledby=task-clear-title] form > header {padding-block:18px 14px}
+dialog[aria-labelledby=task-clear-title] form > header:has([role=alert]) {max-height:65dvh;overflow:auto}
+dialog[aria-labelledby=task-clear-title] footer button {min-height:44px}
+dialog[aria-labelledby=task-clear-title] footer button:enabled:last-child,
+.lp-time-entry form button[type=submit] {
+  background:var(--lp-link);
+  color:var(--lp-bg);
+  box-shadow:var(--lp-inset),var(--lp-shadow);
+}
+.lp-time-entry fieldset {border-color:var(--lp-rule);border-radius:16px}
+.lp-time-entry legend {padding:0 8px;line-height:1.45}
+.lp-time-entry output {color:var(--lp-link)}
+@media (max-width:480px), (max-height:660px) {
+  dialog[aria-labelledby=task-clear-title] form > header {padding:14px 14px 8px}
+  dialog[aria-labelledby=task-clear-title] form > footer {padding:10px 12px}
+  dialog[aria-labelledby=task-clear-title] footer button {padding-inline:8px;font-size:.8125rem}
+  #reflection-answer {min-height:clamp(128px,25dvh,208px)}
+  .reflection-steps {margin-top:8px}
+  .lp-time-entry form {max-height:87dvh}
+  .lp-time-entry output {font-size:1.125rem}
+  .lp-time-entry form > div:first-of-type {margin-top:12px}
+}
 @media (min-width:768px) {
   .mobile-growth .growth-content { max-width:1180px; padding:clamp(18px,3vw,42px) clamp(20px,4vw,52px); }
 }

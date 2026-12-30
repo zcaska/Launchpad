@@ -3,6 +3,10 @@ import type { CastleEconomy } from '../../utils/castleEconomy';
 import { sumSubtaskMinutes } from '../../utils/estimatedDuration';
 import { formatLocalYMD } from './taskDeadlineEditor';
 import { parseDeadline } from '../../utils/taskDeadline';
+import { scheduleConflict, type ScheduleConflict } from '../../utils/planning/conflict';
+import { remaining } from '../../utils/planning/rules';
+import { planningDate } from '../../utils/planning/phaseClock';
+import { dateKey, type Context } from '../../utils/planning/types';
 
 export { sumSubtaskMinutes as completeChecklistEstimate } from '../../utils/estimatedDuration';
 
@@ -50,18 +54,73 @@ export function findDuplicateTask(draft: { text: string; deadline?: string }, no
   return draft.text.trim() ? notes.find(note => note.id !== editingId && !note.isDone && note.text.trim().toLocaleLowerCase() === draft.text.trim().toLocaleLowerCase() && sameDeadline(note.deadline)) : undefined;
 }
 
-export function taskPlanningWarnings(draft: { text: string; deadline?: string; durationMinutes: number }, notes: QuickNote[], now: Date, availableMinutes?: number, editingId?: string | null): string[] {
-  const warnings: string[] = [];
+export function taskPlanningConflict(
+  draft: { text: string; deadline?: string; durationMinutes: number; priority?: QuickNote['priority'] },
+  notes: QuickNote[],
+  now: Date,
+  availableMinutes?: number,
+  editingId?: string | null,
+  planningContext?: Context,
+): ScheduleConflict | undefined {
+  if (!draft.text.trim()) return;
   const due = parseDeadline(draft.deadline, now);
-  if (due && due.getTime() > now.getTime() && draft.durationMinutes > (due.getTime() - now.getTime()) / 60000) warnings.push(`The estimate exceeds the time before this deadline by ${Math.ceil(draft.durationMinutes - (due.getTime() - now.getTime()) / 60000)} min. You can still save it.`);
-  if (findDuplicateTask(draft, notes, now, editingId)) warnings.push('An unfinished task already has this title and deadline. You can still save another.');
-  if (due && due.toDateString() === now.toDateString() && availableMinutes !== undefined) {
-    const workload = notes.filter(note => note.id !== editingId && !note.isDone && parseDeadline(note.deadline, now)?.toDateString() === now.toDateString())
-      .reduce((sum, note) => sum + (sumSubtaskMinutes(note.subtasks ?? []) ?? note.durationMinutes ?? 0), 0);
-    const over = Math.ceil(workload + draft.durationMinutes - availableMinutes);
-    if (over > 0) warnings.push(`Today’s estimated workload is ${over} min over your remaining workday. You can still save this task.`);
+  const dayFor = (date: Date) => planningContext
+    ? planningDate(date, planningContext.data.settings.daySchedule) : dateKey(date);
+  const today = dayFor(now);
+  const placed = editingId && planningContext?.plan.allocations.find(item => item.taskId === editingId);
+  const scheduled = placed && placed.date >= today ? placed.date : undefined;
+  if (!due && !scheduled) return;
+
+  const original = editingId ? notes.find(task => task.id === editingId) : undefined;
+  if (original?.isDone || original?.pendingReflection) return;
+  const candidate: QuickNote = {
+    ...original,
+    ...draft,
+    deadline: draft.deadline,
+    id: editingId ?? '__task-planning-draft__',
+    createdAt: original?.createdAt ?? now.getTime(),
+    text: draft.text.trim(),
+    isDone: false,
+  };
+  const minutes = remaining(candidate);
+  // Renaming work or reducing its estimate should not trigger another decision.
+  if (original && original.deadline === candidate.deadline &&
+      (original.priority ?? 'medium') === (candidate.priority ?? 'medium') && minutes <= remaining(original)) return;
+
+  // Before the first plan, Today counts only today's deadlines. Future dates
+  // still need the user's working hours and days off.
+  const standaloneToday = planningContext && !planningContext.data.planning &&
+    !planningContext.plan.allocations.length && !planningContext.plan.blocks?.length &&
+    availableMinutes !== undefined && due && dayFor(due) === today;
+  if (planningContext && !standaloneToday) {
+    const cutoff = due && dayFor(due);
+    const day = scheduled ?? (cutoff && cutoff > today ? cutoff : today);
+    const quickNotes = original
+      ? notes.map(task => task.id === editingId ? candidate : task)
+      : [...notes, candidate];
+    return scheduleConflict({
+      ...planningContext,
+      data: { ...planningContext.data, quickNotes },
+      now,
+    }, candidate, day, { ...planningContext, now });
   }
-  return warnings;
+
+  if (!due) return;
+  const day = dayFor(due);
+  const untilDue = Math.floor((due.getTime() - now.getTime()) / 60000);
+  if (day === today && availableMinutes !== undefined) {
+    const workload = notes
+      .filter(note => note.id !== editingId && !note.isDone && !note.pendingReflection &&
+        !!note.deadline && dayFor(parseDeadline(note.deadline, now) ?? new Date(0)) === today)
+      .reduce((sum, note) => sum + remaining({
+        ...note, durationMinutes: sumSubtaskMinutes(note.subtasks ?? []) ?? note.durationMinutes,
+      }), 0);
+    const required = workload + minutes;
+    if (required > availableMinutes) return { day, kind: 'over', required, available: availableMinutes, minutes };
+  }
+  if (untilDue >= 0 && minutes > untilDue) {
+    return { day, kind: 'cutoff', required: minutes, available: untilDue, deadline: due, minutes };
+  }
 }
 
 export function activeTaskCommitment(taskId: string, economy: CastleEconomy | undefined, now: Date) {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpenText, CaretLeft, CaretRight, Check, Flag, X } from '@phosphor-icons/react';
+import { BookOpenText, CaretLeft, CaretRight, Check, X } from '@phosphor-icons/react';
 import { ConfettiStyle } from '../../types';
+import { REFLECTION_MIN_WORDS, REFLECTION_QUESTION_COUNT } from '../../utils/taskReflection';
 
 const prompts = [
   'What did you accomplish today, and which actions made the greatest difference to the result?',
@@ -16,7 +17,8 @@ const prompts = [
 ];
 const words = (value: string) => value.trim().split(/\s+/u).filter(Boolean).length;
 
-export function TaskClearReflection({ onClose, onSubmit, error, mode = 'task' }: {
+export function TaskClearReflection({ onClose, onSubmit, error, planRows, mode = 'task' }: {
+  planRows?: { id: string; text: string; origin: string; result: string }[];
   style?: ConfettiStyle;
   error?: string;
   mode?: 'task' | 'daily';
@@ -26,14 +28,21 @@ export function TaskClearReflection({ onClose, onSubmit, error, mode = 'task' }:
   const dialog = useRef<HTMLDialogElement>(null);
   const [questions] = useState(() => {
     const offset = Math.floor(Math.random() * prompts.length);
-    return Array.from({ length: 5 }, (_, index) => prompts[(offset + index * 2) % prompts.length]);
+    return Array.from({ length: REFLECTION_QUESTION_COUNT }, (_, index) => prompts[(offset + index * 2) % prompts.length]);
   });
   const [answers, setAnswers] = useState<string[]>(() => questions.map(() => ''));
   const [activeQuestion, setActiveQuestion] = useState(0);
   const [confirmClose, setConfirmClose] = useState(false);
-  const completedCount = answers.filter((answer) => words(answer) >= 150).length;
+  const counts = answers.map(words);
+  const completedCount = counts.filter(count => count >= REFLECTION_MIN_WORDS).length;
   const ready = completedCount === questions.length;
-  const currentCount = words(answers[activeQuestion]);
+  const currentCount = counts[activeQuestion];
+  const questionBody = useRef<HTMLDivElement>(null);
+
+  function showQuestion(index: number) {
+    setActiveQuestion(index);
+    questionBody.current?.scrollTo({top: 0});
+  }
 
   useEffect(() => {
     const element = dialog.current;
@@ -54,9 +63,9 @@ export function TaskClearReflection({ onClose, onSubmit, error, mode = 'task' }:
                 <BookOpenText className="h-5 w-5" weight="duotone" aria-hidden="true" />
               </span>
               <div>
-                <h2 id="task-clear-title" className="text-lg font-bold tracking-tight sm:text-xl">Reflect on your work</h2>
+                <h2 id="task-clear-title" className="text-lg font-semibold tracking-tight sm:text-xl">{mode === 'daily' ? 'Reflect on your day' : 'Reflect on your work'}</h2>
                 <p id="reflection-description" className="mt-1 text-sm leading-relaxed text-serene-text-secondary dark:text-serene-text-darkSecondary">
-                  {mode === 'daily' ? 'Reflect on your day. Your answers are saved when you finish.' : 'Take a moment to look back before recording your progress.'}
+                  {completedCount} of {questions.length} complete
                 </p>
               </div>
             </div>
@@ -65,17 +74,19 @@ export function TaskClearReflection({ onClose, onSubmit, error, mode = 'task' }:
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <div className="mt-5 flex items-center justify-between gap-3 text-xs font-semibold">
-            <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Your reflection</span>
-            <span className="text-serene-text-muted dark:text-serene-text-darkMuted">{completedCount} of 5 complete</span>
-          </div>
-          <div className="mt-2 flex gap-1.5" role="group" aria-label="Reflection questions">
-            {questions.map((question, index) => (
-              <button key={question} type="button" onClick={() => setActiveQuestion(index)}
-                aria-label={'Question ' + (index + 1) + (words(answers[index]) >= 150 ? ', complete' : '')}
+          <div className="reflection-steps" role="group" aria-label="Reflection questions">
+            {counts.map((count, index) => (
+              <button key={index} type="button" onClick={() => showQuestion(index)}
+                aria-label={'Question ' + (index + 1) + (count >= REFLECTION_MIN_WORDS ? ', complete' : ', ' + count + ' of ' + REFLECTION_MIN_WORDS + ' words')}
                 aria-current={activeQuestion === index ? 'step' : undefined}
-                className={'h-2 flex-1 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ' +
-                  (activeQuestion === index ? 'bg-teal-700 dark:bg-teal-400' : words(answers[index]) >= 150 ? 'bg-teal-400 dark:bg-teal-700' : 'bg-stone-200 dark:bg-stone-700')} />
+                data-complete={count >= REFLECTION_MIN_WORDS}>
+                <span>{count >= REFLECTION_MIN_WORDS ? <Check size={16} weight="bold"/> : index + 1}</span>
+                <svg aria-hidden="true" viewBox="0 0 40 40" fill="none">
+                  <circle cx="20" cy="20" r="18" stroke="var(--lp-rule)" strokeWidth="2.5"/>
+                  <circle cx="20" cy="20" r="18" stroke="var(--lp-link)" strokeWidth="2.5"
+                    strokeLinecap="round" pathLength={REFLECTION_MIN_WORDS} strokeDasharray={REFLECTION_MIN_WORDS} strokeDashoffset={REFLECTION_MIN_WORDS - Math.min(count,REFLECTION_MIN_WORDS)}/>
+                </svg>
+              </button>
             ))}
           </div>
           {confirmClose && (
@@ -89,25 +100,28 @@ export function TaskClearReflection({ onClose, onSubmit, error, mode = 'task' }:
             </div>
           )}
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
-          <div className="mb-4 flex items-center gap-2 text-xs font-semibold text-teal-700 dark:text-teal-300">
-            <Flag className="h-4 w-4" aria-hidden="true" />
-            <span>Question {activeQuestion + 1} of 5</span>
-          </div>
-          <label htmlFor="reflection-answer" className="block text-base font-bold leading-relaxed text-serene-text-primary dark:text-serene-text-darkPrimary">
+        <div ref={questionBody} className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+          {!!planRows?.length && <details className="mb-5 text-sm">
+            <summary className="cursor-pointer font-semibold">Plan and outcomes ({planRows.length})</summary>
+            <ul>{planRows.map(row => <li className="my-2 break-words" key={row.id}>
+              <strong>{row.text}</strong><br/>{row.origin} &middot; {row.result}
+            </li>)}</ul>
+          </details>}
+          <label aria-live="polite" htmlFor="reflection-answer" className="block text-base font-semibold leading-relaxed text-serene-text-primary dark:text-serene-text-darkPrimary">
+            <span className="sr-only">Question {activeQuestion + 1} of {questions.length}. </span>
             {questions[activeQuestion]}
           </label>
-          <p className="mt-1.5 text-sm text-serene-text-secondary dark:text-serene-text-darkSecondary">Write at least 150 words for each question.</p>
-          <textarea id="reflection-answer" value={answers[activeQuestion]}
+          <p id="reflection-minimum" className="mt-1.5 text-sm text-serene-text-secondary dark:text-serene-text-darkSecondary">At least {REFLECTION_MIN_WORDS} words per answer</p>
+          <textarea id="reflection-answer" aria-describedby="reflection-minimum" value={answers[activeQuestion]}
             onPaste={(event) => event.preventDefault()}
             onChange={(event) => setAnswers((current) => current.map((answer, index) => index === activeQuestion ? event.target.value : answer))}
-            placeholder="Give yourself space to think and write..."
+            placeholder="Your answer"
             className="mt-4 min-h-52 w-full resize-y rounded-xl border border-serene-border-light bg-serene-surfaceAlt-light/60 p-4 text-sm leading-7 text-serene-text-primary placeholder:text-stone-500 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark dark:text-serene-text-darkPrimary dark:placeholder:text-stone-400 dark:focus:border-teal-400" />
           <div className="mt-2 flex items-center justify-between gap-3 text-xs">
-            <span className="text-serene-text-muted dark:text-serene-text-darkMuted">Your answers are saved when you record progress.</span>
-            <span className={'flex shrink-0 items-center gap-1 font-semibold ' + (currentCount >= 150 ? 'text-teal-700 dark:text-teal-300' : 'text-serene-text-secondary dark:text-serene-text-darkSecondary')}>
-              {currentCount >= 150 && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-              {currentCount} / 150 words
+            <span className="text-serene-text-muted dark:text-serene-text-darkMuted">Answers save when you record progress.</span>
+            <span className={'flex shrink-0 items-center gap-1 font-semibold ' + (currentCount >= REFLECTION_MIN_WORDS ? 'text-teal-700 dark:text-teal-300' : 'text-serene-text-secondary dark:text-serene-text-darkSecondary')}>
+              {currentCount >= REFLECTION_MIN_WORDS && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+              {currentCount} / {REFLECTION_MIN_WORDS} words
             </span>
           </div>
 
@@ -115,12 +129,12 @@ export function TaskClearReflection({ onClose, onSubmit, error, mode = 'task' }:
         <footer className="shrink-0 border-t border-serene-border-light px-5 py-4 dark:border-serene-border-dark sm:px-7">
           {error && <p role="alert" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">{error}</p>}
           <div className="flex items-center justify-between gap-3">
-            <button type="button" onClick={() => setActiveQuestion((index) => Math.max(index - 1, 0))} disabled={activeQuestion === 0}
+            <button type="button" onClick={() => showQuestion(activeQuestion - 1)} disabled={activeQuestion === 0}
               className="inline-flex items-center gap-1 rounded-lg px-3 py-2.5 text-sm font-semibold text-serene-text-secondary hover:bg-serene-surfaceAlt-light disabled:opacity-40 dark:text-serene-text-darkSecondary dark:hover:bg-serene-surfaceAlt-dark">
               <CaretLeft className="h-4 w-4" aria-hidden="true" /> Previous
             </button>
             {activeQuestion < questions.length - 1 ? (
-              <button type="button" onClick={() => setActiveQuestion((index) => index + 1)}
+              <button type="button" onClick={() => showQuestion(activeQuestion + 1)}
                 className="inline-flex items-center gap-1 rounded-xl bg-serene-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-serene-primary-hover dark:bg-teal-700 dark:hover:bg-teal-600">
                 Next question <CaretRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -132,7 +146,7 @@ export function TaskClearReflection({ onClose, onSubmit, error, mode = 'task' }:
             )}
           </div>
           {!ready && activeQuestion === questions.length - 1 && (
-            <p className="mt-2 text-right text-xs text-serene-text-muted dark:text-serene-text-darkMuted">Complete all five answers to record progress.</p>
+            <p className="mt-2 text-right text-xs text-serene-text-muted dark:text-serene-text-darkMuted">Complete all three answers to record progress.</p>
           )}
         </footer>
       </form>

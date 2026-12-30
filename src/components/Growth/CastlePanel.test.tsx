@@ -23,6 +23,16 @@ test('opens with a castle view and a Store button, with the catalog closed', () 
   assert.doesNotMatch(view, /<dialog|data-asset=|Financial summary|Daily summary/);
 });
 
+test('exposes XP progress and energy from the castle header', () => {
+  const view = renderToStaticMarkup(
+    <CastlePanel economy={base} today={day} onChange={() => {}} onEarlierGrowth={() => {}}
+      energyContent={<p>Energy summary</p>} />,
+  );
+  assert.match(view, /<nav[^>]*class="cp-menu-panel"[^>]*inert=""[^>]*>.*?XP Progress.*?Energy/);
+  assert.doesNotMatch(view, /View earlier XP progress/);
+  assert.doesNotMatch(view, /Energy summary/);
+});
+
 test('browses five districts and filters the first district by category', () => {
   const empty = renderStore(base);
   assert.equal((empty.match(/data-asset="blueprint-v2-/g) ?? []).length, 30);

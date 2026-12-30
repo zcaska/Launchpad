@@ -33,12 +33,22 @@ export function subscribeAppUpdate(listener: UpdateListener): () => void {
 }
 
 export function applyAppUpdate(): void {
-  if (!waitingWorker || reloading) return;
+  const worker = waitingWorker;
+  if (!worker || reloading || !('serviceWorker' in navigator)) return;
   reloading = true;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
+  const serviceWorker = navigator.serviceWorker;
+  const onControllerChange = () => {
+    waitingWorker = null;
+    notify(false);
     window.location.reload();
-  }, { once: true });
-  waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  };
+  serviceWorker.addEventListener('controllerchange', onControllerChange, { once: true });
+  try {
+    worker.postMessage({ type: 'SKIP_WAITING' });
+  } catch {
+    serviceWorker.removeEventListener('controllerchange', onControllerChange);
+    reloading = false;
+  }
 }
 
 export function initPwaUpdates(): void {
@@ -68,6 +78,8 @@ export function initPwaUpdates(): void {
         reg.addEventListener('updatefound', () => {
           trackInstalling(reg.installing);
         });
+        // A registration can already be installing by the time its listener is attached.
+        trackInstalling(reg.installing);
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') checkForUpdate();
         });

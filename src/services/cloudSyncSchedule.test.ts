@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { cloudPollDelay, createSyncTrigger } from './cloudSyncSchedule';
+
+assert.equal(cloudPollDelay(false), 12000);
+assert.equal(cloudPollDelay(true), 120000);
+assert.equal(cloudPollDelay(false, 1), 24000);
+assert.equal(cloudPollDelay(false, 100), 120000);
+let calls = 0;
+const trigger = createSyncTrigger(() => { calls++; }, 5);
+trigger.request(); trigger.request(); trigger.request();
+await new Promise(resolve => setTimeout(resolve, 20));
+assert.equal(calls, 1, 'a burst causes one check');
+trigger.request();
+trigger.cancel();
+await new Promise(resolve => setTimeout(resolve, 20));
+assert.equal(calls, 1, 'unmount cancels pending checks');
+trigger.request();
+await new Promise(resolve => setTimeout(resolve, 20));
+assert.equal(calls, 2, 'later changes still synchronize');
+console.log('Adaptive cloud polling and coalesced trigger tests passed.');

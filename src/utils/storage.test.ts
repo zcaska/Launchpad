@@ -81,12 +81,16 @@ console.log('--- Testing storage.ts ---');
 class MockLocalStorage {
   private store: Map<string, string> = new Map();
   public throwQuotaError: boolean = false;
+  public getItemCalls = 0;
+  public setItemCalls = 0;
 
   getItem(key: string): string | null {
+    this.getItemCalls++;
     return this.store.get(key) || null;
   }
 
   setItem(key: string, value: string): void {
+    this.setItemCalls++;
     if (this.throwQuotaError) {
       const err = new DOMException('The quota has been exceeded.', 'QuotaExceededError');
       throw err;
@@ -100,6 +104,8 @@ class MockLocalStorage {
 
   clear(): void {
     this.store.clear();
+    this.getItemCalls = 0;
+    this.setItemCalls = 0;
   }
 
   get length(): number {
@@ -114,9 +120,26 @@ class MockLocalStorage {
 const mockStorage = new MockLocalStorage();
 (globalThis as any).localStorage = mockStorage;
 
+// A backup marked stale at load may already have been refreshed elsewhere.
+// Detect the matching canonical snapshot without parsing or rewriting it.
+{
+  mockStorage.clear();
+  const stable = { ...DEFAULT_SEED_DATA, scratchpadText: 'unchanged snapshot' };
+  const serialized = JSON.stringify(sanitizeAppData(stable, false));
+  mockStorage.setItem(STORAGE_KEY, serialized);
+  const loaded = loadAppData();
+  mockStorage.setItem(STORAGE_BACKUP_KEY, serialized);
+  mockStorage.getItemCalls = 0;
+  mockStorage.setItemCalls = 0;
+  assert(saveAppData(loaded), 'unchanged loaded snapshot is accepted as saved');
+  assertEqual(mockStorage.getItemCalls, 2, 'save checks primary and current backup snapshots');
+  assertEqual(mockStorage.setItemCalls, 0, 'matching backup avoids redundant primary and backup writes');
+}
+
 // 1. Test basic save and load
 {
   mockStorage.clear();
+  loadAppData();
   const testData: AppData = {
     ...DEFAULT_SEED_DATA,
     scratchpadText: 'Hello test storage',

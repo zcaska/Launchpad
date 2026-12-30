@@ -1,0 +1,7 @@
+.task-difficulty { min-width: 0; margin: 0; padding: 0; border: 0; }
+.task-difficulty legend { margin-bottom: .375rem; color: var(--lp-sub); font-size: .875rem; font-weight: 600; }
+.task-difficulty legend span { font-weight: 400; }
+.task-difficulty-options { display: flex; flex-wrap: wrap; gap: .375rem; }
+.task-difficulty-options button { flex: 1 1 6rem; min-height: 44px; padding: .5rem; border: 1px solid var(--lp-rule); border-radius: .5rem; background: var(--lp-control); color: var(--lp-ink); font-size: .875rem; }
+.task-difficulty-options button[aria-pressed=true] { border-color: var(--lp-link); background: color-mix(in srgb, var(--lp-link) 15%, var(--lp-control)); color: var(--lp-link); }
+.task-difficulty-options button:focus-visible { outline: 2px solid var(--lp-link); outline-offset: 2px; }

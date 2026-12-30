@@ -1,0 +1,83 @@
+.plan-day-view { display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:start;gap:clamp(20px,3cqw,36px);margin-block:16px 24px; }
+.day-phase-plan,.day-support {min-width:0;}
+.day-support {display:grid;gap:20px;}
+.day-phase-list {display:grid;gap:12px;}
+.day-phase {min-width:0;border:1px solid var(--lp-rule);border-radius:15px;background:var(--lp-surface);padding:16px 18px;box-shadow:var(--lp-inset);}
+.day-phase[data-active=true] {
+ border-color:color-mix(in srgb,var(--accent) 50%,var(--lp-rule));
+ background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 7%,var(--lp-paper)),var(--lp-paper));
+}
+.day-phase[data-active=true] .phase-task-title {font-size:1.0625rem;font-weight:560;}
+.day-phase[data-active=true] .phase-load {color:var(--lp-ink);font-size:.9375rem;}
+.day-phase[data-active=true] .plan-risk {font-size:.9375rem;}
+.day-phase[data-past=true] {background:var(--lp-paper);}
+.plan-screen .day-phase h2,.plan-screen .phase-still-open h2 {display:flex;align-items:center;gap:10px;font-size:1rem;}
+.phase-current {font-size:.75rem;font-weight:400;letter-spacing:0;color:var(--lp-link);background:var(--lp-tint);padding:3px 7px;border-radius:5px;}
+.phase-hours,.phase-load,.phase-empty {font-size:.8125rem;color:var(--lp-sub);line-height:1.6;}
+.phase-load {margin-top:5px;}
+.phase-empty {margin-top:14px;}
+.phase-task {display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--lp-rule);min-width:0;flex-wrap:wrap;}
+.phase-task:first-of-type {margin-top:12px;}
+.phase-task:last-child {padding-bottom:0;}
+.phase-task .plan-info {flex:1 1 180px;}
+.plan-screen .phase-task-title {justify-content:flex-start;padding:0;min-height:28px;text-align:left;overflow-wrap:anywhere;color:var(--lp-ink);font-size:.9375rem;font-weight:500;}
+.plan-screen .phase-task-title:hover {color:var(--lp-link);background:none;}
+.phase-choice {display:grid;gap:6px;min-width:0;color:var(--lp-sub);font-size:.8125rem;}
+.phase-task .phase-choice {flex:0 1 135px;}
+.phase-task .phase-choice > span {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.plan-screen .phase-choice select {min-height:44px;max-width:100%;min-width:0;background:var(--lp-control);color:var(--lp-ink);border:1px solid var(--lp-rule);border-radius:9px;padding:8px 10px;font:inherit;cursor:pointer;}
+.phase-suggestion {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border-top:1px solid var(--lp-rule);margin-top:14px;padding-top:10px;color:var(--lp-sub);font-size:.8125rem;}
+.phase-suggestion > span {min-width:0;flex:1 1 160px;overflow-wrap:anywhere;}
+.phase-still-open {border:1px solid var(--lp-rule);border-radius:14px;padding:16px 18px;margin-bottom:20px;background:var(--lp-paper);}
+.phase-still-open > .plan-between > span {color:var(--lp-sub);font-size:.8125rem;}
+.day-schedule {min-width:0;border:1px solid var(--lp-rule);border-radius:16px;padding:12px 18px;background:var(--lp-surface);box-shadow:var(--lp-shadow),var(--lp-inset);}
+.day-schedule .day-timeline ol {margin-top:8px;}
+.day-schedule .day-timeline li > div {margin:3px 0;}
+.day-schedule .day-timeline li + li {border-top:1px solid var(--lp-rule);}
+.day-schedule .day-timeline small {flex-wrap:wrap;}
+.day-schedule .day-editor label {min-width:0;color:var(--lp-sub);}
+.day-schedule .day-editor input {display:block;min-width:0;width:100%;min-height:44px;border-radius:10px;padding:10px;margin-top:8px;color:var(--lp-ink);background:var(--lp-control);}
+.day-actions {display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;}
+.day-fits {min-width:0;padding:0 6px;}
+.day-fits > .plan-between {margin-bottom:8px;}
+.day-fits .day-place {background:var(--lp-tint);box-shadow:var(--lp-inset);border-radius:50%;}
+.day-empty {padding:12px 0;font-size:.8125rem;}
+@container planner (max-width:850px) {
+ .plan-day-view {grid-template-columns:minmax(0,1fr);gap:24px;}
+ .day-support {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:20px;}
+ .day-schedule {padding:12px 16px;}
+}
+@container planner (max-width:580px) {
+ .day-support {grid-template-columns:minmax(0,1fr);}
+ .day-phase,.phase-still-open {padding:14px 12px;}
+ .phase-task {gap:10px;}
+ .phase-task .plan-info {flex-basis:150px;}
+ .phase-task .phase-choice {flex-basis:115px;}
+ .phase-hours {font-size:.8125rem;}
+ .day-phase header {gap:6px 12px;}
+}
+
+.day-add-first {padding:0;margin-bottom:12px;}
+@container planner (max-width:580px) { .day-phase[data-empty=true] {padding-block:10px;} .day-phase[data-empty=true] .phase-empty {display:none;} }
+
+.phase-capacity { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 32px; margin: 20px 0 22px; }
+.phase-overage { display: grid; gap: 4px; color: var(--lp-warn, #ffad9e); }
+.phase-overage strong { font-size: 1.25rem; font-weight: 650; line-height: 1.2; }
+.phase-overage span { font-size: .8125rem; }
+.phase-capacity-details { display: flex; flex-wrap: wrap; gap: 16px 28px; margin: 0; }
+.phase-capacity-details > div { display: grid; gap: 5px; }
+.phase-capacity-details dt { color: var(--lp-sub); font-size: .8125rem; }
+.phase-capacity-details dd { margin: 0; color: var(--lp-ink); font-size: 1rem; font-weight: 550; }
+.day-phase > header { gap: 12px 24px; }
+.day-phase .phase-task { padding-block: 18px; }
+
+.phase-overview { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px 28px; padding-bottom:20px; }
+.phase-heading { display:grid; gap:7px; }
+.phase-capacity-details { gap:24px; }
+.phase-capacity-details > div { min-width:65px; }
+.day-phase .phase-overage { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; margin:0 0 18px; padding:12px 14px; border-radius:10px; background:color-mix(in srgb,var(--risk) 8%,var(--lp-paper)); }
+.phase-overage strong { font-size:.9375rem; }
+.phase-overage span { color:var(--lp-sub); }
+.phase-open-space { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:10px; border-top:1px dashed var(--lp-rule); padding-top:14px; color:var(--lp-sub); font-size:.875rem; }
+.phase-open-space button { display:inline-flex; gap:6px; align-items:center; }
+@container planner (max-width:580px) { .day-phase[data-empty=true] { padding:14px 12px; } .phase-overview { gap:16px; } }

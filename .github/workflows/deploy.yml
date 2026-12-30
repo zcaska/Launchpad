@@ -1,4 +1,4 @@
-name: Deploy LaunchPad to GitHub Pages
+name: Deploy Levier to GitHub Pages
 
 on:
   push:

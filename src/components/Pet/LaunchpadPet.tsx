@@ -210,7 +210,7 @@ function LaunchpadPetComponent({
               ? { filter: 'drop-shadow(0 0 6px rgba(245,158,11,.6))' }
               : undefined),
           }}
-          aria-label={`Launchpad pet, ${state}. Level ${evolutionLevel}. ${paused ? 'Movement paused' : 'Moving'}. Click to pet, drag to move, double-click to ${paused ? 'resume' : 'pause'} movement`}
+          aria-label={`Levier pet, ${state}. Level ${evolutionLevel}. ${paused ? 'Movement paused' : 'Moving'}. Click to pet, drag to move, double-click to ${paused ? 'resume' : 'pause'} movement`}
           title={`${petStatusMessage}\n${petEvolutionMessage(evolutionLevel)}`}
           aria-pressed={paused}
         >

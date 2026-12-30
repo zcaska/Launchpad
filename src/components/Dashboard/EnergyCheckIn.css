@@ -1,0 +1,34 @@
+.energy-reopen { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 2px; color: var(--lp-sub); font-size: .8125rem; cursor: pointer; }
+.energy-reopen:hover { color: var(--lp-link); text-decoration: underline; text-underline-offset: 4px; }
+.energy-checkin {
+  position: fixed; z-index: 65; right: 24px; bottom: max(24px, env(safe-area-inset-bottom));
+  width: min(390px, calc(100vw - 24px)); max-height: calc(100dvh - 100px); overflow-y: auto;
+  color: var(--lp-ink); background: var(--lp-surface); border: 1px solid var(--lp-rule);
+  border-radius: 18px; padding: 18px 20px; box-shadow: var(--lp-inset), 0 12px 38px #0005;
+  container: energy-checkin / inline-size; font-family: var(--font-launchpad); min-width: 0;
+}
+.energy-checkin-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.energy-checkin-heading h3 { font-size: 1rem; font-weight: 500; line-height: 1.5; }
+.energy-checkin-heading p { font-size: .8125rem; color: var(--lp-sub); margin-top: 3px; }
+.energy-checkin .energy-close { display: grid; place-items: center; min-height: 44px; width: 44px; flex: none; color: var(--lp-sub); border-radius: 10px; margin: -6px -6px 0 0; }
+.energy-checkin .energy-close:hover { background: var(--lp-control); }
+.energy-checkin-scale { margin-top: 16px; }
+.energy-checkin-scale > [role=group] { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.energy-checkin-scale button { min-width: 0; min-height: 44px; border: 1px solid var(--lp-rule); border-radius: 10px; background: var(--lp-control); color: var(--lp-ink); font-size: .9375rem; font-weight: 500; }
+.energy-checkin-scale button:hover, .energy-checkin-scale button[aria-pressed=true] { border-color: var(--lp-link); color: var(--lp-link); background: var(--lp-tint); }
+.energy-checkin button { cursor: pointer; }
+.energy-checkin button:focus-visible, .energy-reopen:focus-visible { outline: 2px solid var(--lp-link); outline-offset: 3px; }
+.energy-checkin-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; color: var(--lp-sub); font-size: .8125rem; }
+.energy-checkin-actions { display: flex; align-items: center; justify-content: flex-end; gap: 20px; margin-top: 16px; flex-wrap: wrap; }
+.energy-checkin-actions button { min-height: 44px; font-size: .875rem; padding: 8px 12px; border-radius: 10px; }
+.energy-checkin .energy-submit { color: var(--lp-ink); border: 1px solid var(--lp-link); }
+.energy-checkin .energy-submit:hover:enabled { background: var(--lp-tint); }
+.energy-checkin .energy-submit:disabled { opacity: .45; cursor: default; }
+.energy-cancel { color: var(--lp-sub); }
+@media (max-width: 640px) {
+  .energy-checkin { right: 12px; bottom: max(90px, calc(env(safe-area-inset-bottom) + 80px)); padding: 16px; }
+}
+@container energy-checkin (max-width: 260px) {
+  .energy-checkin-scale > [role=group] { gap: 5px; }
+  .energy-checkin-actions { gap: 8px; }
+}

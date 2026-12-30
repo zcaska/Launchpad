@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { QuickNote } from '../../types';
+import { loggedMinutes } from '../../utils/planning/rules';
+import { parseDeadline } from '../../utils/taskDeadline';
+import { minutes as duration } from '../Plan/format';
 import type { DurationUnit } from '../Common/DurationDial';
 import { CombinedDurationDial } from '../Common/CombinedDurationDial';
 
@@ -10,16 +13,31 @@ interface ActualTimeDialogProps {
   maxMinutes?: number;
   description?: string;
   submitLabel?: string;
+  /** For partial logs, compare estimate against prior logged time plus this entry. */
+  progressBaseline?: { estimate: number; logged: number };
+  /** Actual completion time, used only to report completion against a known deadline. */
+  completedAt?: number;
 }
 
 type DurationFields = Record<DurationUnit, string>;
 
 const emptyDuration: DurationFields = { hours: '', minutes: '' };
 
+function deadlineResult(deadline?: string, completedAt?: number) {
+  if (!deadline || completedAt === undefined || !Number.isFinite(completedAt)) return;
+  const due = parseDeadline(deadline, new Date(completedAt));
+  if (!due) return;
+  const difference = due.getTime() - completedAt;
+  const margin = Math.floor(Math.abs(difference) / 60_000);
+  if (!deadline.includes(':') || !margin || margin >= 1440) {
+    return difference >= 0 ? 'On time' : 'Past deadline';
+  }
+  return duration(margin) + (difference >= 0 ? ' early' : ' late');
+}
+
 // Completed tasks include earlier progress. Only flag newly reported time.
 export function needsTimeCheck(task: QuickNote, total: number) {
-  const recorded = (task.partialMinutes ?? 0)
-    + (task.pendingProgress ?? []).reduce((sum, entry) => sum + entry.minutes, 0);
+  const recorded = loggedMinutes(task);
   const additional = total - recorded;
   return additional > 12 * 60 || (additional >= 180 && !!task.durationMinutes && additional >= 5 * task.durationMinutes);
 }
@@ -46,6 +64,8 @@ export function ActualTimeDialog({
   maxMinutes = 525600,
   description = 'Enter the time you spent on each task. Your reflection comes next.',
   submitLabel = 'Continue to reflection',
+  progressBaseline,
+  completedAt,
 }: ActualTimeDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [values, setValues] = useState<Partial<Record<string, DurationFields>>>(() =>
@@ -72,7 +92,7 @@ export function ActualTimeDialog({
     for (const task of tasks) {
       const fields = values[task.id] ?? emptyDuration;
       const value = totalMinutes(fields);
-      if (value === undefined || durationError(fields, Math.max(1, Math.ceil((task.partialMinutes ?? 0) + (task.pendingProgress ?? []).reduce((sum, entry) => sum + entry.minutes, 0))), maxMinutes)) return;
+      if (value === undefined || durationError(fields, Math.max(1, Math.ceil(loggedMinutes(task))), maxMinutes)) return;
       if (needsTimeCheck(task, value) && confirmed[task.id] !== value) {
         dialog.current?.querySelector<HTMLInputElement>('[data-time-check]:not(:checked)')?.focus();
         return;
@@ -103,9 +123,14 @@ export function ActualTimeDialog({
             const value = totalMinutes(fields);
             const hours = Number(fields.hours);
             const minutes = Number(fields.minutes);
-            const recordedMinutes = (task.partialMinutes ?? 0) + (task.pendingProgress ?? []).reduce((sum, entry) => sum + entry.minutes, 0);
+            const recordedMinutes = loggedMinutes(task);
             const minimum = Math.max(1, Math.ceil(recordedMinutes));
             const estimate = task.durationMinutes;
+            const comparisonEstimate = progressBaseline?.estimate ?? estimate;
+            const difference = value !== undefined && comparisonEstimate && comparisonEstimate > 0 &&
+              !durationError(fields, minimum, maxMinutes)
+              ? value + (progressBaseline?.logged ?? 0) - comparisonEstimate : undefined;
+            const timelyMessage = deadlineResult(task.deadline, completedAt);
             const canUseEstimate = estimate != null && Number.isSafeInteger(estimate)
               && estimate >= Math.max(minimum, task.actualMinutes ?? 0, value ?? 0) && estimate <= maxMinutes;
             const error = (submitted || maxMinutes < minimum) && durationError(fields, minimum, maxMinutes);
@@ -136,6 +161,24 @@ export function ActualTimeDialog({
                 <output className="mt-2 block text-center text-sm font-semibold tabular-nums">
                   {value === undefined ? 'No duration selected' : `${hours} h ${minutes} min`}
                 </output>
+                {(difference !== undefined || timelyMessage) && (
+                  <p className="mt-1 text-center text-sm tabular-nums text-[var(--lp-sub)]">
+                    {timelyMessage}
+                    {timelyMessage && difference !== undefined && ' · '}
+                    {difference !== undefined && (
+                      <span className={difference > 0 ? 'text-amber-800 dark:text-amber-300' : undefined}>
+                        {difference > 0 ? duration(difference) + ' over estimate'
+                          : difference < 0 ? duration(-difference) + (progressBaseline ? ' left' : ' under estimate')
+                          : progressBaseline ? 'Estimate reached' : 'On estimate'}
+                      </span>
+                    )}
+                    {difference !== undefined && comparisonEstimate && difference >= Math.max(15, comparisonEstimate / 4) && (
+                      <span className="mt-1 block text-xs">
+                        {progressBaseline ? 'Check what’s left.' : 'Next time, check at ' + duration(Math.ceil(comparisonEstimate / 2)) + '.'}
+                      </span>
+                    )}
+                  </p>
+                )}
                 {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
                 {value !== undefined && !error && needsTimeCheck(task, value) && (
                   <label className="mt-2 flex min-h-11 items-center gap-3 rounded-lg bg-amber-500/10 p-3 text-sm">

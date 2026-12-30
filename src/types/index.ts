@@ -1,4 +1,5 @@
 import type { CastleEconomy } from '../utils/castleEconomy';
+import type { Planning, EnergyEntry } from '../utils/planning/types';
 
 export type FolderColor = 
   | 'forest'
@@ -65,6 +66,7 @@ export interface QuickNote {
   durationMinutes?: number; // e.g. 15, 30, 45, 60, 90, 120
   deadline?: string; // Optional HH:MM or date string
   priority?: TaskPriority;
+  difficulty?: 'light' | 'moderate' | 'demanding';
   attachedUrls?: TaskUrl[];
   subtasks?: Subtask[];
 
@@ -73,6 +75,7 @@ export interface QuickNote {
   actualMinutes?: number; // User-reported time, separate from the focus timer
   partialMinutes?: number; // Previously reflected partial work for this task
   pendingProgress?: Array<{ id: string; date: string; minutes: number }>; // Recorded work awaiting daily review; not yet paid.
+  workLog?: Array<{ id: string; date: string; minutes: number }>; // Ordinary manual progress; never paid by Castle.
 
 
 
@@ -100,8 +103,10 @@ export interface PetSettings {
 };
 
 export interface DaySchedule {
-  startHour: number; // e.g. 9 (9:00 AM)
-  endHour: number;   // e.g. 22 (10:00 PM)
+  /** Noon, Evening and Night starts, in minutes from local midnight. */
+  phaseStarts?: [number, number, number];
+  startHour: number;
+  endHour: number; // May exceed 24 when Night crosses midnight.
   workDays: number[]; // e.g. [1,2,3,4,5]
 }
 
@@ -216,6 +221,8 @@ export interface StarredSuggestion {
 }
 
 export interface AppData {
+  planning?: Planning;
+  energy?: EnergyEntry[];
   castleEconomy?: CastleEconomy;
   reflections?: ReflectionEntry[];
   starredSuggestions?: StarredSuggestion[];

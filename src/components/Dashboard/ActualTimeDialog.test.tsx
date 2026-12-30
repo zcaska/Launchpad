@@ -12,6 +12,57 @@ assert.equal(needsTimeCheck(short, 180), true);
 assert.equal(needsTimeCheck({ ...short, durationMinutes: 240 }, 360), false);
 assert.equal(needsTimeCheck({ ...short, durationMinutes: undefined }, 721), true);
 assert.equal(needsTimeCheck({ ...short, partialMinutes: 750 }, 775), false);
+const overEstimate = renderToStaticMarkup(<ActualTimeDialog
+  tasks={[{ ...short, actualMinutes: 70 }]}
+  onCancel={() => {}} onSave={() => {}}
+/>);
+assert.match(overEstimate, /40m over estimate/);
+assert.match(overEstimate, /Next time, check at 15m\./, 'significant overrun offers a practical next-time cue');
+for (const [overrun, label] of [[1439, '23h 59m'], [1440, '1d'], [1620, '1d 3h'], [3060, '2d 3h']] as const) {
+  const markup = renderToStaticMarkup(<ActualTimeDialog
+    tasks={[{ ...short, actualMinutes: short.durationMinutes + overrun }]}
+    onCancel={() => {}} onSave={() => {}}
+  />);
+  assert.match(markup, new RegExp(`>${label} over estimate<`));
+}
+const smallOverEstimate = renderToStaticMarkup(<ActualTimeDialog
+  tasks={[{ ...short, actualMinutes: 40 }]}
+  onCancel={() => {}} onSave={() => {}}
+/>);
+assert.match(smallOverEstimate, /10m over estimate/);
+assert.doesNotMatch(smallOverEstimate, /Next time, check/);
+const progressOverEstimate = renderToStaticMarkup(<ActualTimeDialog
+  tasks={[{ ...short, actualMinutes: 20 }]}
+  progressBaseline={{ estimate: 30, logged: 25 }}
+  onCancel={() => {}} onSave={() => {}}
+/>);
+assert.match(progressOverEstimate, /15m over estimate/, 'partial progress compares total logged time with the estimate');
+const timelyCompletion = renderToStaticMarkup(<ActualTimeDialog
+  tasks={[{ ...short, deadline: '2026-12-30T12:30:00', actualMinutes: 25 }]}
+  completedAt={new Date('2026-12-30T12:00:00').getTime()}
+  onCancel={() => {}} onSave={() => {}}
+/>);
+assert.match(timelyCompletion, /30m early/);
+const dateOnlyCompletion = renderToStaticMarkup(<ActualTimeDialog
+  tasks={[{ ...short, deadline: '2026-12-30', actualMinutes: 90 }]}
+  completedAt={new Date('2026-12-30T12:00:00').getTime()}
+  onCancel={() => {}} onSave={() => {}}
+/>);
+assert.match(dateOnlyCompletion, /On time/);
+assert.match(dateOnlyCompletion, /1h over estimate/);
+assert.doesNotMatch(dateOnlyCompletion, /early/);
+const partialLog = renderToStaticMarkup(<ActualTimeDialog
+  tasks={[{ ...short, actualMinutes: 10 }]} progressBaseline={{ estimate: 60, logged: 20 }}
+  onCancel={() => {}} onSave={() => {}}
+/>);
+assert.match(partialLog, /30m left/);
+assert.doesNotMatch(partialLog, /under estimate/);
+const noDeadlineFeedback = renderToStaticMarkup(<ActualTimeDialog
+  tasks={[{ ...short, actualMinutes: 25 }]}
+  completedAt={new Date('2026-12-30T12:00:00').getTime()}
+  onCancel={() => {}} onSave={() => {}}
+/>);
+assert.doesNotMatch(noDeadlineFeedback, /On time|\bearly\b|\blate\b|Past deadline/);
 assert.match(renderToStaticMarkup(<ActualTimeDialog tasks={[{ ...short, actualMinutes: 240 }]}
   onCancel={() => {}} onSave={() => {}} />), /data-time-check/);
 assert.equal(getDialAngle(60, 20, rect), 0, 'top of the clock is zero degrees');

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { projectDeadlineEditor } from './taskDeadlineEditor';
+import { newTaskDate, projectDeadlineEditor } from './taskDeadlineEditor';
 
 const timeZones = [
   {
@@ -30,6 +30,12 @@ for (const fixture of timeZones) {
   process.env.TZ = fixture.zone;
   const observedZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now = new Date(2026, 10, 20, 8);
+  const yearEnd = new Date(2026, 11, 31, 23, 59);
+  assert.deepEqual(newTaskDate(yearEnd), {
+    today: '2026-12-31', tomorrow: '2027-01-01', date: '2026-12-31',
+  });
+  assert.equal(newTaskDate(yearEnd, '2026-12-30').date, '2026-12-31');
+  assert.equal(newTaskDate(yearEnd, '2027-01-04').date, '2027-01-04');
   assert.equal(now.getTimezoneOffset(), fixture.offsetMinutes, fixture.zone);
 
   for (const deadline of [fixture.utc, fixture.offset, ` ${fixture.utc} `]) {

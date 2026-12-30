@@ -19,7 +19,7 @@ const notes = [
   note('inbox', { createdAt: 8 }), note('bad', { deadline: '2026-02-30' }),
 ];
 assert.deepEqual(collectLooseEnds(notes, now), { overdue: 1, undated: 2, candidate: notes[6] });
-assert.equal(collectLooseEnds(notes.slice(7), now).candidate?.id, 'inbox');
+assert.equal(collectLooseEnds(notes.slice(7), now).candidate, undefined);
 assert.equal(collectLooseEnds([note('finished', { isDone: true })], now).candidate, undefined);
 const today = tasksDueToday(notes, now);
 for (const items of [today, [...today].reverse()]) {

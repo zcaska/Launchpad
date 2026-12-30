@@ -17,6 +17,8 @@ import {
 import { QuickNote, TaskPriority } from '../../types';
 import { defaultPeriodRange, getTaskPeriod, tasksInPeriod } from '../../utils/taskPeriod';
 import { parseDeadline } from '../../utils/taskDeadline';
+import { rangeBudget } from '../../utils/planning/rules';
+import type { Context } from '../../utils/planning/types';
 import { calculateTaskLoad, formatMinutesToHours } from '../../utils/timeBudget';
 import {
   projectTasksToRadarCoordinates,
@@ -32,6 +34,8 @@ export { formatTaskCountdown } from '../../utils/taskUrgency';
 
 export interface CommitmentRadarWidgetProps {
   todayBufferMinutes?: number;
+  todayConflicts?: number;
+  planningContext?: Context;
   schedule?: { startHour: number; endHour: number; workDays?: number[] };
   initialPeriod?: RadarPeriod;
   tasks: QuickNote[];
@@ -101,8 +105,8 @@ export const TIER_PRESENTATION_MAP: Record<UrgencyTier, TierPresentation> = {
 };
 
 export const PRIORITY_RING_COLOR_MAP: Record<TaskPriority, string> = {
-  urgent: '#f87171',
-  high: '#fb7185',
+  urgent: '#dc2626',
+  high: '#f97316',
   medium: '#fbbf24',
   low: '#38bdf8',
 };
@@ -121,6 +125,8 @@ function truncateText(str: string, maxLength: number = 16): string {
 
 export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React.memo(({
   todayBufferMinutes,
+  todayConflicts,
+  planningContext,
   schedule,
   initialPeriod = 'Today',
   tasks,
@@ -192,9 +198,9 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
 
   // 1. Filter active pending tasks
   const pendingTasks = useMemo(() => {
-    const range = defaultPeriodRange(period, now);
-    return tasksInPeriod(tasks, period, now, range).filter((t) => !t.isDone);
-  }, [tasks, period, now]);
+    const range = defaultPeriodRange(period, now, schedule?.endHour);
+    return tasksInPeriod(tasks, period, now, range, schedule?.endHour).filter((t) => !t.isDone);
+  }, [tasks, period, now, schedule?.endHour]);
 
   const nextTask = useMemo(() => {
     // The next deadline is only displayed in the empty radar.
@@ -266,21 +272,26 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
     };
   }, [projectedNodes]);
 
+  const planned = useMemo(() => planningContext && (period === 'Weekly' || period === 'Monthly')
+    ? rangeBudget(planningContext, defaultPeriodRange(period, planningContext.now, planningContext.data.settings.daySchedule.endHour)) : undefined,
+    [period, planningContext]);
+  const conflicts = period === 'Today' ? todayConflicts : planned?.conflicts;
   const periodBufferMinutes = useMemo(() => {
     if (period === 'All time') return undefined;
+    if (planned) return planned.available - planned.required;
     if (period === 'Today' && todayBufferMinutes !== undefined) return todayBufferMinutes;
     if (!schedule) return undefined;
     const availableMinutes = getTaskPeriod(period, now, schedule).availableMinutes;
     const pendingMinutes = calculateTaskLoad(pendingTasks).pendingMinutes;
     return availableMinutes - pendingMinutes;
-  }, [period, todayBufferMinutes, schedule, now, pendingTasks]);
+  }, [period, todayBufferMinutes, schedule, now, pendingTasks, planned]);
 
   // 4. Derive Overall Status headline & narrative
   const overallStatus = useMemo(() => {
     if (tierCounts.total === 0) {
       return {
-        title: 'Clear horizon',
-        subtitle: 'No pending commitments in this view.',
+        title: 'No deadlines',
+        subtitle: 'No pending deadlines in this view.',
         isOptimal: true,
       };
     }
@@ -301,6 +312,14 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       };
     }
 
+    if (conflicts) {
+      return {
+        title: 'No open slot',
+        subtitle: conflicts === 1 ? 'One task needs a new time.' : `${conflicts} tasks need a new time.`,
+        isOptimal: false,
+      };
+    }
+
     if (tierCounts.critical > 3) {
       return {
         title: 'High workload',
@@ -312,10 +331,10 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
     // Default matching Image 1: "On track"
     return {
       title: 'On track',
-      subtitle: `${tierCounts.total} pending ${tierCounts.total === 1 ? 'commitment' : 'commitments'} ${period === 'Today' ? 'due today' : period === 'Weekly' ? 'due this week' : period === 'Monthly' ? 'due this month' : 'across all dates'}.`,
+      subtitle: `${tierCounts.total} pending ${tierCounts.total === 1 ? 'task' : 'tasks'} ${period === 'Today' ? 'due today' : period === 'Weekly' ? 'due this week' : period === 'Monthly' ? 'due this month' : 'across all dates'}.`,
       isOptimal: true,
     };
-  }, [tierCounts, period, periodBufferMinutes]);
+  }, [tierCounts, period, periodBufferMinutes, conflicts]);
 
   // Filtered nodes if a deadline tier is selected for interactive focus
   const visibleNodes = useMemo(() => {
@@ -337,9 +356,14 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
   }
 
   // Sparse callouts leave room for the markers. Every title is also in the mobile summary.
+  // When > 2 tasks are on the radar, show all tasks as dots on mobile for visual symmetry.
   const callouts = useMemo(() => {
+    const showMobileCallouts = sortedNodes.length <= 2;
     const placed: { x: number; y: number; width: number; height: number }[] = [];
-    return sortedNodes.map((node, index) => {
+    return sortedNodes.map((node) => {
+      if (!showMobileCallouts) {
+        return { desktop: getCalloutBox(node, 108, 32), mobile: null };
+      }
       const mobile = getCalloutBox(node, 152, 48, node.nodeSize + 6);
       const { x, y, width, height } = mobile;
       const overlapsMarker = sortedNodes.some((other) => {
@@ -351,7 +375,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
         x < other.x + other.width + 4 && x + width + 4 > other.x &&
         y < other.y + other.height + 4 && y + height + 4 > other.y,
       );
-      const fitsMobile = index < 2 && !overlapsMarker && !overlapsLabel;
+      const fitsMobile = !overlapsMarker && !overlapsLabel;
       if (fitsMobile) placed.push({ x, y, width, height });
       return { desktop: getCalloutBox(node, 108, 32), mobile: fitsMobile ? mobile : null };
     });
@@ -399,7 +423,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           </span>
 
           <h2 className="text-xs font-bold uppercase tracking-wider text-serene-text-primary dark:text-serene-text-darkPrimary truncate">
-            Commitment Radar
+            Deadline radar
           </h2>
 
           {/* Info Tooltip */}
@@ -410,7 +434,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               onMouseEnter={() => setShowHeaderTooltip(true)}
               onMouseLeave={() => setShowHeaderTooltip(false)}
               className="text-serene-text-muted hover:text-serene-primary dark:hover:text-serene-primary-dark transition-colors p-0.5 rounded focus:outline-none focus:ring-1 focus:ring-serene-primary"
-              aria-label="Commitment radar information"
+              aria-label="Deadline radar information"
             >
               <Info className="w-3.5 h-3.5" />
             </button>
@@ -429,7 +453,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
 
         {/* Right: Accessible List/Radar Toggle & "View all tasks ->" */}
         <div className="radar-toolbar ml-auto flex flex-wrap items-center gap-2.5">
-          <select aria-label="Commitment radar time period" value={period}
+          <select aria-label="Deadline radar time period" value={period}
             onChange={(event) => {
               setPeriod(event.target.value as RadarPeriod);
               setSelectedLegendTier(null);
@@ -484,7 +508,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
           <div className="flex items-start gap-2.5">
             <Leaf size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">Clear horizon</p>
+              <p className="text-sm font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">No deadlines</p>
               <p className="text-xs text-serene-text-muted dark:text-serene-text-darkMuted">No pending tasks in this period.</p>
             </div>
           </div>
@@ -514,8 +538,8 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[0.6875rem] font-semibold bg-white/90 dark:bg-serene-surface-dark/90 backdrop-blur-md border border-serene-border-light/80 dark:border-serene-border-dark/80 text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary shadow-subtle transition-colors"
             >
               <span
-                className="size-2.5 shrink-0 rounded-full border-2"
-                style={{ backgroundColor: TIER_PRESENTATION_MAP.upcoming.deadlineColor, borderColor: PRIORITY_RING_COLOR_MAP.urgent }}
+                className="size-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: PRIORITY_RING_COLOR_MAP.urgent }}
                 aria-hidden="true"
               />
               <span>Legend</span>
@@ -677,11 +701,11 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               </li>
             </ul>
             <div className="mt-2 border-t border-serene-border-light/70 pt-2 dark:border-serene-border-dark/70">
-              <span className="mb-1 block text-[0.625rem] font-bold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary">Ring · priority</span>
+              <span className="mb-1 block text-[0.625rem] font-bold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary">Dot · priority</span>
               <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[0.625rem] text-serene-text-secondary dark:text-serene-text-darkSecondary">
                 {(['urgent', 'high', 'medium', 'low'] as TaskPriority[]).map((priority) => (
                   <span key={priority} className="flex items-center gap-1.5 capitalize">
-                    <span className="size-2.5 shrink-0 rounded-full border-2" style={{ borderColor: PRIORITY_RING_COLOR_MAP[priority] }} aria-hidden="true" />
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: PRIORITY_RING_COLOR_MAP[priority] }} aria-hidden="true" />
                     {priority}
                   </span>
                 ))}
@@ -698,7 +722,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               viewBox="0 0 500 400"
               className="w-full h-full overflow-visible select-none"
               role="img"
-              aria-label="Commitment radar concentric visualization"
+              aria-label="Deadline radar concentric visualization"
             >
             <defs>
               {/* Radial glow for coral center */}
@@ -892,14 +916,12 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                       className="cursor-pointer"
                     />
 
-                    {/* Center Marker Dot */}
+                    {/* Center Marker Dot (color = priority, orbit position = deadline) */}
                     <circle
                       cx={node.x}
                       cy={node.y}
                       r={isActive ? node.nodeSize + 2 : node.nodeSize}
-                      fill={tierMeta.deadlineColor}
-                      stroke={priorityRingColor}
-                      strokeWidth={isFocused ? 3 : 2.5}
+                      fill={priorityRingColor}
                       className="drop-shadow-sm transition-transform duration-200 pointer-events-none"
                     />
 
@@ -1154,8 +1176,8 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className="size-3 shrink-0 rounded-full border-2"
-                      style={{ backgroundColor: tierMeta.deadlineColor, borderColor: getPriorityRingColor(node.task.priority) }}
+                      className="size-3 shrink-0 rounded-full"
+                      style={{ backgroundColor: getPriorityRingColor(node.task.priority) }}
                       aria-hidden="true"
                     />
                     <span className="min-w-0">
@@ -1214,7 +1236,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                   >
                     <span
                       className="radar-task-dot"
-                      style={{ backgroundColor: TIER_PRESENTATION_MAP[node.tier].deadlineColor, borderColor: getPriorityRingColor(node.task.priority) }}
+                      style={{ backgroundColor: getPriorityRingColor(node.task.priority) }}
                       aria-hidden="true"
                     />
                     <span className="radar-task-title">{node.task.text}</span>

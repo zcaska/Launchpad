@@ -182,7 +182,7 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, beforeAction, sync
             }}>Create account</button>}
             <button className={button} type="button" disabled={busy} onClick={() => runBeforeAction(() => { void connect('resume'); })}>Resume saved session</button>
           </div>
-          {!canCreateAccount && <p className="text-sm">New accounts are currently closed for the shared project. Use LaunchPAD on this device or connect your own project.</p>}
+          {!canCreateAccount && <p className="text-sm">New accounts are currently closed for the shared project. Use Levier on this device or connect your own project.</p>}
         </form>
       )}
     </section>

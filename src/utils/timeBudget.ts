@@ -1,4 +1,5 @@
 import { QuickNote, DailyFocus, TimeOfDayBucket } from '../types';
+import { remaining } from './planning/rules';
 
 export function getTimeOfDayBucket(date: Date = new Date()): TimeOfDayBucket {
   const hour = date.getHours();
@@ -94,10 +95,13 @@ export function calculateDayTimeRemaining(
   endHour: number = 22,
   workDays?: readonly number[]
 ): DayTimeRemaining {
-  const start = new Date(now).setHours(startHour, 0, 0, 0);
-  const end = new Date(now).setHours(endHour, 0, 0, 0);
+  const day = new Date(now);
+  if (now.getHours() * 60 + now.getMinutes() < Math.round(endHour * 60) - 1440)
+    day.setDate(day.getDate() - 1);
+  const start = new Date(day).setHours(0, Math.round(startHour * 60), 0, 0);
+  const end = new Date(day).setHours(0, Math.round(endHour * 60), 0, 0);
   const totalActiveDayMinutes = Math.max(1, (end - start) / 60000);
-  const isDayOff = !!workDays && !workDays.includes(now.getDay());
+  const isDayOff = !!workDays && !workDays.includes(day.getDay());
   const remaining = isDayOff ? 0 : Math.max(0, Math.floor((end - Math.max(start, now.getTime())) / 60000));
   const percentage = Math.min(100, Math.max(0, Math.round((remaining / totalActiveDayMinutes) * 100)));
 
@@ -152,7 +156,7 @@ export function calculateTaskLoad(
       completedMinutes += duration;
       completedCount += 1;
     } else {
-      pendingMinutes += duration;
+      pendingMinutes += remaining(note);
       pendingCount += 1;
     }
   });

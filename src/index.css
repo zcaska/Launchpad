@@ -2,17 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
-@font-face {
-  font-family: 'LaunchPad Numerals';
-  src: url('./assets/fonts/montserrat-numbers.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-  unicode-range: U+0030-0039;
+@media (min-width: 768px) {
+  .workspace-focus-header, .workspace-focus-sidebar {
+    position: fixed;
+    z-index: 60;
+    background: var(--lp-paper);
+    transition: transform 180ms ease;
+  }
+  .workspace-focus-header {
+    top: 0;
+    left: 0;
+    right: 0;
+    transform: translateY(calc(-100% + 6px));
+  }
+  .workspace-focus-sidebar {
+    top: 6px;
+    bottom: 0;
+    left: 0;
+    transform: translateX(calc(-100% + 6px));
+  }
+  .workspace-focus-header:hover, .workspace-focus-header:has(:focus-visible) { transform: translateY(0); }
+  .workspace-focus-sidebar:hover, .workspace-focus-sidebar:has(:focus-visible) { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-focus-header, .workspace-focus-sidebar { transition: none; }
 }
 
 @layer base {
   :root {
-    --font-launchpad: 'Poppins', 'LaunchPad Numerals', system-ui, sans-serif;
+    --font-launchpad: 'Source Sans 3 Variable', system-ui, sans-serif;
+    --font-launchpad-heading: 'Inter Variable', var(--font-launchpad);
     --lp-bg: #f4f7f6;
     --lp-paper: #fff;
     --lp-control: #eaf1f0;
@@ -20,24 +40,43 @@
     --lp-ink: #162b32;
     --lp-sub: #51646c;
     --lp-link: #126554;
+    --lp-time: #465bab;
+    --lp-tint: #def4ed;
+    --lp-inset: inset 0 1px 0 #ffffffc9;
+    --lp-shadow: 0 2px 4px #103b4305, 0 9px 22px -11px #244e5629;
+    --lp-glow: #95d6c03b;
+    --lp-surface: linear-gradient(125deg, #fff 10%, #f8fcfb 100%);
   }
 
   .dark {
     color-scheme: dark;
-    --serene-bg-dark: 12 21 26;
-    --serene-surface-dark: 19 33 38;
-    --serene-surface-alt-dark: 32 50 56;
-    --serene-border-dark: 43 62 68;
+    --serene-bg-dark: 14 19 23;
+    --serene-surface-dark: 23 31 37;
+    --serene-surface-alt-dark: 36 47 54;
+    --serene-border-dark: 57 72 80;
+    --serene-text-dark: 242 245 246;
+    --serene-text-dark-secondary: 212 223 226;
+    --serene-text-dark-muted: 189 203 208;
     --lp-bg: rgb(var(--serene-bg-dark));
     --lp-paper: rgb(var(--serene-surface-dark));
     --lp-control: rgb(var(--serene-surface-alt-dark));
     --lp-rule: rgb(var(--serene-border-dark));
-    --lp-ink: #eff6f5;
-    --lp-sub: #aababe;
-    --lp-link: #87e0c6;
+    --lp-ink: rgb(var(--serene-text-dark));
+    --lp-sub: rgb(var(--serene-text-dark-muted));
+    --lp-link: #a0d7c6;
+    --lp-time: #bcc9ef;
+    --lp-tint: #243b3a;
+    --lp-inset: inset 0 1px 0 #e3f3f511;
+    --lp-shadow: 0 2px 4px #080c1040, 0 14px 28px -12px #030609b3;
+    --lp-glow: #526f7b13;
+    --lp-surface: linear-gradient(145deg, #202a30, var(--lp-paper) 82%);
+    --lp-action-bg: linear-gradient(180deg, #93bfaf, #78a896);
+    --lp-action-ink: #101f1a;
+    --lp-action-shadow: inset 0 1px 0 #e0f0e466, 0 2px 2px #05090866, 0 7px 14px -9px #030609b3;
   }
 
   :root, .dark {
+    --lp-canvas: radial-gradient(ellipse 86% 470px at 14% 0, var(--lp-glow), transparent 78%), var(--lp-bg);
     --color-bg-primary: var(--lp-bg);
     --color-surface-primary: var(--lp-paper);
     --color-border-subtle: var(--lp-rule);
@@ -45,11 +84,16 @@
 
   body {
     font-family: var(--font-launchpad);
-    letter-spacing: 0.005em;
+    font-weight: 450;
+    letter-spacing: 0.008em;
     line-height: 1.5;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
+  }
+
+  :where(h1, h2, h3) {
+    font-family: var(--font-launchpad-heading);
   }
 
   svg text {
@@ -170,9 +214,19 @@
   }
 
   .mobile-navigation button {
+    min-width: 0;
     min-height: 44px;
     margin-block: 3px;
     line-height: 1.25;
+  }
+
+  .mobile-navigation button > span {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 380px) {
+    .mobile-navigation { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.2fr); }
   }
 
   .mobile-navigation svg {
@@ -435,7 +489,6 @@
     width: 11px;
     height: 11px;
     border-radius: 50%;
-    border: 1.5px solid;
     box-sizing: border-box;
   }
 
@@ -634,11 +687,6 @@
       font-size: 0.75rem;
       padding-inline: 2px;
     }
-  }
-
-  .tasks-undated-link {
-    justify-self: end;
-    font-size: 0.8125rem;
   }
 
   .tasks-dates ::-webkit-calendar-picker-indicator {

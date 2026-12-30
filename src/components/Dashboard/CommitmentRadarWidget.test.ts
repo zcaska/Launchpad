@@ -172,10 +172,10 @@ for (const tier of deadlineTiers) {
   assertEqual(TIER_PRESENTATION_MAP[tier].deadlineColor, URGENCY_COLOR_MAP[tier].radarPoint, `${tier} fill encodes its deadline urgency`);
 }
 assertEqual(new Set(deadlineTiers.map((tier) => TIER_PRESENTATION_MAP[tier].deadlineColor)).size, 6, 'Each deadline tier has a distinct dot fill');
-assertEqual(PRIORITY_RING_COLOR_MAP.urgent, '#f87171', 'Urgent priority uses a red ring');
-assertEqual(PRIORITY_RING_COLOR_MAP.high, '#fb7185', 'High priority uses a rose ring');
-assertEqual(PRIORITY_RING_COLOR_MAP.medium, '#fbbf24', 'Medium priority uses an amber ring');
-assertEqual(PRIORITY_RING_COLOR_MAP.low, '#38bdf8', 'Low priority uses a sky ring');
+assertEqual(PRIORITY_RING_COLOR_MAP.urgent, '#dc2626', 'Urgent priority dot uses crimson red fill');
+assertEqual(PRIORITY_RING_COLOR_MAP.high, '#f97316', 'High priority dot uses orange fill');
+assertEqual(PRIORITY_RING_COLOR_MAP.medium, '#fbbf24', 'Medium priority dot uses amber fill');
+assertEqual(PRIORITY_RING_COLOR_MAP.low, '#38bdf8', 'Low priority dot uses sky fill');
 
 // 7. Test Props Interface Conformance
 console.log('--- Props Interface Conformance ---');
@@ -320,6 +320,7 @@ for (const task of renderTasks) {
   assert(markup.includes(`aria-label="${task.text}: 30m left; Due within 24 hours deadline; medium priority"`), `Radar announces deadline and priority for ${task.text}`);
 }
 assert(markup.includes('>30m left</span>'), 'Mobile summary shows the countdown');
+assert(!markup.includes('radar-node-label'), 'Mobile hides callout boxes when more than 2 tasks are plotted');
 assert(markup.includes('12 tasks due within 24 hours.'), 'Status reports all 12 due-soon tasks');
 assert(/>Critical<\/div><div[^>]*>12<span[^>]*>[^]*?tasks<\/span>/.test(markup), 'Timeline shows the critical tier total');
 assert(deadlineParses <= 24, `Radar parses 12 deadlines at most 24 times (observed ${deadlineParses})`);

@@ -3,6 +3,7 @@ import { sumSubtaskMinutes } from '../../utils/estimatedDuration';
 import { taskCashEstimateCents } from '../../utils/taskCashEstimate';
 import { isClockOnlyDeadline } from '../../utils/taskDeadline';
 import { parsePeriodDeadline } from '../../utils/taskPeriod';
+import { formatEventTime } from '../../utils/textFormatting';
 
 export const taskFilterTabs = ['All', 'Urgent', 'High Priority', 'Medium', 'Low', 'Due Soon', 'Completed'] as const;
 export type FilterTab = (typeof taskFilterTabs)[number];
@@ -111,7 +112,7 @@ export function taskTabCount(projection: TaskListProjection, tab: FilterTab): nu
     : projection.byTab[tab].length;
 }
 
-function matchesQuery(task: QuickNote, query: string): boolean {
+export function matchesTaskQuery(task: QuickNote, query: string): boolean {
   return task.text.toLowerCase().includes(query)
     || !!task.description?.toLowerCase().includes(query)
     || !!task.subtasks?.some(({ text }) => text.toLowerCase().includes(query))
@@ -161,7 +162,7 @@ export function selectTaskRows(
   direction: TaskSortDirection = defaultTaskSortDirection(sort),
 ) {
   const query = searchQuery.trim().toLowerCase();
-  const matches = ({ task }: TaskRow) => !query || matchesQuery(task, query);
+  const matches = ({ task }: TaskRow) => !query || matchesTaskQuery(task, query);
   const pendingSource = tab === 'All' ? projection.pending : tab === 'Completed' ? [] : projection.byTab[tab];
   const pending = pendingSource.filter(matches);
   const completed = (tab === 'All' || tab === 'Completed' ? projection.byTab.Completed.filter(matches) : []);
@@ -179,19 +180,20 @@ function shortDate(date: Date): string {
   return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-function shortTime(date: Date): string {
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function shortTime(time: Date | string, format?: '12h' | '24h'): string {
+  if (format) return formatEventTime(time, format);
+  return typeof time === 'string' ? time.trim() : time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function deadlineLabel(status: DeadlineStatus, raw: string, now: Date): string {
+function deadlineLabel(status: DeadlineStatus, raw: string, now: Date, format?: '12h' | '24h'): string {
   switch (status.kind) {
     case 'invalid': return raw;
-    case 'overdue-time': return `Overdue (${raw.trim()})`;
-    case 'at-time': return `Due at ${raw.trim()}`;
+    case 'overdue-time': return `Overdue (${shortTime(raw, format)})`;
+    case 'at-time': return `Due at ${shortTime(raw, format)}`;
     case 'in-minutes': return `Due in ${status.minutes}m`;
     case 'overdue': return `Overdue (${shortDate(status.date)})`;
-    case 'today': return raw.includes(':') ? `Due today ${shortTime(status.date)}` : 'Due today';
-    case 'tomorrow': return raw.includes(':') ? `Tomorrow ${shortTime(status.date)}` : 'Due tomorrow';
+    case 'today': return raw.includes(':') ? `Due today ${shortTime(status.date, format)}` : 'Due today';
+    case 'tomorrow': return raw.includes(':') ? `Tomorrow ${shortTime(status.date, format)}` : 'Due tomorrow';
     case 'soon': return `Due soon (${shortDate(status.date)})`;
     case 'future': return status.date.toLocaleDateString([], {
       month: 'short', day: 'numeric',
@@ -200,13 +202,13 @@ function deadlineLabel(status: DeadlineStatus, raw: string, now: Date): string {
   }
 }
 
-export function taskDeadlineBadge(row: TaskRow, clock: DeadlineClock) {
+export function taskDeadlineBadge(row: TaskRow, clock: DeadlineClock, format?: '12h' | '24h') {
   const raw = row.task.deadline;
   if (!raw) return null;
   const status = row.deadline === undefined ? classifyDeadline(raw, clock) : row.deadline;
   if (!status) return null;
   return {
-    label: deadlineLabel(status, raw, clock.now),
+    label: deadlineLabel(status, raw, clock.now, format),
     isOverdue: status.kind === 'overdue' || status.kind === 'overdue-time',
     isDueSoon: isDueSoon(status),
   };

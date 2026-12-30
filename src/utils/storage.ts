@@ -5,6 +5,9 @@ import { DEFAULT_SEED_DATA, DEFAULT_INITIAL_PREFERENCES } from '../data/seedData
 import { validateCastleEconomy } from './castleEconomy';
 import { isValidLocalDate, parseLocalDate } from './taskPeriod';
 import { FOCUS_TIMER_STORAGE_KEY } from './focusTimer';
+import { sanitizeEnergy } from './planning/energy';
+import { validPhaseStarts } from './planning/phaseClock';
+import { sanitizePlanning, UnsupportedPlanningVersionError } from './planning/storage';
 import { createStorageDraftKey, readStorageDrafts, removeStorageDraft, withStorageLock, writeStorageDraft } from './storageConflict';
 
 export const STORAGE_KEY = 'launchpad_app_data_v3';
@@ -214,7 +217,8 @@ export function loadAppData(trackSnapshot = true): AppData {
     try { setBackupStatus(localStorage.getItem(STORAGE_BACKUP_KEY) === raw ? 'current' : 'stale'); }
     catch { setBackupStatus('stale'); }
     return data;
-  } catch {
+  } catch (error) {
+    if (error instanceof UnsupportedPlanningVersionError) throw error;
     throw new StorageRecoveryError(readRollingBackup());
   }
 }
@@ -235,12 +239,18 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
         isDone: Boolean(n.isDone),
         createdAt: typeof n.createdAt === 'number' ? n.createdAt : Date.now(),
         durationMinutes: Number.isFinite(n.durationMinutes) && n.durationMinutes > 0 ? n.durationMinutes : undefined,
+        difficulty: ['light', 'moderate', 'demanding'].includes(n.difficulty) ? n.difficulty : undefined,
         priority: ['urgent', 'high', 'medium', 'low'].includes(n.priority) ? n.priority : 'medium',
         deadline: typeof n.deadline === 'string' && n.deadline ? n.deadline : undefined,
         timeSpentSeconds: typeof n.timeSpentSeconds === 'number' ? n.timeSpentSeconds : undefined,
         actualMinutes: Number.isFinite(n.actualMinutes) && n.actualMinutes > 0 && n.actualMinutes <= 525600 ? n.actualMinutes : undefined,
         partialMinutes: Number.isFinite(n.partialMinutes) && n.partialMinutes > 0 ? n.partialMinutes : undefined,
         pendingProgress: Array.isArray(n.pendingProgress) ? n.pendingProgress.filter((entry: any, index: number, entries: any[]) =>
+          entry && typeof entry.id === 'string' && entry.id.length > 0 && savedCompletionDay(entry.date)
+          && Number.isSafeInteger(entry.minutes) && entry.minutes > 0 && entry.minutes <= 525600
+          && entries.findIndex(other => other?.id === entry.id && other?.date === entry.date) === index)
+          .map((entry: any) => ({ id: entry.id, date: entry.date, minutes: entry.minutes })) : undefined,
+        workLog: Array.isArray(n.workLog) ? n.workLog.filter((entry: any, index: number, entries: any[]) =>
           entry && typeof entry.id === 'string' && entry.id.length > 0 && savedCompletionDay(entry.date)
           && Number.isSafeInteger(entry.minutes) && entry.minutes > 0 && entry.minutes <= 525600
           && entries.findIndex(other => other?.id === entry.id && other?.date === entry.date) === index)
@@ -285,6 +295,12 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
   const validWorkDays: number[] = Array.isArray(rawSchedule.workDays)
     ? [...new Set((rawSchedule.workDays as unknown[]).filter((day): day is number => typeof day === 'number' && Number.isInteger(day) && day >= 0 && day <= 6))]
     : [...DEFAULT_SEED_DATA.settings.daySchedule.workDays];
+  const minuteHour = (value: number) => Number.isFinite(value) && Math.abs(value * 60 - Math.round(value * 60)) < 1e-7;
+  const startHour = minuteHour(rawSchedule.startHour) && rawSchedule.startHour >= 0 && rawSchedule.startHour < 24
+    ? rawSchedule.startHour : DEFAULT_SEED_DATA.settings.daySchedule.startHour;
+  const endHour = minuteHour(rawSchedule.endHour) && rawSchedule.endHour <= Math.min(30, startHour + 24)
+    && Math.round((rawSchedule.endHour - startHour) * 60) >= 4
+    ? rawSchedule.endHour : Math.max(DEFAULT_SEED_DATA.settings.daySchedule.endHour, startHour + 1);
   const settings = {
     theme: 'dark' as const,
     clockFormat: savedSettings.clockFormat === '24h' ? '24h' as const : savedSettings.clockFormat === '12h' ? '12h' as const : DEFAULT_SEED_DATA.settings.clockFormat,
@@ -298,10 +314,8 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
     activeMode: ['auto', 'work', 'free'].includes(savedSettings.activeMode) ? savedSettings.activeMode : DEFAULT_SEED_DATA.settings.activeMode,
     confettiStyle: ['cascade', 'burst', 'sparkle'].includes(savedSettings.confettiStyle) ? savedSettings.confettiStyle : DEFAULT_SEED_DATA.settings.confettiStyle,
     daySchedule: {
-      startHour: Number.isInteger(rawSchedule.startHour) && rawSchedule.startHour >= 6 && rawSchedule.startHour <= 12
-        ? rawSchedule.startHour : DEFAULT_SEED_DATA.settings.daySchedule.startHour,
-      endHour: Number.isInteger(rawSchedule.endHour) && rawSchedule.endHour >= 18 && rawSchedule.endHour <= 24
-        ? rawSchedule.endHour : DEFAULT_SEED_DATA.settings.daySchedule.endHour,
+      startHour, endHour,
+      ...(validPhaseStarts(rawSchedule.phaseStarts, startHour, endHour) ? { phaseStarts: rawSchedule.phaseStarts } : {}),
       workDays: validWorkDays,
     },
     openRouter: {
@@ -340,6 +354,8 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
   const growthHistory = typeof parsed.growthHistory === 'object' && parsed.growthHistory !== null ? parsed.growthHistory : {};
 
   const loadedData: AppData = {
+    planning: sanitizePlanning(parsed.planning, quickNotes),
+    ...(Array.isArray(parsed.energy) ? { energy: sanitizeEnergy(parsed.energy) } : {}),
     version: 3,
     castleEconomy: parsed.castleEconomy == null ? undefined : validateCastleEconomy(parsed.castleEconomy),
     folders: [],
@@ -404,7 +420,15 @@ export function saveAppData(data: AppData): boolean {
   // must not turn an already successful primary save into a failed save.
   const updateBackup = (serialized: string) => {
     try {
+      // A prior load may have marked the backup stale before another save
+      // already brought it current. Check the stored snapshot before parsing
+      // or rewriting the potentially large backup.
+      if (backupStatus === 'stale' && localStorage.getItem(STORAGE_BACKUP_KEY) === serialized) {
+        setBackupStatus('current');
+        return;
+      }
       const snapshot = JSON.parse(serialized);
+      sanitizePlanning(snapshot.planning, snapshot.quickNotes);
       if (snapshot.castleEconomy != null) validateCastleEconomy(snapshot.castleEconomy);
       localStorage.setItem(STORAGE_BACKUP_KEY, serialized);
       setBackupStatus('current');
@@ -417,6 +441,13 @@ export function saveAppData(data: AppData): boolean {
   try {
     const serialized = JSON.stringify(data);
     const current = localStorage.getItem(STORAGE_KEY);
+    // A newer plan must survive even if a caller bypassed the failed load.
+    if (current) {
+      let snapshot: any;
+      try { snapshot = JSON.parse(current); } catch { /* Recovery archives damaged JSON separately. */ }
+      if (snapshot?.planning) sanitizePlanning(snapshot.planning, Array.isArray(snapshot.quickNotes) ? snapshot.quickNotes : []);
+    }
+    sanitizePlanning(data.planning, data.quickNotes);
     if (current === serialized) {
       loadedPrimary = current;
       loadedData = data;

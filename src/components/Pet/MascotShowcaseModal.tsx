@@ -348,7 +348,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
                   {/* Dark UI Background */}
                   <div className="p-6 rounded-xl bg-[#13171d] border border-stone-800 flex flex-col items-center gap-3">
                     <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <span>Launchpad Dark Charcoal (#13171d)</span>
+                      <span>Levier Dark Charcoal (#13171d)</span>
                     </div>
                     <Mascot size={90} expression="welcoming" glow={true} />
                     <p className="text-[0.6875rem] text-stone-400 text-center">
@@ -359,7 +359,7 @@ export function MascotShowcaseModal({ isOpen, onClose }: MascotShowcaseModalProp
                   {/* Light UI Background */}
                   <div className="p-6 rounded-xl bg-[#faf9f5] border border-stone-200 flex flex-col items-center gap-3">
                     <div className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
-                      <span>Launchpad Light Serene (#FAF9F5)</span>
+                      <span>Levier Light Serene (#FAF9F5)</span>
                     </div>
                     <Mascot size={90} expression="welcoming" glow={false} />
                     <p className="text-[0.6875rem] text-stone-600 text-center">

@@ -29,14 +29,18 @@ import { SafeDescription } from '../Common/SafeDescription';
 import { TaskLinks } from './TaskLinks';
 import { TaskEditorDialog } from './TaskEditorDialog';
 import { EstimatedDurationPicker } from '../Common/EstimatedDurationPicker';
-import { completeChecklistEstimate, deadlineValidationError, appendPendingUrl, appendPendingSubtask, taskPlanningWarnings, taskDeletionWarning, findDuplicateTask, activeTaskCommitment } from './taskPlanning';
+import { completeChecklistEstimate, deadlineValidationError, appendPendingUrl, appendPendingSubtask, taskPlanningConflict, taskDeletionWarning, findDuplicateTask, activeTaskCommitment } from './taskPlanning';
+import { BudgetDecision } from './BudgetDecision';
+import type { ScheduleConflict } from '../../utils/planning/conflict';
 import type { CastleEconomy } from '../../utils/castleEconomy';
-import { formatLocalYMD, projectDeadlineEditor } from './taskDeadlineEditor';
+import { formatLocalYMD, newTaskDate, projectDeadlineEditor } from './taskDeadlineEditor';
 import type { TaskDialogTrigger } from './TaskDialog';
 import type { TaskAction } from '../../utils/taskCompletion';
 import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
+import { DifficultyPicker } from './DifficultyPicker';
 import type { QuickTaskDraft } from '../Modals/QuickAddTaskModal';
 import { collectLooseEnds } from '../Dashboard/focusPlan';
+import type { Context } from '../../utils/planning/types';
 
 function TaskSortControl({ value, direction, onChange, onDirectionToggle, className = '' }: {
   value: TaskSort;
@@ -72,9 +76,11 @@ export interface TaskManagementScreenProps {
   notes: QuickNote[];
   view: TaskViewState;
   now: Date;
+  clockFormat?: '12h' | '24h';
   castleActive?: boolean;
   castleEconomy?: CastleEconomy;
   availableMinutes?: number;
+  planningContext?: Context;
   createTaskRequested: boolean;
   initialDraft?: QuickTaskDraft;
   onTaskSaved?: (id: string) => void;
@@ -92,9 +98,11 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   notes,
   view,
   now,
+  clockFormat,
   castleActive,
   castleEconomy,
   availableMinutes,
+  planningContext,
   createTaskRequested,
   initialDraft,
   onTaskSaved,
@@ -161,6 +169,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   const [formTitle, setFormTitle] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formDuration, setFormDuration] = useState<number>(30);
+  const [formDifficulty, setFormDifficulty] = useState<QuickNote['difficulty']>();
   const [formPriority, setFormPriority] = useState<TaskPriority>('medium');
   const [formDeadline, setFormDeadline] = useState('');
   
@@ -175,19 +184,22 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   const [subtaskInput, setSubtaskInput] = useState('');
   const [subtaskDurationInput, setSubtaskDurationInput] = useState('');
   const subtaskTotalMinutes = completeChecklistEstimate(formSubtasks);
-  const formSnapshot = () => JSON.stringify([formTitle.trim(), formDescription.trim(), formDuration, formPriority, formDeadline, formUrls, formSubtasks, urlTitleInput.trim(), urlAddressInput.trim(), subtaskInput.trim(), subtaskDurationInput.trim()]);
+  const formSnapshot = () => JSON.stringify([formTitle.trim(), formDescription.trim(), formDuration, formPriority, formDifficulty, formDeadline, formUrls, formSubtasks, urlTitleInput.trim(), urlAddressInput.trim(), subtaskInput.trim(), subtaskDurationInput.trim()]);
   const requestCloseForm = () => {
     if (formSnapshot() === initialForm.current || window.confirm('Discard your unsaved task changes?')) setIsFormOpen(false);
   };
   const formDeadlineError = deadlineValidationError(formDeadline, now, editingTaskId ? originalDeadline.current : undefined);
-  const pendingChecklist = subtaskInput.trim() ? [...formSubtasks, { id: 'pending', text: subtaskInput, isDone: false, durationMinutes: Number(subtaskDurationInput) || undefined }] : formSubtasks;
-  const planningWarnings = taskPlanningWarnings({ text: formTitle, deadline: formDeadline || undefined, durationMinutes: completeChecklistEstimate(pendingChecklist) ?? formDuration }, notes, now, availableMinutes, editingTaskId);
+  const [conflict, setConflict] = useState<ScheduleConflict>();
   const editingCommitment = editingTaskId ? activeTaskCommitment(editingTaskId, castleEconomy, now) : undefined;
   const duplicateTask = findDuplicateTask({ text: formTitle, deadline: formDeadline || undefined }, notes, now, editingTaskId);
 
   // Quick stats
   const loadSummary = periodLoad;
   const totalCompleted = periodLoad.completedCount;
+  const totalTasks = periodLoad.pendingCount + totalCompleted;
+  const available = Math.max(0, range.availableMinutes);
+  const planned = periodLoad.pendingMinutes;
+  const overBudget = hasPeriodBudget && periodBuffer.bufferMinutes < 0;
 
   // Deadline & Date Helpers
   // Add calendar days to a local-midnight Date without UTC parsing.
@@ -241,14 +253,10 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     setCustomRange((prev) => ({ start: prev?.start ?? baseRange.start, end: selected }));
   };
 
-  const todayYMD = formatLocalYMD(now);
-  const tomorrowYMD = useMemo(() => {
-    const d = new Date(now);
-    d.setDate(d.getDate() + 1);
-    return formatLocalYMD(d);
-  }, [todayYMD]);
+  const { today: todayYMD, tomorrow: tomorrowYMD } = newTaskDate(now);
 
   const deadlineFields = projectDeadlineEditor(formDeadline, now);
+  const dateRequired = !editingTaskId || !!projectDeadlineEditor(originalDeadline.current ?? '', now).date;
   const handleDeadlineDateChange = (date: string) => { setFormDeadline(deadlineFields.withDate(date)); setFormError(''); };
   const handleDeadlineTimeChange = (time: string) => { setFormDeadline(deadlineFields.withTime(time)); setFormError(''); };
 
@@ -259,8 +267,10 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     setFormTitle(draft?.text ?? '');
     setFormDescription('');
     setFormDuration(draft?.durationMinutes ?? 30);
+    setFormDifficulty(draft?.difficulty);
     setFormPriority(draft?.priority ?? 'medium');
-    setFormDeadline(draft?.deadline ?? '');
+    const defaultDate = newTaskDate(new Date()).date;
+    setFormDeadline(draft?.deadline || defaultDate);
     setFormUrls([]);
     setFormSubtasks([]);
     setUrlTitleInput('');
@@ -271,7 +281,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     originalDeadline.current = undefined;
     submitting.current = false;
     setFormError('');
-    initialForm.current = JSON.stringify(['', '', 30, 'medium', '', [], [], '', '', '', '']);
+    initialForm.current = JSON.stringify(['', '', 30, 'medium', undefined, defaultDate, [], [], '', '', '', '']);
     setIsFormOpen(true);
   }, []);
 
@@ -288,6 +298,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     setFormTitle(task.text);
     setFormDescription(task.description || '');
     setFormDuration(task.durationMinutes || 30);
+    setFormDifficulty(task.difficulty);
     setFormPriority(task.priority || 'medium');
     setFormDeadline(task.deadline || '');
     setFormUrls(task.attachedUrls ? [...task.attachedUrls] : []);
@@ -300,7 +311,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     originalDeadline.current = task.deadline;
     submitting.current = false;
     setFormError('');
-    initialForm.current = JSON.stringify([task.text.trim(), task.description?.trim() || '', task.durationMinutes || 30, task.priority || 'medium', task.deadline || '', task.attachedUrls || [], task.subtasks || [], '', '', '', '']);
+    initialForm.current = JSON.stringify([task.text.trim(), task.description?.trim() || '', task.durationMinutes || 30, task.priority || 'medium', task.difficulty, task.deadline || '', task.attachedUrls || [], task.subtasks || [], '', '', '', '']);
     setIsFormOpen(true);
   };
 
@@ -361,10 +372,11 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
   };
 
   // Save Task (Create or Update)
-  const handleSaveTask = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitting.current || !formTitle.trim()) return;
-    const deadlineError = deadlineValidationError(formDeadline, new Date(), editingTaskId ? originalDeadline.current : undefined);
+  const saveTask = (confirmed = false) => {
+    if (submitting.current || !formTitle.trim() || (dateRequired && !deadlineFields.date)) return;
+    setConflict(undefined);
+    const clock = new Date();
+    const deadlineError = deadlineValidationError(formDeadline, clock, editingTaskId ? originalDeadline.current : undefined);
     if (deadlineError) { setFormError(deadlineError); return; }
     const pendingUrl = appendPendingUrl(formUrls, urlAddressInput, urlTitleInput);
     if (pendingUrl.error) { setUrlError(pendingUrl.error); setFormError(pendingUrl.error); return; }
@@ -372,16 +384,21 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
     if (pendingSubtask.error) { setFormError(pendingSubtask.error); return; }
     const savedUrls = pendingUrl.urls;
     const savedSubtasks = pendingSubtask.subtasks;
-    submitting.current = true;
     const fields = {
       text: formTitle.trim(),
       description: formDescription.trim() || undefined,
       durationMinutes: completeChecklistEstimate(savedSubtasks) ?? formDuration,
       priority: formPriority,
+      difficulty: formDifficulty,
       deadline: deadlineFields.value,
       attachedUrls: savedUrls.length > 0 ? savedUrls : undefined,
       subtasks: savedSubtasks.length > 0 ? savedSubtasks : undefined,
     };
+    if (!confirmed && !(savedSubtasks.length && savedSubtasks.every(item => item.isDone))) {
+      const risk = taskPlanningConflict(fields, notes, clock, availableMinutes, editingTaskId, planningContext);
+      if (risk) { setConflict(risk); return; }
+    }
+    submitting.current = true;
     if (editingTaskId) {
       onTaskAction(editingTaskId, { kind: 'edit', fields });
       onTaskSaved?.(editingTaskId);
@@ -436,7 +453,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
 
   const renderTaskRow = (row: TaskRow) => {
     const { task } = row;
-    const deadlineInfo = taskDeadlineBadge(row, projection.clock);
+    const deadlineInfo = taskDeadlineBadge(row, projection.clock, clockFormat);
     const subtasks = task.subtasks || [];
     const completedSubtasks = subtasks.filter((s) => s.isDone).length;
     const effectiveDuration = completeChecklistEstimate(subtasks) ?? task.durationMinutes;
@@ -489,7 +506,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     <SafeDescription
                       text={task.description}
                       lineClamp={3}
-                      className="text-[0.8438rem] md:text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary"
+                      className="text-sm text-serene-text-secondary dark:text-serene-text-darkSecondary"
                     />
                   </div>
                 )}
@@ -584,10 +601,11 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                 className="flex min-h-10 w-full items-center gap-2 text-left text-sm"
               >
                 <span>Checklist</span>
-                <span aria-hidden="true" className="task-checklist-progress">
-                  <span style={{ width: `${(completedSubtasks / subtasks.length) * 100}%` }} />
+                <span className="task-checklist-count" data-complete={completedSubtasks === subtasks.length}
+                  aria-label={`${completedSubtasks} of ${subtasks.length} checklist items complete`}>
+                  {completedSubtasks === subtasks.length && <CheckCircle2 aria-hidden="true" />}
+                  {completedSubtasks}/{subtasks.length}
                 </span>
-                <span className="mobile-metadata text-[0.8125rem]">{completedSubtasks} / {subtasks.length}</span>
                 <CaretDown aria-hidden="true" className={expandedChecklists[task.id] ? "ml-auto rotate-180" : "ml-auto"} />
               </button>
 
@@ -694,7 +712,6 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
             <h1 ref={tasksHeading} tabIndex={-1}>
                 Tasks
               </h1>
-
           </div>
 
           {renderFilter()}
@@ -707,7 +724,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                 onChange={(event) => { setPeriod(event.target.value as TaskPeriod); setActiveTab('All'); }}
                 className="min-h-[34px] sm:min-h-[32px] min-w-[76px] sm:min-w-[88px] rounded-lg border border-serene-border-light bg-transparent px-2 text-xs sm:text-sm text-serene-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:border-serene-border-dark dark:text-serene-text-darkPrimary"
               >
-                {taskPeriods.map((value) => (
+                {taskPeriods.filter(value => value !== 'Undated' || undatedCount > 0 || period === value).map((value) => (
                   <option key={value} value={value}>{value === 'Undated' && undatedCount ? `Undated (${undatedCount})` : value}</option>
                 ))}
               </select>
@@ -776,53 +793,24 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           </div>
         </div>
 
-        {period !== 'Undated' && period !== 'All time' && undatedCount > 0 && (
-          <button type="button" className="tasks-undated-link flex min-h-11 items-center gap-2 text-sm font-medium text-serene-primary underline-offset-4 hover:underline dark:text-serene-primary-dark"
-            onClick={() => { setPeriod('Undated'); setActiveTab('All'); }}>
-            View {undatedCount} undated {undatedCount === 1 ? 'task' : 'tasks'} <span aria-hidden="true">→</span>
-          </button>
-        )}
         {rangeError && <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">{rangeError}</p>}
 
-        <section className="task-outlook" aria-label={hasPeriodBudget ? 'Time budget' : 'Task summary'} aria-live="polite">
-          <div className="task-summary">
-            <div className="task-summary-label">
-              <Clock size={18} /> {hasPeriodBudget ? 'Time budget' : 'Work planned'}
-            </div>
-            <div className="task-balance" data-over={hasPeriodBudget && periodBuffer.bufferMinutes < 0}>
-              <strong>{hasPeriodBudget ? formatPeriodMinutes(Math.abs(periodBuffer.bufferMinutes)) : loadSummary.formattedPending}</strong>
-              {hasPeriodBudget ? periodBuffer.bufferMinutes < 0 ? 'over budget' : 'to spare' : 'pending'}
-            </div>
-            {hasPeriodBudget && (() => {
-              const planned = periodLoad.pendingMinutes;
-              const available = Math.max(0, range.availableMinutes);
-              const over = planned > available;
-              const fillPct = Math.min(100, (planned / Math.max(1, available)) * 100);
-              const usedPct = available > 0 ? Math.round((planned / available) * 100) : planned > 0 ? 100 : 0;
-              return (
-                <>
-                  <div className="task-meter-row">
-                    <div className="task-meter" data-over={over || undefined} aria-hidden="true">
-                      <span style={{ width: `${fillPct}%` }} />
-                    </div>
-                    <span className="task-meter-pct" data-over={over || undefined}>{usedPct}% used</span>
-                  </div>
-                  <div className="task-figures">
-                    <span><b>{formatPeriodMinutes(planned)}</b> planned</span>
-                    <span><b>{formatPeriodMinutes(available)}</b> available</span>
-                  </div>
-                </>
-              );
-            })()}
-            {!hasPeriodBudget && (
-              <div className="task-figures">
-                <span><b>{loadSummary.pendingCount}</b> remaining</span>
-                <span><b>{totalCompleted}</b> completed</span>
-              </div>
-            )}
-          </div>
+        <section className="task-outlook" aria-labelledby="task-outlook-heading" aria-live="polite">
+          <h2 id="task-outlook-heading" className="sr-only">
+            {view.planned ? 'Plan budget' : hasPeriodBudget ? 'Time budget' : 'Work planned'}
+          </h2>
+          <p className="task-balance" data-over={overBudget}>
+            <strong>{hasPeriodBudget ? formatPeriodMinutes(Math.abs(periodBuffer.bufferMinutes)) : loadSummary.formattedPending}</strong>{' '}
+            <span>{hasPeriodBudget ? overBudget ? 'over budget' : 'to spare' : 'pending'}</span>
+          </p>
+          <dl className="task-figures">
+            {hasPeriodBudget ? <>
+              <div><dt>Needed</dt><dd>{formatPeriodMinutes(planned)}</dd></div>
+              <div><dt>Available</dt><dd>{formatPeriodMinutes(available)}</dd></div>
+            </> : <div><dt>Remaining</dt><dd>{loadSummary.pendingCount}</dd></div>}
+            <div><dt>Completed</dt><dd>{totalCompleted}<small> / {totalTasks}</small></dd></div>
+          </dl>
         </section>
-        {period === 'Undated' && <p className="text-sm mt-2">Add a due date to include these tasks in your time budget.</p>}
         <div className="task-filter-sort-row">
           <div className="task-tabs flex min-w-0 flex-1 items-end" role="group" aria-label="Filter tasks">
             {taskFilterTabs.map(tab => (
@@ -970,10 +958,10 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
           fallbackFocus={tasksHeading}
           onTitleChange={setFormTitle}
           onClose={requestCloseForm}
-          onSubmit={handleSaveTask}
+          onSubmit={event => { event.preventDefault(); saveTask(); }}
         >
               {(formDeadlineError || formError) && <p role="alert" className="text-sm text-rose-500">{formDeadlineError || formError}</p>}
-              {planningWarnings.map(warning => <p key={warning} role="status" className="text-sm text-amber-700 dark:text-amber-300">{warning}</p>)}
+              {duplicateTask && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">Same title and deadline.</p>}
               {duplicateTask && <button type="button" className="min-h-11 text-sm font-semibold text-serene-primary underline" onClick={event => {
                 if (formSnapshot() !== initialForm.current && !window.confirm('Discard this draft and view the existing task?')) return;
                 setIsFormOpen(false);
@@ -987,6 +975,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                   onChange={event => setFormDescription(event.target.value)}
                   placeholder="Add context, reminders or meeting notes" />
               </div>
+              <DifficultyPicker value={formDifficulty} onChange={setFormDifficulty} />
               <div className="composer-plan">
                 <fieldset>
                   <legend>Priority</legend>
@@ -1038,15 +1027,6 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     >
                       Tomorrow
                     </button>
-                    {formDeadline && (
-                      <button
-                        type="button"
-                        onClick={() => setFormDeadline('')}
-                        className="px-1.5 py-0.5 text-[0.6875rem] text-serene-text-muted hover:text-rose-500 transition-colors"
-                      >
-                        Clear
-                      </button>
-                    )}
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1060,7 +1040,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                     <Calendar className="w-3.5 h-3.5 absolute left-3 text-serene-text-muted pointer-events-none" />
                     <input
                       type="date"
-                      aria-label="Due date" value={deadlineFields.date}
+                      aria-label="Due date" required={dateRequired} value={deadlineFields.date}
                       min={editingTaskId && formDeadline === originalDeadline.current ? undefined : todayYMD}
                       onChange={(e) => handleDeadlineDateChange(e.target.value)}
                       className="w-full pl-8 pr-3 py-2 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl text-xs text-serene-text-primary dark:text-serene-text-darkPrimary focus:outline-none focus:ring-2 focus:ring-serene-primary/40 focus:border-serene-primary [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
@@ -1084,7 +1064,6 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                   </div>
                 </div>
               </div>
-              <p className="text-xs text-serene-text-muted">A date without a time lasts until the end of that local day.</p>
               {formSubtasks.length > 0 && subtaskTotalMinutes === undefined && <p className="text-xs text-serene-text-muted">Some checklist estimates are missing. The parent estimate stays in use until every step has an estimate.</p>}
               {/* Attached URLs Section */}
               <details className="composer-extra">
@@ -1226,6 +1205,9 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
               </details>
         </TaskEditorDialog>
       )}
+      {isFormOpen && conflict && <BudgetDecision conflict={conflict} task={formTitle}
+        confirmLabel={editingTaskId ? 'Save anyway' : 'Add anyway'}
+        onCancel={() => setConflict(undefined)} onConfirm={() => saveTask(true)} />}
     </div>
   );
 };

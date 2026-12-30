@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ArrowLeft,
   Trophy,
@@ -9,16 +9,11 @@ import {
   Lock,
   LockOpen as Unlock,
   CheckCircle as CheckCircle2,
-  DownloadSimple as Download,
-  UploadSimple as Upload,
-  ShieldCheck,
   CalendarBlank as Calendar,
   Pulse as Activity,
   TrendUp as TrendingUp,
   Brain,
   EyeSlash,
-  Clock,
-  WarningCircle as AlertCircle,
 } from '@phosphor-icons/react';
 import { GamificationState, DailyGrowthRecord, HeroLevelDef } from '../../types';
 import { HERO_ROSTER, getHeroById } from '../../data/heroRoster';
@@ -28,6 +23,8 @@ import { MonthlyHeatmap } from './MonthlyHeatmap';
 import { YearlyGrowthView } from './YearlyGrowthView';
 import { CastlePanel, type CastleOperation } from './CastlePanel';
 import type { CastleEconomy } from '../../utils/castleEconomy';
+import type { EnergyEntry } from '../../utils/planning/types';
+import { EnergyPatterns } from './EnergyPatterns';
 import { GuideTarget } from '../Common/GuideTarget';
 import './GrowthMasteryScreen.css';
 
@@ -56,6 +53,8 @@ export interface GrowthMasteryScreenProps {
   onCastleSceneChange?: (active: boolean) => void;
   treasuryRequest?: number;
   onTreasuryOpened?: () => void;
+  energy?: EnergyEntry[];
+  onEnergyChange?: (entries: EnergyEntry[]) => void;
 }
 
 type HorizonTab = 'weekly' | 'monthly' | 'yearly';
@@ -64,8 +63,6 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
   gamification,
   growthHistory = {},
   onSelectHero,
-  onExportBackup,
-  onImportBackup,
   onBackToDashboard,
   castleEconomy,
   today,
@@ -74,11 +71,15 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
   onCastleSceneChange,
   treasuryRequest = 0,
   onTreasuryOpened,
+  energy = [],
+  onEnergyChange,
 }) => {
   const [showMilestoneDetails, setShowMilestoneDetails] = useState(false);
   const [showEarlierGrowth, setShowEarlierGrowth] = useState(false);
   useEffect(() => {
-    if (treasuryRequest > 0) setShowEarlierGrowth(false);
+    if (treasuryRequest > 0) {
+      setShowEarlierGrowth(false);
+    }
   }, [treasuryRequest]);
   const castleSceneActive = !!castleEconomy && !showEarlierGrowth;
   useEffect(() => {
@@ -86,10 +87,6 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
     return () => onCastleSceneChange?.(false);
   }, [castleSceneActive, onCastleSceneChange]);
   const [activeTab, setActiveTab] = useState<HorizonTab>('weekly');
-  const [importError, setImportError] = useState<string | null>(null);
-  const [importSuccess, setImportSuccess] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   // Active hero and unlocked IDs with robust fallbacks
   const unlockedIds = useMemo(
     () => gamification.unlockedHeroIds || ['lvl-1-awakening'],
@@ -148,69 +145,6 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
     };
   }, [nextLockedHero, gamification.currentStreak, gamification.currentXp]);
 
-  // Handle backup file selection and parsing
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setImportError(null);
-    setImportSuccess(null);
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
-        const text = event.target?.result as string;
-        if (!text || typeof text !== 'string') {
-          throw new Error('Backup file is empty or unreadable.');
-        }
-        // Validate JSON format
-        JSON.parse(text);
-        if (!window.confirm('Replace the open workspace with this backup? Export the current workspace first if you want to keep a copy.')) return;
-        await onImportBackup(text);
-        setImportSuccess('Backup restored successfully!');
-      } catch (err: any) {
-        setImportError(
-          'Failed to import backup: ' + (err?.message || 'Invalid JSON format.')
-        );
-      } finally {
-        if (e.target) {
-          e.target.value = '';
-        }
-      }
-    };
-    reader.onerror = () => {
-      setImportError('Failed to read the selected backup file.');
-      if (e.target) {
-        e.target.value = '';
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  const handleTriggerImport = () => {
-    setImportError(null);
-    setImportSuccess(null);
-    fileInputRef.current?.click();
-  };
-
-  // Format last backup timestamp
-  const formatLastBackup = (timestamp?: number) => {
-    if (!timestamp || timestamp <= 0) return 'No backup recorded yet';
-    const date = new Date(timestamp);
-    return date.toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-  };
-
-  const daysSinceBackup = useMemo(() => {
-    if (!gamification.lastBackupTimestamp || gamification.lastBackupTimestamp <= 0) return null;
-    return Math.floor((Date.now() - gamification.lastBackupTimestamp) / (1000 * 60 * 60 * 24));
-  }, [gamification.lastBackupTimestamp]);
-
   const getCategoryBadge = (category: 'anime' | 'fiction' | 'real_world') => {
     switch (category) {
       case 'anime':
@@ -244,6 +178,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
         onEarlierGrowth={() => setShowEarlierGrowth(true)}
         onChange={onCastleChange}
         onDailyReview={onDailyReview}
+        energyContent={<EnergyPatterns entries={energy} today={today} onChange={onEnergyChange} />}
         treasuryRequest={treasuryRequest}
         onTreasuryOpened={onTreasuryOpened}
       />
@@ -253,20 +188,19 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
   return (
     <div className="mobile-growth w-full h-full overflow-y-auto bg-serene-bg-light dark:bg-serene-bg-dark text-serene-text-primary dark:text-serene-text-darkPrimary pb-6 md:pb-12">
       <div className="growth-content max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 pt-4 space-y-6 md:pt-6 md:space-y-8">
-        {castleEconomy && <button type="button" onClick={() => setShowEarlierGrowth(false)} className="rounded-lg px-3 py-2 text-sm font-semibold underline">Back to your castle</button>}
         {/* ========================================================= */}
         {/* 1. Header Bar                                             */}
         {/* ========================================================= */}
         <header className="growth-heading">
           <div className="growth-title flex items-center gap-3">
-            <GuideTarget id="header.brand" hoverLabel="Dashboard">
+            <GuideTarget id="header.brand" hoverLabel={castleEconomy ? 'Castle' : 'Dashboard'}>
               <button
-                onClick={onBackToDashboard}
-                aria-label="Back to Dashboard"
+                onClick={castleEconomy ? () => setShowEarlierGrowth(false) : onBackToDashboard}
+                aria-label={castleEconomy ? 'Back to castle' : 'Back to Dashboard'}
                 className="growth-back group flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-xl text-serene-text-secondary dark:text-serene-text-darkSecondary hover:text-serene-text-primary dark:hover:text-serene-text-darkPrimary bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark hover:border-serene-primary/40 shadow-subtle transition-all duration-150"
               >
                 <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
-                <span className="hidden md:inline">Dashboard</span>
+                <span className="hidden md:inline">{castleEconomy ? 'Castle' : 'Dashboard'}</span>
               </button>
             </GuideTarget>
 
@@ -277,7 +211,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
               <div>
                 <GuideTarget id="growth.analytics" hoverLabel="Growth & Mastery guide">
                   <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-2">
-                    Growth & Mastery
+                    {castleEconomy ? 'XP Progress' : 'Growth & Mastery'}
                   </h1>
                 </GuideTarget>
               </div>
@@ -317,6 +251,8 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
             </div>
           </div>
         </header>
+
+        {!castleEconomy && <EnergyPatterns entries={energy} today={today} onChange={onEnergyChange} />}
 
         {/* ========================================================= */}
         {/* 2. Active Hero Showcase Banner                           */}
@@ -899,89 +835,6 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
           </div>
         </section>
 
-        {/* ========================================================= */}
-        {/* 5. Data Safety & Backup Station                          */}
-        {/* ========================================================= */}
-        <section aria-label="Data Safety Station" className="rounded-3xl bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark p-4 md:p-6 lg:p-8 shadow-card space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                  Data Safety & Backup Station
-                </h2>
-                <p className="text-xs sm:text-sm text-serene-text-secondary dark:text-serene-text-darkSecondary mt-0.5">
-                  LaunchPAD is 100% local-first and private. Routine backups safeguard your streaks, unlocked heroes, and daily history against accidental browser data clearing.
-                </p>
-              </div>
-            </div>
-
-            {/* Formatted Last Backup Badge */}
-            <div className="shrink-0 flex items-center gap-2">
-              <div
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border shadow-subtle ${
-                  daysSinceBackup === null
-                    ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                    : daysSinceBackup >= 5
-                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                    : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                }`}
-              >
-                <Clock className="hidden h-3.5 w-3.5 md:block" aria-hidden="true" />
-                <span>Last Backup: {formatLastBackup(gamification.lastBackupTimestamp)}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Feedback messages if any */}
-          {importError && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-medium">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{importError}</span>
-            </div>
-          )}
-
-          {importSuccess && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{importSuccess}</span>
-            </div>
-          )}
-
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <button
-              onClick={onExportBackup}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-serene-primary hover:bg-serene-primary-hover text-white text-xs sm:text-sm font-semibold shadow-subtle transition-all duration-150"
-            >
-              <Download className="w-4 h-4" />
-              <span>Export Backup (JSON)</span>
-            </button>
-
-            <button
-              onClick={handleTriggerImport}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark hover:border-serene-primary/50 text-serene-text-primary dark:text-serene-text-darkPrimary text-xs sm:text-sm font-semibold shadow-subtle transition-all duration-150"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Import Backup</span>
-            </button>
-
-            {/* Hidden file input */}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
-            <span className="text-xs text-serene-text-muted">
-              Preserves 100% of your links, tasks, habits, and hero progression safely on your local device.
-            </span>
-          </div>
-        </section>
       </div>
     </div>
   );

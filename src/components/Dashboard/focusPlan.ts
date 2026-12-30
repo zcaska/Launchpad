@@ -6,7 +6,6 @@ export function collectLooseEnds(tasks: QuickNote[], now: Date) {
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let undated = 0;
   let overdue = 0;
-  let latest: QuickNote | undefined;
   let oldestDue: QuickNote | undefined;
   let firstDue = Infinity;
   for (const task of tasks) {
@@ -14,7 +13,6 @@ export function collectLooseEnds(tasks: QuickNote[], now: Date) {
     const due = parsePeriodDeadline(task.deadline, now);
     if (!due) {
       undated++;
-      if (!latest || task.createdAt > latest.createdAt) latest = task;
     } else if (due < midnight) {
       overdue++;
       if (due.getTime() < firstDue) {
@@ -23,5 +21,5 @@ export function collectLooseEnds(tasks: QuickNote[], now: Date) {
       }
     }
   }
-  return { undated, overdue, candidate: oldestDue ?? latest };
+  return { undated, overdue, candidate: oldestDue };
 }

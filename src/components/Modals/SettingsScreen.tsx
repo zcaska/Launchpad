@@ -8,11 +8,18 @@ import {
   Lightning as Zap,
   Key,
   ChartBar as BarChart2,
-  Trash
+  Trash,
+  SlidersHorizontal,
+  CalendarCheck,
+  CastleTurret,
+  Confetti,
+  Lightbulb,
+  Database,
 } from '@phosphor-icons/react';
 import { AppData, type ConfettiStyle } from '../../types';
 import { ConfettiOverlay } from '../Dashboard/ConfettiOverlay';
 import { getStorageMetrics } from '../../utils/storage';
+import { phaseWindows, phaseTitle } from '../../utils/planning/phaseClock';
 import { DEFAULT_INITIAL_PREFERENCES } from '../../data/seedData';
 import { Mascot } from '../Pet/Mascot';
 import { MascotShowcaseModal } from '../Pet/MascotShowcaseModal';
@@ -35,6 +42,17 @@ import {
   readDeviceContext,
   subscribeDeviceContext,
 } from '../../utils/deviceContext';
+
+const settingsGroups = [
+  { id: 'general', label: 'General', hint: 'Text, clock and shortcuts', icon: SlidersHorizontal },
+  { id: 'routine', label: 'Daily routine', hint: 'Work schedule and reviews', icon: CalendarCheck },
+  { id: 'castle', label: 'Castle & goals', hint: 'Accountability and earnings', icon: CastleTurret },
+  { id: 'effects', label: 'Pet & effects', hint: 'Mascot, confetti and streaks', icon: Confetti },
+  { id: 'suggestions', label: 'Suggestions', hint: 'Learning and OpenRouter', icon: Lightbulb },
+  { id: 'data', label: 'Data & sync', hint: 'Cloud, backups and storage', icon: Database },
+] as const;
+
+type SettingsGroup = typeof settingsGroups[number]['id'];
 
 interface SettingsScreenProps {
   onClose: () => void;
@@ -65,6 +83,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onCloudPending,
   cloudSync,
 }) => {
+  const [activeGroup, setActiveGroup] = useState<SettingsGroup>('general');
+  const screen = useRef<HTMLFieldSetElement>(null);
+  const goalInput = useRef<HTMLInputElement>(null);
   const [isMascotShowcaseOpen, setIsMascotShowcaseOpen] = useState(false);
   const [confettiPreview, setConfettiPreview] = useState<{ style: ConfettiStyle; key: number } | null>(null);
   const [fontScale, setFontScale] = useState<number>(() => loadFontScale());
@@ -109,7 +130,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       for (const key of ['dailyReviewRequired', 'clockFormat', 'openInNewTab', 'confettiStyle'] as const) {
         if (edited.has(key)) Object.assign(next, { [key]: previous[key] });
       }
-      for (const key of ['startHour', 'endHour', 'workDays'] as const) {
+      for (const key of ['startHour', 'endHour', 'workDays', 'phaseStarts'] as const) {
         if (edited.has(`daySchedule.${key}`)) {
           next.daySchedule = { ...next.daySchedule, [key]: previous.daySchedule[key] };
         }
@@ -139,6 +160,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     const currentValue = key
       ? (appData.settings as any)[group]?.[key]
       : (appData.settings as any)[group];
+    if (path === 'daySchedule.phaseStarts') return JSON.stringify(draftValue) !== JSON.stringify(currentValue);
     if (path === 'daySchedule.workDays') {
       return [...draftSettings.daySchedule.workDays].sort().join() !== [...appData.settings.daySchedule.workDays].sort().join();
     }
@@ -269,19 +291,31 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     markSettingsDirty(`pet.${key}`);
   };
 
+  const showGoalError = (message: string) => {
+    setActiveGroup('castle');
+    setGoalError(message);
+  };
+
+  useEffect(() => {
+    if (goalError && activeGroup === 'castle' && !showLeaveDialog && !saving) {
+      goalInput.current?.focus({ preventScroll: true });
+      goalInput.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [activeGroup, goalError, showLeaveDialog, saving]);
+
   const handleSaveSettings = async (): Promise<boolean> => {
     let goalCents: number | undefined;
     if (hasGoalEdits) {
       goalCents = Math.round(Number(dailyGoal) * 100);
       if (!Number.isFinite(goalCents) || goalCents < 100 || goalCents > 10000000) {
-        setGoalError('Enter a goal from $1 to $100,000.');
+        showGoalError('Enter a goal from $1 to $100,000.');
         return false;
       }
       if (appData.castleEconomy) {
         try {
           changeDailyGoal(appData.castleEconomy, goalCents, formatDateKey(new Date()));
         } catch (error) {
-          setGoalError(error instanceof Error ? error.message : 'Could not save the goal.');
+          showGoalError(error instanceof Error ? error.message : 'Could not save the goal.');
           return false;
         }
       }
@@ -299,7 +333,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         for (const key of ['dailyReviewRequired', 'clockFormat', 'openInNewTab', 'confettiStyle'] as const) {
           if (editedPaths.has(key)) Object.assign(settings, { [key]: settingsDraft[key] });
         }
-        for (const key of ['startHour', 'endHour', 'workDays'] as const) {
+        for (const key of ['startHour', 'endHour', 'workDays', 'phaseStarts'] as const) {
           if (editedPaths.has(`daySchedule.${key}`)) settings.daySchedule = { ...settings.daySchedule, [key]: settingsDraft.daySchedule[key] };
         }
         for (const key of ['enabled', 'apiKey', 'model', 'dailyLimit'] as const) {
@@ -328,7 +362,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     savingRef.current = false;
     setSaving(false);
     if (applyError) {
-      setGoalError(applyError);
+      showGoalError(applyError);
       leaveAfterSaveRef.current = false;
       setWaitingForSave(false);
       return false;
@@ -362,6 +396,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const discardAndLeave = () => {
     if (saveFailed) return;
+    setGoalError('');
     setDraftSettings(appData.settings);
     setDailyGoal(String(currentGoal));
     setDirtySettings(new Set());
@@ -398,597 +433,610 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   return (
     <>
-      <fieldset className="preferences-settings mobile-settings mx-auto min-w-0 w-full max-w-3xl px-2 py-4 sm:px-6" disabled={saving || isClearingData} aria-busy={saving || isClearingData}>
+      <fieldset ref={screen} className="preferences-settings mobile-settings mx-auto min-w-0 w-full px-2 py-4 sm:px-6" disabled={saving || isClearingData} aria-busy={saving || isClearingData}>
         <div className="settings-heading mb-4 flex items-center justify-between gap-3">
           <h1 className="text-xl font-bold">Settings</h1>
           <button type="button" onClick={onClose} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-serene-primary dark:text-serene-primary-dark">
             Back
           </button>
         </div>
-        {/* Content */}
-        <div className="mobile-settings-content space-y-6 text-sm">
-          <section aria-labelledby="castle-settings-heading" className="space-y-3 rounded-xl border border-serene-border-light p-4 dark:border-serene-border-dark">
-            <h2 id="castle-settings-heading" className="font-bold">Castle and daily goal</h2>
-            <p className="text-serene-text-secondary dark:text-serene-text-darkSecondary">All dollars are virtual. Missed commitments and the daily earnings shortfall reduce your balance, which can become negative. You may exempt today up to three times per calendar month.</p>
-            <p className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Initial rates: $10 per hour at low priority; medium, high and urgent multiply that by 1.5, 2 and 3. Work due today has a 25% premium, which falls 20% for each day late. A missed task costs its estimated value; the daily shortfall is deducted dollar for dollar.</p>
-            <label className="block font-semibold" htmlFor="castle-daily-goal">Daily earnings goal (virtual dollars)</label>
-            <div className="flex flex-wrap items-center gap-3"><input id="castle-daily-goal" type="number" min="1" max="100000" step="0.01" value={dailyGoal} onChange={event => { setDailyGoal(event.target.value); setGoalDirty(true); setGoalError(''); setSaveStatus(''); }} className="w-36 rounded-lg border border-serene-border-light bg-transparent px-3 py-2 dark:border-serene-border-dark" />
-              {!appData.castleEconomy
-                ? <button type="button" aria-pressed={activationRequested} onClick={() => { setActivationRequested(value => !value); setGoalError(''); setSaveStatus(''); }} className={`rounded-lg px-4 py-2 font-semibold ${activationRequested ? 'bg-emerald-700 text-white' : 'border border-serene-border-light dark:border-serene-border-dark'}`}>{activationRequested ? 'Accountability will start on Save' : 'Activate accountability'}</button>
-                : <span className="text-xs text-serene-text-muted">Changes take effect tomorrow when saved.</span>}
-            </div>
-            {appData.castleEconomy && <p className="text-xs text-serene-text-muted">Goal changes take effect tomorrow. Accountability began {appData.castleEconomy.activatedOn}.</p>}
-            {goalError && <p role="alert" className="text-rose-600">{goalError}</p>}
-          </section>
-          <section aria-labelledby="daily-review-settings-heading" className="space-y-3 rounded-xl border border-serene-border-light p-3 sm:p-4 dark:border-serene-border-dark">
-            <h2 id="daily-review-settings-heading" className="font-bold">Daily review</h2>
-            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-              <span>
-                <span id="daily-review-setting-label" className="block font-semibold">Require daily review</span>
-                <span id="daily-review-setting-description" className="block text-serene-text-secondary dark:text-serene-text-darkSecondary">
-                  When off, completed work and partial progress are recorded without a required reflection.
+        <div className="settings-layout">
+          <nav className="settings-groups" aria-label="Settings categories">
+            {settingsGroups.map(({ id, label, hint, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                id={`settings-link-${id}`}
+                aria-current={activeGroup === id ? 'true' : undefined}
+                aria-controls={`settings-${id}`}
+                onClick={() => {
+                  setActiveGroup(id);
+                  screen.current?.scrollIntoView({ block: 'start' });
+                }}
+              >
+                <Icon size={19} aria-hidden="true" />
+                <span>
+                  {id === 'effects' ? <><span className="md:hidden">Effects</span><span className="hidden md:inline">{label}</span></> : label}
+                  <small>{hint}</small>
                 </span>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                aria-labelledby="daily-review-setting-label"
-                aria-describedby="daily-review-setting-description"
-                checked={draftSettings.dailyReviewRequired}
-                onChange={event => updateSetting('dailyReviewRequired', event.target.checked)}
-                className="h-5 w-5 shrink-0 accent-serene-primary"
-              />
-            </label>
-          </section>
-          {Boolean(appData.reflections?.length) && (
-            <section className="rounded-xl border border-serene-border-light dark:border-serene-border-dark p-4 space-y-3 text-serene-text-primary dark:text-serene-text-darkPrimary">
-              <h3 className="font-bold text-sm">Reflection journal</h3>
-              {[...(appData.reflections || [])].reverse().map((entry, index) => (
-                <details key={`${entry.date}-${index}`} className="rounded-lg border border-serene-border-light dark:border-serene-border-dark p-3">
-                  <summary className="cursor-pointer font-semibold">{new Date(entry.date).toLocaleString()} · {entry.taskTitles.length ? entry.taskTitles.join(', ') : 'Daily reflection'}</summary>
-                  {entry.questions.map((question, i) => (
-                    <div key={i} className="mt-3 space-y-1">
-                      <p className="font-semibold">{question}</p>
-                      <p className="whitespace-pre-wrap leading-relaxed text-serene-text-secondary dark:text-serene-text-darkSecondary">{entry.answers[i]}</p>
+              </button>
+            ))}
+          </nav>
+
+          {/* Keep each panel mounted so switching categories preserves forms and open journal entries. */}
+          <div className="min-w-0 text-sm">
+            <section id="settings-general" aria-labelledby="settings-link-general" hidden={activeGroup !== 'general'} className="mobile-settings-content space-y-5">
+              <div className="space-y-3">
+                <h3 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                  Display & links
+                </h3>
+
+                <div className="space-y-2.5">
+                  {/* Device-local text size slider (never synced across devices) */}
+                  <div className="space-y-2.5 p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <label htmlFor="launchpad-font-scale" className="block font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                          Text Size
+                        </label>
+                        <div className="text-[0.6875rem] text-serene-text-muted">
+                          Saved only on this device (not synced to your account).
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="min-w-[3.25rem] rounded-md border border-serene-border-light bg-white px-2 py-1 text-center font-mono text-xs font-semibold text-serene-text-primary dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary">
+                          {fontScale}%
+                        </span>
+                        <button
+                          type="button"
+                          disabled={fontScale === FONT_SCALE_DEFAULT}
+                          onClick={() => handleFontScaleChange(FONT_SCALE_DEFAULT)}
+                          className="rounded-md border border-serene-border-light px-2.5 py-1 text-xs font-semibold text-serene-text-secondary hover:bg-white disabled:opacity-40 dark:border-serene-border-dark dark:text-serene-text-darkSecondary dark:hover:bg-serene-surface-dark cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      </div>
                     </div>
-                  ))}
-                </details>
-              ))}
-            </section>
-          )}
-          {onSwitchWorkspace && cloudSync && (
-            <CloudWorkspaceSettings workspace={workspace} onSwitch={onSwitchWorkspace} beforeAction={action => requestLeave(action)} sync={cloudSync} onCloudPending={onCloudPending} />
-          )}
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-medium text-serene-text-muted" aria-hidden="true">A</span>
+                      <input
+                        id="launchpad-font-scale"
+                        type="range"
+                        min={FONT_SCALE_MIN}
+                        max={FONT_SCALE_MAX}
+                        step={FONT_SCALE_STEP}
+                        value={fontScale}
+                        onChange={(event) => handleFontScaleChange(Number(event.target.value))}
+                        aria-valuetext={`${fontScale}% text size`}
+                        className="lp-font-slider w-full cursor-pointer"
+                      />
+                      <span className="text-lg font-medium text-serene-text-muted" aria-hidden="true">A</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-serene-border-light/70 bg-white/70 px-3 py-2 dark:border-serene-border-dark/70 dark:bg-serene-surface-dark/70">
+                      <span className="text-sm text-serene-text-primary dark:text-serene-text-darkPrimary">
+                        Preview: Complete daily review · 25 min
+                      </span>
+                      <span className="text-[0.6875rem] font-mono text-serene-text-muted">
+                        {formatDeviceSummary(deviceInfo)}
+                      </span>
+                    </div>
+                  </div>
 
-          {/* Active Day Schedule (for Time Radar) */}
-          <div className="space-y-3">
-            <h3 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-serene-primary dark:text-serene-primary-dark" />
-              <span>Work schedule</span>
-            </h3>
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-semibold">Workdays</legend>
-              <div className="grid grid-cols-7 gap-1">
-                {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((name, index) => {
-                  const day = (index + 1) % 7;
-                  const selected = scheduledDays.includes(day);
-                  return (
-                    <button key={name} type="button" aria-label={name} aria-pressed={selected}
-                      onClick={() => updateDaySchedule('workDays', selected ? scheduledDays.filter(d => d !== day) : [...scheduledDays, day])}
-                      className={`min-h-11 rounded-lg border text-xs font-semibold ${selected
-                        ? 'border-teal-500 bg-teal-500/15 text-teal-800 dark:text-teal-200'
-                        : 'border-serene-border-light dark:border-serene-border-dark'}`}>
-                      {name.slice(0, 2)}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
-                Only selected days add time to your budget. Tasks still appear on their due dates.
-              </p>
-              {scheduledDays.length === 0 && <p role="status" className="rounded-lg border border-amber-400/50 bg-amber-500/10 p-2 text-xs font-medium text-amber-900 dark:text-amber-200">
-                No workdays are selected. Time Radar will show no available work time every day until you select at least one day.
-              </p>}
-            </fieldset>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-1.5">
-                <label htmlFor="schedule-start" className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
-                  Day Start Hour (Wake/Work)
-                </label>
-                <select
-                  id="schedule-start"
-                  value={draftSettings.daySchedule.startHour}
-                  onChange={(e) => updateDaySchedule('startHour', parseInt(e.target.value, 10))}
-                  className="w-full px-2.5 py-1.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono text-xs"
-                >
-                  {[6, 7, 8, 9, 10, 11, 12].map((h) => (
-                    <option key={h} value={h}>{h}:00 {h === 12 ? 'PM' : 'AM'}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="p-3 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-1.5">
-                <label htmlFor="schedule-end" className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary">
-                  Day Cutoff Hour (Bedtime / End of Day)
-                </label>
-                <select
-                  id="schedule-end"
-                  value={draftSettings.daySchedule.endHour}
-                  onChange={(e) => updateDaySchedule('endHour', parseInt(e.target.value, 10))}
-                  className="w-full px-2.5 py-1.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono text-xs"
-                >
-                  {[18, 19, 20, 21, 22, 23, 24].map((h) => (
-                    <option key={h} value={h}>
-                      {h === 24 ? '12:00 AM (Midnight)' : `${h - 12}:00 PM`}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Algorithm Learning Insights Panel */}
-          <div className="p-4 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                <BarChart2 className="w-3.5 h-3.5 text-serene-primary dark:text-serene-primary-dark" />
-                <span>Recommendation Algorithm Learning Weights</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleResetLearningWeights}
-                className="text-[0.625rem] text-rose-600 dark:text-rose-400 hover:underline font-semibold"
-              >
-                Reset Learning
-              </button>
-            </div>
-            
-            <div className="grid grid-cols-2 gap-2 text-[0.6875rem]">
-              <div className="p-2.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark">
-                <span className="text-serene-text-muted">Total Approvals:</span>
-                <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono text-sm">
-                  {appData.learnedPreferences.approvalsCount}
-                </div>
-              </div>
-              <div className="p-2.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark">
-                <span className="text-serene-text-muted">Total Rejections:</span>
-                <div className="font-bold text-amber-600 dark:text-amber-400 font-mono text-sm">
-                  {appData.learnedPreferences.rejectionsCount}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {workspace && <p className="text-sm">OpenRouter is available in the local workspace.</p>}
-          {!workspace && <>
-          {/* Optional OpenRouter API Web Discovery */}
-          <div className="p-4 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-3 bg-white dark:bg-serene-surface-dark">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
-                  <Zap className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                    OpenRouter API Fallback (Optional)
-                  </h4>
-                  <p className="text-[0.625rem] text-serene-text-muted">
-                    Fetch AI web ideas for fresh focus inspirations.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => updateOpenRouter('enabled', !draftSettings.openRouter.enabled)}
-                className={`w-10 h-5 shrink-0 rounded-full transition-colors relative ${
-                  draftSettings.openRouter.enabled ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                    draftSettings.openRouter.enabled ? 'transform translate-x-5' : ''
-                  }`}
-                />
-              </button>
-            </div>
-
-            {draftSettings.openRouter.enabled && (
-              <div className="space-y-3 pt-2 animate-fadeIn">
-                <div>
-                  <label className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1 flex items-center gap-1">
-                    <Key className="w-3 h-3" /> OpenRouter API Key
-                  </label>
-                  <input
-                    type="password"
-                    value={draftSettings.openRouter.apiKey || ''}
-                    onChange={(e) => updateOpenRouter('apiKey', e.target.value)}
-                    placeholder="sk-or-v1-..."
-                    className="w-full px-3 py-1.5 text-xs bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
-                      Model
-                    </label>
-                    <select
-                      value={draftSettings.openRouter.model}
-                      onChange={(e) => updateOpenRouter('model', e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark"
+                  {/* Clock format */}
+                  <div className="flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+                    <div>
+                      <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                        Clock Format
+                      </div>
+                      <div className="text-xs text-serene-text-muted">Switch between 12-hour and 24-hour clock</div>
+                    </div>
+                    <button
+                      aria-label={`Clock format: ${draftSettings.clockFormat}`}
+                      onClick={() => updateSetting('clockFormat', draftSettings.clockFormat === '12h' ? '24h' : '12h')}
+                      className="px-3 py-1 bg-white dark:bg-serene-surface-dark rounded-md border border-serene-border-light dark:border-serene-border-dark font-mono font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary"
                     >
-                      <option value="google/gemini-2.0-flash-001">Google Gemini 2.0 Flash (Fast & Cheap)</option>
-                      <option value="meta-llama/llama-3.3-70b-instruct">Llama 3.3 70B Instruct</option>
-                      <option value="anthropic/claude-3.5-haiku">Claude 3.5 Haiku</option>
-                      <option value="deepseek/deepseek-chat">DeepSeek Chat</option>
-                    </select>
+                      {draftSettings.clockFormat.toUpperCase()}
+                    </button>
                   </div>
 
-                  <div>
-                    <label className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
-                      Daily Limit (Rate Guard)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={draftSettings.openRouter.dailyLimit}
-                      onChange={(e) => updateOpenRouter('dailyLimit', parseInt(e.target.value, 10) || 20)}
-                      className="w-full px-2.5 py-1.5 text-xs bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          </>}
-
-          {/* Data Backup & Restore */}
-          <div className="space-y-3">
-            <h3 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
-              <Download className="w-3.5 h-3.5 text-serene-primary dark:text-serene-primary-dark" />
-              <span>Data Backup & Storage Health</span>
-            </h3>
-
-            {/* Storage Health & Capacity */}
-            {(() => {
-              const metrics = getStorageMetrics();
-              return (
-                <div className="p-3 bg-serene-surfaceAlt-light/60 dark:bg-serene-surfaceAlt-dark/60 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                      <span>Local Storage Health</span>
-                    </span>
-                    <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary font-mono text-[0.6875rem]">
-                      {metrics.usedFormatted} used ({metrics.quotaUsagePercent}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        metrics.quotaUsagePercent > 80
-                          ? 'bg-rose-500'
-                          : metrics.quotaUsagePercent > 50
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
-                      }`}
-                      style={{ width: `${Math.max(2, metrics.quotaUsagePercent)}%` }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[0.625rem] text-serene-text-muted">
-                    <span>{metrics.taskCount} active tasks · Focus queue active</span>
-                    <span>{metrics.hasBackup ? '✓ Rolling backup active' : 'Backup pending'}</span>
-                  </div>
-                </div>
-              );
-            })()}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <button
-                onClick={handleExport}
-                className="p-3 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark hover:bg-white dark:hover:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl flex items-center gap-3 transition-all hover:border-serene-primary/40 group text-left"
-              >
-                <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
-                  <Download className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                    Export Backup (.json)
-                  </div>
-                  <div className="text-[0.625rem] text-serene-text-muted">Download all data & learning weights</div>
-                </div>
-              </button>
-
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="p-3 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark hover:bg-white dark:hover:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl flex items-center gap-3 transition-all hover:border-serene-primary/40 group text-left"
-              >
-                <div className="p-2 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300">
-                  <Upload className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                    Import Backup (.json)
-                  </div>
-                  <div className="text-[0.625rem] text-serene-text-muted">Restore data from file</div>
-                </div>
-              </button>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-            </div>
-          </div>
-
-          {/* Preferences */}
-          <div className="space-y-3 pt-2 border-t border-serene-border-light dark:border-serene-border-dark">
-            <h3 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
-              Dashboard Preferences
-            </h3>
-
-            <div className="space-y-2.5">
-              {/* Device-local text size slider (never synced across devices) */}
-              <div className="space-y-2.5 p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <label htmlFor="launchpad-font-scale" className="block font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                      Text Size
-                    </label>
-                    <div className="text-[0.6875rem] text-serene-text-muted">
-                      Saved only on this device (not synced to your account).
+                  {/* Open in new tab */}
+                  <div className="flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+                    <div>
+                      <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                        Open Links in New Tab
+                      </div>
+                      <div className="text-xs text-serene-text-muted">Keep Levier open in background</div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="min-w-[3.25rem] rounded-md border border-serene-border-light bg-white px-2 py-1 text-center font-mono text-xs font-semibold text-serene-text-primary dark:border-serene-border-dark dark:bg-serene-surface-dark dark:text-serene-text-darkPrimary">
-                      {fontScale}%
-                    </span>
                     <button
                       type="button"
-                      disabled={fontScale === FONT_SCALE_DEFAULT}
-                      onClick={() => handleFontScaleChange(FONT_SCALE_DEFAULT)}
-                      className="rounded-md border border-serene-border-light px-2.5 py-1 text-xs font-semibold text-serene-text-secondary hover:bg-white disabled:opacity-40 dark:border-serene-border-dark dark:text-serene-text-darkSecondary dark:hover:bg-serene-surface-dark cursor-pointer"
-                    >
-                      Reset
-                    </button>
+                      className="settings-switch"
+                      role="switch"
+                      aria-checked={draftSettings.openInNewTab}
+                      aria-label="Open links in new tab"
+                      onClick={() => updateSetting('openInNewTab', !draftSettings.openInNewTab)}
+                    />
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-medium text-serene-text-muted" aria-hidden="true">A</span>
+              </div>
+
+              {/* Keyboard Shortcuts */}
+              <div className="space-y-2 pt-2 border-t border-serene-border-light dark:border-serene-border-dark">
+                <h3 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
+                  <Command className="w-3.5 h-3.5 text-serene-primary dark:text-serene-primary-dark" />
+                  <span>Keyboard Shortcuts</span>
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[0.6875rem]">
+                  <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
+                    <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">New task</span>
+                    <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">N</kbd>
+                  </div>
+                  <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
+                    <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Close dialog or settings</span>
+                    <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">Esc</kbd>
+                  </div>
+                  <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
+                    <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Next visible suggestion</span>
+                    <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">Ctrl+R</kbd>
+                  </div>
+                  <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
+                    <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Toggle Scratchpad</span>
+                    <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">Ctrl+Q</kbd>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section id="settings-routine" aria-labelledby="settings-link-routine" hidden={activeGroup !== 'routine'} className="mobile-settings-content space-y-5">
+              {/* Active Day Schedule (for Time Radar) */}
+              <div className="space-y-3">
+                <h3 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-serene-primary dark:text-serene-primary-dark" />
+                  <span>Work schedule</span>
+                </h3>
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-semibold">Workdays</legend>
+                  <div className="grid grid-cols-7 gap-1">
+                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((name, index) => {
+                      const day = (index + 1) % 7;
+                      const selected = scheduledDays.includes(day);
+                      return (
+                        <button key={name} type="button" aria-label={name} aria-pressed={selected}
+                          onClick={() => updateDaySchedule('workDays', selected ? scheduledDays.filter(d => d !== day) : [...scheduledDays, day])}
+                          className={`min-h-11 rounded-lg border text-xs font-semibold ${selected
+                            ? 'border-teal-500 bg-teal-500/15 text-teal-800 dark:text-teal-200'
+                            : 'border-serene-border-light dark:border-serene-border-dark'}`}>
+                          {name.slice(0, 2)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                    Only selected days add time to your budget. Tasks still appear on their due dates.
+                  </p>
+                  {scheduledDays.length === 0 && <p role="status" className="rounded-lg border border-amber-400/50 bg-amber-500/10 p-2 text-xs font-medium text-amber-900 dark:text-amber-200">
+                    No workdays are selected. Time Radar will show no available work time every day until you select at least one day.
+                  </p>}
+                </fieldset>
+                <fieldset className="routine-phases">
+                  <legend className="text-sm font-semibold">Day phases</legend>
+                  <p className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">Choose when each phase starts. Each runs until the next, with no gaps.</p>
+                  <div className="routine-phase-fields">
+                    {(() => {
+                      const windows = phaseWindows(draftSettings.daySchedule);
+                      const boundaries = [windows[0].start, ...windows.map(window => window.end)];
+                      return boundaries.map((minute, index) => {
+                        const lower = index === 0 ? Math.max(0, boundaries[4] - 1440) : Math.floor(boundaries[index - 1]) + 1;
+                        const upper = index === 4 ? Math.min(1800, boundaries[0] + 1440) : Math.min(index === 0 ? 1439 : 1800, Math.ceil(boundaries[index + 1]) - 1);
+                        const options = [...new Set([Math.round(minute), ...Array.from({ length: 121 }, (_, step) => step * 15).filter(value => value >= lower && value <= upper)])].sort((a, b) => a - b);
+                        return <label key={index} htmlFor={`phase-boundary-${index}`}>
+                          <span>{index === 4 ? 'Day ends' : phaseTitle(windows[index].id)}</span>
+                          <select id={`phase-boundary-${index}`} value={Math.round(minute)} onChange={event => {
+                            const next = [...boundaries];
+                            next[index] = Number(event.target.value);
+                            updateDaySchedule('startHour', next[0] / 60);
+                            updateDaySchedule('endHour', next[4] / 60);
+                            updateDaySchedule('phaseStarts', next.slice(1, 4).map(Math.round) as [number, number, number]);
+                          }}>
+                            {options.map(value => <option key={value} value={value}>
+                              {`${Math.floor(value / 60) % 12 || 12}:${String(value % 60).padStart(2, '0')} ${value % 1440 < 720 ? 'AM' : 'PM'}${value >= 1440 ? ' (+1 day)' : ''}`}
+                            </option>)}
+                          </select>
+                        </label>;
+                      });
+                    })()}
+                  </div>
+                  <p className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">After-midnight hours stay with the previous planning day until your day ends.</p>
+                </fieldset>
+              </div>
+
+              <section aria-labelledby="daily-review-settings-heading" className="space-y-3 rounded-xl border border-serene-border-light p-3 sm:p-4 dark:border-serene-border-dark">
+                <h2 id="daily-review-settings-heading" className="font-bold">Daily review</h2>
+                <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                  <span>
+                    <span id="daily-review-setting-label" className="block font-semibold">Require daily review</span>
+                    <span id="daily-review-setting-description" className="block text-serene-text-secondary dark:text-serene-text-darkSecondary">
+                      When off, completed work and partial progress are recorded without a required reflection.
+                    </span>
+                  </span>
                   <input
-                    id="launchpad-font-scale"
-                    type="range"
-                    min={FONT_SCALE_MIN}
-                    max={FONT_SCALE_MAX}
-                    step={FONT_SCALE_STEP}
-                    value={fontScale}
-                    onChange={(event) => handleFontScaleChange(Number(event.target.value))}
-                    aria-valuetext={`${fontScale}% text size`}
-                    className="lp-font-slider w-full cursor-pointer"
+                    type="checkbox"
+                    role="switch"
+                    aria-labelledby="daily-review-setting-label"
+                    aria-describedby="daily-review-setting-description"
+                    checked={draftSettings.dailyReviewRequired}
+                    onChange={event => updateSetting('dailyReviewRequired', event.target.checked)}
+                    className="h-5 w-5 shrink-0 accent-serene-primary"
                   />
-                  <span className="text-lg font-medium text-serene-text-muted" aria-hidden="true">A</span>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-serene-border-light/70 bg-white/70 px-3 py-2 dark:border-serene-border-dark/70 dark:bg-serene-surface-dark/70">
-                  <span className="text-sm text-serene-text-primary dark:text-serene-text-darkPrimary">
-                    Preview: Complete daily review · 25 min
-                  </span>
-                  <span className="text-[0.6875rem] font-mono text-serene-text-muted">
-                    {formatDeviceSummary(deviceInfo)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Clock format */}
-              <div className="flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
-                <div>
-                  <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                    Clock Format
-                  </div>
-                  <div className="text-[0.625rem] text-serene-text-muted">Switch between 12-hour and 24-hour clock</div>
-                </div>
-                <button
-                  onClick={() => updateSetting('clockFormat', draftSettings.clockFormat === '12h' ? '24h' : '12h')}
-                  className="px-3 py-1 bg-white dark:bg-serene-surface-dark rounded-md border border-serene-border-light dark:border-serene-border-dark font-mono font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary"
-                >
-                  {draftSettings.clockFormat.toUpperCase()}
-                </button>
-              </div>
-
-              {/* Open in new tab */}
-              <div className="flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
-                <div>
-                  <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                    Open Links in New Tab
-                  </div>
-                  <div className="text-[0.625rem] text-serene-text-muted">Keep LaunchPad open in background</div>
-                </div>
-                <button
-                  onClick={() => updateSetting('openInNewTab', !draftSettings.openInNewTab)}
-                  className={`w-10 h-5 shrink-0 rounded-full transition-colors relative ${
-                    draftSettings.openInNewTab ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                      draftSettings.openInNewTab ? 'transform translate-x-5' : ''
-                    }`}
-                  />
-                </button>
-              </div>
-
-              {/* Confetti celebration style */}
-              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
-                <div className="min-w-0">
-                  <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                    Confetti Celebration
-                  </div>
-                  <div className="text-[0.625rem] text-serene-text-muted">Choose a style to preview its celebration animation</div>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {([
-                    { id: 'cascade', label: 'Cascade' },
-                    { id: 'burst', label: 'Burst' },
-                    { id: 'sparkle', label: 'Sparkle' },
-                  ] as const).map(({ id, label }) => (
-                    <button
-                      key={id}
-                      onClick={() => {
-                        updateSetting('confettiStyle', id);
-                        setConfettiPreview({ style: id, key: Date.now() });
-                      }}
-                      className={`px-2.5 py-1.5 text-[0.6875rem] font-semibold rounded-md border transition-all ${
-                        (draftSettings.confettiStyle || 'cascade') === id
-                          ? 'bg-serene-primary text-white border-serene-primary shadow-2xs'
-                          : 'bg-white dark:bg-serene-surface-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border-serene-border-light dark:border-serene-border-dark hover:border-serene-primary/40'
-                      }`}
-                    >
-                      {label}
-                    </button>
+                </label>
+              </section>
+              {Boolean(appData.reflections?.length) && (
+                <section className="rounded-xl border border-serene-border-light dark:border-serene-border-dark p-4 space-y-3 text-serene-text-primary dark:text-serene-text-darkPrimary">
+                  <h3 className="font-bold text-sm">Reflection journal</h3>
+                  {[...(appData.reflections || [])].reverse().map((entry, index) => (
+                    <details key={`${entry.date}-${index}`} className="rounded-lg border border-serene-border-light dark:border-serene-border-dark p-3">
+                      <summary className="cursor-pointer font-semibold">{new Date(entry.date).toLocaleString()} · {entry.taskTitles.length ? entry.taskTitles.join(', ') : 'Daily reflection'}</summary>
+                      {entry.questions.map((question, i) => (
+                        <div key={i} className="mt-3 space-y-1">
+                          <p className="font-semibold">{question}</p>
+                          <p className="whitespace-pre-wrap leading-relaxed text-serene-text-secondary dark:text-serene-text-darkSecondary">{entry.answers[i]}</p>
+                        </div>
+                      ))}
+                    </details>
                   ))}
-                </div>
-              </div>
+                </section>
+              )}
+            </section>
 
-              {/* Launchpad Pet enable */}
-              <div className="hidden md:flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-orange-500/10 dark:bg-orange-500/20 border border-orange-500/20 flex items-center justify-center shrink-0">
-                    <Mascot size={26} expression="welcoming" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
-                      <span>Launchpad Mascot Pet</span>
-                      <button
-                        type="button"
-                        onClick={() => setIsMascotShowcaseOpen(true)}
-                        className="text-[0.625rem] px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 hover:bg-orange-500/25 transition-colors font-medium"
-                      >
-                        Model Sheet & Assets →
-                      </button>
+            <section id="settings-castle" aria-labelledby="settings-link-castle" hidden={activeGroup !== 'castle'} className="mobile-settings-content space-y-5">
+              <section aria-labelledby="castle-settings-heading" className="space-y-3 rounded-xl border border-serene-border-light p-4 dark:border-serene-border-dark">
+                <h2 id="castle-settings-heading" className="font-bold">Castle and daily goal</h2>
+                <p className="text-serene-text-secondary dark:text-serene-text-darkSecondary">All dollars are virtual. Missed commitments and the daily earnings shortfall reduce your balance, which can become negative. You may exempt today up to three times per calendar month.</p>
+                <p className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Initial rates: $10 per hour at low priority; medium, high and urgent multiply that by 1.5, 2 and 3. Work due today has a 25% premium, which falls 20% for each day late. A missed task costs its estimated value; the daily shortfall is deducted dollar for dollar.</p>
+                <label className="block font-semibold" htmlFor="castle-daily-goal">Daily earnings goal (virtual dollars)</label>
+                <div className="flex flex-wrap items-center gap-3"><input ref={goalInput} id="castle-daily-goal" aria-invalid={Boolean(goalError)} aria-describedby={goalError ? 'castle-goal-error' : undefined} type="number" min="1" max="100000" step="0.01" value={dailyGoal} onChange={event => { setDailyGoal(event.target.value); setGoalDirty(true); setGoalError(''); setSaveStatus(''); }} className="w-36 rounded-lg border border-serene-border-light bg-transparent px-3 py-2 dark:border-serene-border-dark" />
+                  {!appData.castleEconomy
+                    ? <button type="button" aria-pressed={activationRequested} onClick={() => { setActivationRequested(value => !value); setGoalError(''); setSaveStatus(''); }} className={`rounded-lg px-4 py-2 font-semibold ${activationRequested ? 'bg-emerald-700 text-white' : 'border border-serene-border-light dark:border-serene-border-dark'}`}>{activationRequested ? 'Accountability will start on Save' : 'Activate accountability'}</button>
+                    : <span className="text-xs text-serene-text-muted">Changes take effect tomorrow when saved.</span>}
+                </div>
+                {appData.castleEconomy && <p className="text-xs text-serene-text-muted">Goal changes take effect tomorrow. Accountability began {appData.castleEconomy.activatedOn}.</p>}
+                {goalError && <p id="castle-goal-error" role="alert" className="text-rose-600">{goalError}</p>}
+              </section>
+            </section>
+
+            <section id="settings-effects" aria-labelledby="settings-link-effects" hidden={activeGroup !== 'effects'} className="mobile-settings-content space-y-5">
+              <h2>Celebrations<span className="hidden md:inline"> &amp; mascot</span></h2>
+              <div className="space-y-2.5">
+                {/* Confetti celebration style */}
+                <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                      Confetti Celebration
                     </div>
-                    <div className="text-[0.625rem] text-serene-text-muted">Floating-pebble companion that reacts to tasks & focus</div>
+                    <div className="text-xs text-serene-text-muted">Choose a style to preview its celebration animation</div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {([
+                      { id: 'cascade', label: 'Cascade' },
+                      { id: 'burst', label: 'Burst' },
+                      { id: 'sparkle', label: 'Sparkle' },
+                    ] as const).map(({ id, label }) => (
+                      <button
+                        key={id}
+                        onClick={() => {
+                          updateSetting('confettiStyle', id);
+                          setConfettiPreview({ style: id, key: Date.now() });
+                        }}
+                        className={`px-2.5 py-1.5 text-[0.6875rem] font-semibold rounded-md border transition-all ${
+                          (draftSettings.confettiStyle || 'cascade') === id
+                            ? 'bg-serene-primary text-white border-serene-primary shadow-2xs'
+                            : 'bg-white dark:bg-serene-surface-dark text-serene-text-secondary dark:text-serene-text-darkSecondary border-serene-border-light dark:border-serene-border-dark hover:border-serene-primary/40'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
                 </div>
-                <button
-                  onClick={() => updatePetSetting('enabled', !(draftSettings.pet?.enabled !== false))}
-                  className={`w-10 h-5 shrink-0 rounded-full transition-colors relative ${
-                    draftSettings.pet?.enabled !== false ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
-                  }`}
-                  aria-label="Toggle Launchpad pet"
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                      draftSettings.pet?.enabled !== false ? 'transform translate-x-5' : ''
-                    }`}
+
+                {/* Mascot visibility */}
+                <div className="hidden md:flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-orange-500/10 dark:bg-orange-500/20 border border-orange-500/20 flex items-center justify-center shrink-0">
+                      <Mascot size={26} expression="welcoming" />
+                    </div>
+                    <div>
+                      <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
+                        <span>Levier Mascot Pet</span>
+                        <button
+                          type="button"
+                          onClick={() => setIsMascotShowcaseOpen(true)}
+                          className="text-[0.625rem] px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 hover:bg-orange-500/25 transition-colors font-medium"
+                        >
+                          Model Sheet & Assets →
+                        </button>
+                      </div>
+                      <div className="text-xs text-serene-text-muted">Floating-pebble companion that reacts to tasks & focus</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="settings-switch"
+                    role="switch"
+                    aria-checked={draftSettings.pet?.enabled !== false}
+                    onClick={() => updatePetSetting('enabled', !(draftSettings.pet?.enabled !== false))}
+                    aria-label="Toggle Levier pet"
                   />
-                </button>
+                </div>
+
+                {/* Pet movement pause */}
+                <div className="hidden md:flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+                  <div>
+                    <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                      Pet Movement
+                    </div>
+                    <div className="text-xs text-serene-text-muted">Let it wander, or keep it sitting still</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="settings-switch"
+                    role="switch"
+                    aria-checked={!draftSettings.pet?.paused}
+                    onClick={() => updatePetSetting('paused', !draftSettings.pet?.paused)}
+                    aria-label="Toggle pet movement"
+                    title="Movement pauses automatically during focus sessions"
+                  />
+                </div>
+
+                {/* Streak celebrations */}
+                <div className="flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+                  <div>
+                    <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                      Streak Celebrations
+                    </div>
+                    <div className="text-xs text-serene-text-muted">Crown animation at 3, 7, 14-day milestones</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="settings-switch"
+                    role="switch"
+                    aria-checked={draftSettings.pet?.streakCelebrationsEnabled !== false}
+                    onClick={() => updatePetSetting('streakCelebrationsEnabled', !(draftSettings.pet?.streakCelebrationsEnabled !== false))}
+                    aria-label="Toggle streak celebrations"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section id="settings-suggestions" aria-labelledby="settings-link-suggestions" hidden={activeGroup !== 'suggestions'} className="mobile-settings-content space-y-5">
+              {/* Algorithm Learning Insights Panel */}
+              <div className="p-4 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                    <BarChart2 className="w-3.5 h-3.5 text-serene-primary dark:text-serene-primary-dark" />
+                    <span>Recommendation feedback</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetLearningWeights}
+                    className="text-[0.625rem] text-rose-600 dark:text-rose-400 hover:underline font-semibold"
+                  >
+                    Reset Learning
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-[0.6875rem]">
+                  <div className="p-2.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+                    <span className="text-serene-text-muted">Total Approvals:</span>
+                    <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono text-sm">
+                      {appData.learnedPreferences.approvalsCount}
+                    </div>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-serene-surface-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+                    <span className="text-serene-text-muted">Total Rejections:</span>
+                    <div className="font-bold text-amber-600 dark:text-amber-400 font-mono text-sm">
+                      {appData.learnedPreferences.rejectionsCount}
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              {/* Pet movement pause */}
-              <div className="hidden md:flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
+              {workspace && <p className="text-sm">OpenRouter is available in the local workspace.</p>}
+              {!workspace && <>
+              {/* Optional OpenRouter API Web Discovery */}
+              <div className="p-4 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-3 bg-white dark:bg-serene-surface-dark">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
+                      <Zap className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                        OpenRouter API Fallback (Optional)
+                      </h4>
+                      <p className="text-xs text-serene-text-muted">
+                        Fetch AI web ideas for fresh focus inspirations.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="settings-switch"
+                    role="switch"
+                    aria-checked={draftSettings.openRouter.enabled}
+                    aria-label="Enable OpenRouter"
+                    onClick={() => updateOpenRouter('enabled', !draftSettings.openRouter.enabled)}
+                  />
+                </div>
+
+                {draftSettings.openRouter.enabled && (
+                  <div className="space-y-3 pt-2 animate-fadeIn">
+                    <div>
+                      <label className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1 flex items-center gap-1">
+                        <Key className="w-3 h-3" /> OpenRouter API Key
+                      </label>
+                      <input
+                        type="password"
+                        value={draftSettings.openRouter.apiKey || ''}
+                        onChange={(e) => updateOpenRouter('apiKey', e.target.value)}
+                        placeholder="sk-or-v1-..."
+                        className="w-full px-3 py-1.5 text-xs bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
+                          Model
+                        </label>
+                        <select
+                          value={draftSettings.openRouter.model}
+                          onChange={(e) => updateOpenRouter('model', e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark"
+                        >
+                          <option value="google/gemini-2.0-flash-001">Google Gemini 2.0 Flash (Fast & Cheap)</option>
+                          <option value="meta-llama/llama-3.3-70b-instruct">Llama 3.3 70B Instruct</option>
+                          <option value="anthropic/claude-3.5-haiku">Claude 3.5 Haiku</option>
+                          <option value="deepseek/deepseek-chat">DeepSeek Chat</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[0.6875rem] font-semibold text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
+                          Daily Limit (Rate Guard)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={draftSettings.openRouter.dailyLimit}
+                          onChange={(e) => updateOpenRouter('dailyLimit', parseInt(e.target.value, 10) || 20)}
+                          className="w-full px-2.5 py-1.5 text-xs bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark rounded-lg border border-serene-border-light dark:border-serene-border-dark font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              </>}
+            </section>
+
+            <section id="settings-data" aria-labelledby="settings-link-data" hidden={activeGroup !== 'data'} className="mobile-settings-content space-y-5">
+              {onSwitchWorkspace && cloudSync && (
+                <CloudWorkspaceSettings workspace={workspace} onSwitch={onSwitchWorkspace} beforeAction={action => requestLeave(action)} sync={cloudSync} onCloudPending={onCloudPending} />
+              )}
+
+              {/* Data Backup & Restore */}
+              <div className="space-y-3">
+                <h3 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
+                  <Download className="w-3.5 h-3.5 text-serene-primary dark:text-serene-primary-dark" />
+                  <span>Data Backup & Storage Health</span>
+                </h3>
+
+                {/* Storage Health & Capacity */}
+                {(() => {
+                  const metrics = getStorageMetrics();
+                  return (
+                    <div className="p-3 bg-serene-surfaceAlt-light/60 dark:bg-serene-surfaceAlt-dark/60 rounded-xl border border-serene-border-light dark:border-serene-border-dark space-y-2">
+                      <div className="flex items-center justify-between text-xs font-semibold">
+                        <span className="text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>Local Storage Health</span>
+                        </span>
+                        <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary font-mono text-[0.6875rem]">
+                          {metrics.usedFormatted} used ({metrics.quotaUsagePercent}%)
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            metrics.quotaUsagePercent > 80
+                              ? 'bg-rose-500'
+                              : metrics.quotaUsagePercent > 50
+                              ? 'bg-amber-500'
+                              : 'bg-emerald-500'
+                          }`}
+                          style={{ width: `${Math.max(2, metrics.quotaUsagePercent)}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-serene-text-muted">
+                        <span>{metrics.taskCount} active tasks · Focus queue active</span>
+                        <span>{metrics.hasBackup ? '✓ Rolling backup active' : 'Backup pending'}</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <button
+                    onClick={handleExport}
+                    className="p-3 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark hover:bg-white dark:hover:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl flex items-center gap-3 transition-all hover:border-serene-primary/40 group text-left"
+                  >
+                    <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
+                      <Download className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                        Export Backup (.json)
+                      </div>
+                      <div className="text-xs text-serene-text-muted">Download all data & learning weights</div>
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="p-3 bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark hover:bg-white dark:hover:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-xl flex items-center gap-3 transition-all hover:border-serene-primary/40 group text-left"
+                  >
+                    <div className="p-2 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300">
+                      <Upload className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
+                        Import Backup (.json)
+                      </div>
+                      <div className="text-xs text-serene-text-muted">Restore data from file</div>
+                    </div>
+                  </button>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".json"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                </div>
+              </div>
+
+              {/* Danger Zone: Clear All Data */}
+              <div className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/50 dark:bg-rose-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                    Pet Movement
+                  <div className="font-semibold text-rose-800 dark:text-rose-300 flex items-center gap-1.5 text-xs">
+                    <Trash className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                    <span>Clear All Data</span>
                   </div>
-                  <div className="text-[0.625rem] text-serene-text-muted">Let it wander, or keep it sitting still</div>
+                  <div className="text-[0.625rem] text-rose-600 dark:text-rose-400 mt-0.5">
+                    {workspace ? 'Clear synced tasks, castle progress, and growth records across devices, and this browser’s workspace data. Your account stays signed in.' : 'Clear tasks, notes, reflections, and progress from this browser’s local workspace.'}
+                  </div>
                 </div>
                 <button
-                  onClick={() => updatePetSetting('paused', !draftSettings.pet?.paused)}
-                  className={`w-10 h-5 shrink-0 rounded-full transition-colors relative ${
-                    !draftSettings.pet?.paused ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
-                  }`}
-                  aria-label="Toggle pet movement"
-                  title="Movement pauses automatically during focus sessions"
+                  type="button"
+                  onClick={handleClearAllDataConfirm}
+                  disabled={isClearingData}
+                  className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors text-xs shrink-0 cursor-pointer disabled:opacity-50"
                 >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                      !draftSettings.pet?.paused ? 'transform translate-x-5' : ''
-                    }`}
-                  />
+                  <Trash className="w-3.5 h-3.5" />
+                  <span>{isClearingData ? 'Clearing...' : 'Clear All Data'}</span>
                 </button>
               </div>
-
-              {/* Streak celebrations */}
-              <div className="flex items-center justify-between p-2.5 bg-serene-surfaceAlt-light/50 dark:bg-serene-surfaceAlt-dark/50 rounded-lg border border-serene-border-light dark:border-serene-border-dark">
-                <div>
-                  <div className="font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">
-                    Streak Celebrations
-                  </div>
-                  <div className="text-[0.625rem] text-serene-text-muted">Crown animation at 3, 7, 14-day milestones</div>
-                </div>
-                <button
-                  onClick={() => updatePetSetting('streakCelebrationsEnabled', !(draftSettings.pet?.streakCelebrationsEnabled !== false))}
-                  className={`w-10 h-5 shrink-0 rounded-full transition-colors relative ${
-                    draftSettings.pet?.streakCelebrationsEnabled !== false ? 'bg-serene-primary' : 'bg-slate-300 dark:bg-slate-700'
-                  }`}
-                  aria-label="Toggle streak celebrations"
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                      draftSettings.pet?.streakCelebrationsEnabled !== false ? 'transform translate-x-5' : ''
-                    }`}
-                  />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Keyboard Shortcuts */}
-          <div className="space-y-2 pt-2 border-t border-serene-border-light dark:border-serene-border-dark">
-            <h3 className="font-bold text-serene-text-primary dark:text-serene-text-darkPrimary flex items-center gap-1.5">
-              <Command className="w-3.5 h-3.5 text-serene-primary dark:text-serene-primary-dark" />
-              <span>Keyboard Shortcuts</span>
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[0.6875rem]">
-              <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
-                <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">New task</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">N</kbd>
-              </div>
-              <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
-                <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Close dialog or settings</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">Esc</kbd>
-              </div>
-              <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
-                <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Next visible suggestion</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">Ctrl+R</kbd>
-              </div>
-              <div className="flex items-center justify-between p-2 bg-serene-surfaceAlt-light/40 dark:bg-serene-surfaceAlt-dark/40 rounded-lg">
-                <span className="text-serene-text-secondary dark:text-serene-text-darkSecondary">Toggle Scratchpad</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded font-mono text-[0.625rem]">Ctrl+Q</kbd>
-              </div>
-            </div>
-          </div>
-
-          {/* Danger Zone: Clear All Data */}
-          <div className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/50 dark:bg-rose-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="font-semibold text-rose-800 dark:text-rose-300 flex items-center gap-1.5 text-xs">
-                <Trash className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                <span>Clear All Data</span>
-              </div>
-              <div className="text-[0.625rem] text-rose-600 dark:text-rose-400 mt-0.5">
-                {workspace ? 'Clear synced tasks, castle progress, and growth records across devices, and this browser’s workspace data. Your account stays signed in.' : 'Clear tasks, notes, reflections, and progress from this browser’s local workspace.'}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleClearAllDataConfirm}
-              disabled={isClearingData}
-              className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors text-xs shrink-0 cursor-pointer disabled:opacity-50"
-            >
-              <Trash className="w-3.5 h-3.5" />
-              <span>{isClearingData ? 'Clearing...' : 'Clear All Data'}</span>
-            </button>
+            </section>
           </div>
         </div>
 
-        <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-serene-border-light bg-serene-surface-light px-4 py-3 dark:border-serene-border-dark dark:bg-serene-surface-dark">
+        <div className="settings-actions sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-serene-border-light py-3 dark:border-serene-border-dark">
+          {hasUnsavedChanges && !saveStatus && <span className="mr-auto text-xs">Unsaved changes</span>}
           {saveStatus && <span role="status" className={`mr-auto text-xs ${saveStatus === 'Saved on this device' || saveStatus === 'Saved and syncing to your account' ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>{saveStatus}</span>}
           <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-serene-border-light px-4 text-sm font-semibold dark:border-serene-border-dark">Dismiss</button>
           <button type="button" disabled={saving} onClick={handleSaveSettings} className="min-h-11 rounded-lg bg-serene-primary px-5 text-sm font-semibold text-white">{saving ? 'Saving…' : 'Save'}</button>

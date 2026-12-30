@@ -1,7 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <rect width="24" height="24" rx="5" fill="#264d44"/>
-  <polygon
-    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
-    fill="#ffffff"
-    transform="translate(2.4 2.4) scale(0.8)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="levier-fav-bars" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3FB56E" />
+      <stop offset="55%" stop-color="#8CE0A7" />
+      <stop offset="100%" stop-color="#DDF7E4" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#0B3224" />
+  <!-- Three ascending bars -->
+  <path d="M16 49 V42.5 L23 40 V49 Z" fill="url(#levier-fav-bars)" />
+  <path d="M27.5 49 V37 L35 33.5 V49 Z" fill="url(#levier-fav-bars)" />
+  <path d="M39.5 49 V29.5 L47.5 24.5 V49 Z" fill="url(#levier-fav-bars)" />
+  <!-- Upward sweeping arrow -->
+  <path
+    d="M11 39.5 C23 36.5 34.5 29.5 44.5 18.5 L40 16.5 L53 12.5 L50.5 25 L47.2 21.8 C36.5 33 24.5 38.5 11 39.5 Z"
+    fill="#FFFFFF"
+  />
 </svg>

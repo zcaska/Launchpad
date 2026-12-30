@@ -1,0 +1,62 @@
+.time-horizon {
+  --horizon-accent: #247c70;
+  --horizon-warn: #965500;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  min-width: 0;
+  color: var(--lp-sub);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.dark .time-horizon {
+  --horizon-accent: #79d5bd;
+  --horizon-warn: #ffc47d;
+}
+.lp-today .time-horizon {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--lp-rule);
+}
+.time-horizon-work {
+  flex: 1.5 1 280px;
+  min-width: 0;
+}
+.time-horizon-line,
+.time-horizon-event,
+.time-horizon-line strong {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.time-horizon-line {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.time-horizon-line strong,
+.time-horizon-event b {
+  font-weight: 500;
+  color: var(--lp-ink);
+  font-size: 0.875rem;
+}
+.time-horizon-work[data-caution] {
+  --horizon-accent: var(--horizon-warn);
+}
+.time-horizon-work[data-caution] strong {
+  color: var(--horizon-warn);
+}
+.time-horizon-event {
+  flex: 1 1 220px;
+  flex-wrap: wrap;
+  color: var(--horizon-warn);
+}
+.time-horizon-event b {
+  overflow-wrap: anywhere;
+}
+.time-horizon svg {
+  flex: none;
+}
+.lp-today[data-quiet=true] .time-horizon {padding:24px 2px}
+.lp-today[data-quiet=true] .time-horizon-line strong {gap:8px; font-size:1rem; font-weight:600}
+.lp-today[data-quiet=true] .time-horizon-line span {font-size:.875rem}

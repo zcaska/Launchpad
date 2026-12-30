@@ -99,8 +99,11 @@ const resetTimed = resetReflectionTasks([{ ...done, actualMinutes: 35, partialMi
 assert.equal(resetTimed[0].actualMinutes, undefined, 'cancelled final reflection must ask for a fresh final duration');
 assert.equal(resetTimed[0].partialMinutes, 10, 'already reflected partial work remains recorded');
 
-const questions = Array.from({ length: 5 }, (_, index) => `Question ${index + 1}`);
-const answers = questions.map(() => Array(150).fill('work').join(' '));
+const questions = Array.from({ length: 3 }, (_, index) => `Question ${index + 1}`);
+const answers = questions.map(() => Array(25).fill('work').join(' '));
+assert.equal(taskReflection.validReflection(questions, answers), true);
+assert.equal(taskReflection.validReflection(questions, [answers[0], answers[1], Array(24).fill('word').join(' ')]), false);
+assert.equal(taskReflection.validReflection(questions.slice(0, 2), answers.slice(0, 2)), false);
 const backlog = [
   task('overdue-done', '2026-11-09', true, true),
   task('undated-done', undefined, true, true),
