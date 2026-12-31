@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { cloudPollDelay, createSyncTrigger } from './cloudSyncSchedule';
 
-assert.equal(cloudPollDelay(false), 12000);
-assert.equal(cloudPollDelay(true), 120000);
-assert.equal(cloudPollDelay(false, 1), 24000);
-assert.equal(cloudPollDelay(false, 100), 120000);
+assert.equal(cloudPollDelay(false, 0, () => 1), 12000);
+assert.equal(cloudPollDelay(true, 0, () => 1), 120000);
+assert.equal(cloudPollDelay(false, 1, () => 1), 24000);
+assert.equal(cloudPollDelay(false, 100, () => 1), 120000);
+assert.equal(cloudPollDelay(false, 100, () => 0), 96000);
+assert.equal(cloudPollDelay(false, 0, () => 0.5), 10800);
 let calls = 0;
 const trigger = createSyncTrigger(() => { calls++; }, 5);
 trigger.request(); trigger.request(); trigger.request();

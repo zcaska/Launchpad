@@ -8,7 +8,7 @@ import {
 } from './cloudWorkspace';
 
 export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, onDownload: (data: AppData, tasksChanged: boolean) => void) {
-  const syncedStatus = workspace?.planningReady ? 'Synced with Supabase' : 'Tasks synced. Plans and energy stay on this device.';
+  const syncedStatus = workspace?.planningReady ? 'Up to date' : 'Tasks synced. Plans and energy stay on this device.';
   const current = useRef(workspace?.initial);
   const lastAppData = useRef(data);
   const active = useRef(false);
@@ -146,7 +146,7 @@ export function useCloudSync(workspace: CloudWorkspace | null, data: AppData, on
       }
       reconciled = true;
       if (local.dirty) {
-        setStatus('Saving to Supabase…');
+        setStatus('Saving changes…');
         const pending = prepareCloudWrite(local, workspace.planningReady);
         await persist(pending);
         if (!active.current) return;

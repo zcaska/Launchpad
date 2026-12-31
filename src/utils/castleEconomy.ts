@@ -1,4 +1,5 @@
 import type { QuickNote, TaskPriority } from '../types';
+import { parseDeadline } from './taskDeadline';
 
 /** All values are virtual US-dollar cents, never real money. */
 export interface EconomyEntry {
@@ -154,17 +155,35 @@ export function findReflectionCommitment(state: CastleEconomy, task: Pick<QuickN
   return latest && !latest.completed && !latest.replacementIds ? latest : undefined;
 }
 
-/** Initial policy: $10/hour at low priority, with a deadline premium that decays after the due date. */
-export function taskValueCents(minutes: number, priority: TaskPriority, deadline: string | undefined, today: string): number {
+const priorityRates: Record<TaskPriority, number> = { low: 1, medium: 1.5, high: 2, urgent: 3 };
+const difficultyRates: Record<NonNullable<QuickNote['difficulty']>, number> = { light: 1, moderate: 1.10, demanding: 1.25 };
+const timingWindowMs = 72 * 60 * 60 * 1000;
+
+function baseTaskValue(minutes: number, priority: TaskPriority) {
+  if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 525600 || !Object.prototype.hasOwnProperty.call(priorityRates, priority)) {
+    throw new Error('Invalid task value inputs');
+  }
+  return (minutes / 60) * 1000 * priorityRates[priority];
+}
+
+export function taskValueCents(minutes: number, priority: TaskPriority, deadline: string | undefined, at: Date, difficulty?: QuickNote['difficulty']): number {
+  if (!Number.isFinite(at.getTime())) throw new Error('Invalid reward date');
+  const due = parseDeadline(deadline, at);
+  const lead = due ? (due.getTime() - at.getTime()) / timingWindowMs : 0;
+  const timing = lead >= 0 ? 1 + 0.20 * Math.min(lead, 1) : 1 + 0.25 * Math.max(lead, -1);
+  const difficultyRate = difficulty && Object.prototype.hasOwnProperty.call(difficultyRates, difficulty) ? difficultyRates[difficulty] : 1;
+  return Math.max(1, Math.round(baseTaskValue(minutes, priority) * difficultyRate * timing));
+}
+
+/** Commitment penalties and replacement coverage use the original date-based valuation. */
+function commitmentValueCents(minutes: number, priority: TaskPriority, deadline: string | undefined, today: string): number {
   dateNumber(today);
-  const multipliers: Record<TaskPriority, number> = { low: 1, medium: 1.5, high: 2, urgent: 3 };
-  if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 525600 || !multipliers[priority]) throw new Error('Invalid task value inputs');
   let due = deadline && /^\d{4}-\d{2}-\d{2}/.test(deadline) ? deadline.slice(0, 10)
     : deadline && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(deadline) ? today : undefined;
   if (due) { try { dateNumber(due); } catch { due = undefined; } }
   const daysLate = due && due < today ? Math.round((dateNumber(today) - dateNumber(due)) / 86400000) : 0;
   const urgency = due && due <= today ? 1.25 * Math.pow(0.8, daysLate) : 1;
-  return Math.max(1, Math.round((minutes / 60) * 1000 * multipliers[priority] * urgency));
+  return Math.max(1, Math.round(baseTaskValue(minutes, priority) * urgency));
 }
 
 /** Reject invalid financial snapshots instead of silently replacing a user's history. */
@@ -429,7 +448,7 @@ function describeOpenCommitment(state: CastleEconomy, task: QuickNote, day: stri
   if (estimatedMinutes < 30) throw new Error('Castle commitments need an estimate of at least 30 minutes.');
   const commitment = {
     id: task.id, title: task.text, date: day, estimatedMinutes,
-    estimatedValueCents: taskValueCents(estimatedMinutes, task.priority ?? 'medium', task.deadline, day),
+    estimatedValueCents: commitmentValueCents(estimatedMinutes, task.priority ?? 'medium', task.deadline, day),
   };
   validateNewCommitment(state, commitment);
   return commitment;
@@ -532,23 +551,36 @@ function priorProgressCents(state: CastleEconomy, taskId: string): number {
   }, archived);
 }
 
-function uncreditedReflectionCents(state: CastleEconomy, task: QuickNote, totalCents: number, day: string): number {
-  const priorValue = task.partialMinutes
-    ? taskValueCents(task.partialMinutes, task.priority ?? 'medium', task.deadline, day)
-    : 0;
-  return Math.max(0, totalCents - Math.max(priorValue, priorProgressCents(state, task.id)));
+function uncreditedReflectionCents(state: CastleEconomy, task: QuickNote, totalMinutes: number, at: Date): number {
+  const priorMinutes = task.partialMinutes ?? 0;
+  if (totalMinutes <= priorMinutes) return 0;
+  const value = (minutes: number) => taskValueCents(minutes, task.priority ?? 'medium', task.deadline, at, task.difficulty);
+  // Apply this work's rate only to the newly credited minutes. Subtracting at the
+  // same rate also keeps cent rounding consistent across split entries.
+  const priorValue = priorMinutes ? value(priorMinutes) : priorProgressCents(state, task.id);
+  return Math.max(0, value(totalMinutes) - priorValue);
+}
+
+function endOfWorkDay(day: string): Date {
+  return new Date(`${day}T23:59:59.999`);
 }
 
 export function recordReflectedProgress(state: CastleEconomy, task: QuickNote, day: string, progressId: string, totalMinutes: number, postingDay: string): CastleEconomy {
   const commitment = state.commitments.find(item => item.id === task.id && item.date === day);
   if (!commitment || commitment.completed || commitment.replacementIds || taskWasCompleted(state, task.id)) throw new Error('An unfinished commitment is required');
-  const totalCents = taskValueCents(totalMinutes, task.priority ?? 'medium', task.deadline, postingDay);
-  const increment = uncreditedReflectionCents(state, task, totalCents, postingDay);
+  if (!validTaskMinutes(totalMinutes) || totalMinutes < (task.partialMinutes ?? 0)) throw new Error('Invalid partial time');
+  const increment = uncreditedReflectionCents(state, task, totalMinutes, endOfWorkDay(day));
   return recordPartialProgress(state, task.id, day, progressId, increment, postingDay);
 }
 
 /** Keep the commitment date for identity and penalty coverage, even when payment posts later. */
-export function registerReflectedTasks(state: CastleEconomy, tasks: QuickNote[], day: string, commitmentDay: string | null = day): CastleEconomy {
+export function registerReflectedTasks(
+  state: CastleEconomy,
+  tasks: QuickNote[],
+  day: string,
+  commitmentDay: string | null = day,
+  fallbackWorkDay = commitmentDay ?? day,
+): CastleEconomy {
   dateNumber(day);
   return tasks.reduce((economy, task) => {
     if (taskWasCompleted(economy, task.id)) return economy;
@@ -556,11 +588,14 @@ export function registerReflectedTasks(state: CastleEconomy, tasks: QuickNote[],
     if (!commitment && (day < economy.activatedOn || dayIsSettled(economy, day))) return economy;
     const { actualMinutes, partialMinutes = 0 } = task;
     if (!validTaskMinutes(actualMinutes) || actualMinutes < partialMinutes) throw new Error('Enter actual time for each completed task, including previously recorded work');
-    const earnedValueCents = taskValueCents(actualMinutes, task.priority ?? 'medium', task.deadline, day);
-    const increment = uncreditedReflectionCents(economy, task, earnedValueCents, day);
+    const completedAt = task.completedAt === undefined ? undefined : new Date(task.completedAt);
+    const at = completedAt && Number.isFinite(completedAt.getTime())
+      ? completedAt : endOfWorkDay(task.completedOn ?? fallbackWorkDay);
+    const increment = uncreditedReflectionCents(economy, task, actualMinutes, at);
     if (!commitment) return appendEarning(economy, `task:${day}:${task.id}`, day, increment);
     if (day < commitment.date || day < economy.activatedOn) throw new Error('Invalid earning date');
-    const actualValueCents = taskValueCents(actualMinutes, task.priority ?? 'medium', task.deadline, commitment.date);
+    const actualValueCents = commitmentValueCents(actualMinutes, task.priority ?? 'medium', task.deadline, commitment.date);
+    const earnedValueCents = increment + priorProgressCents(economy, task.id);
     const credited = appendEarning(economy, `commitment:${commitment.date}:${task.id}`, day, increment);
     return { ...credited, commitments: credited.commitments.map(item => item === commitment ? {
       ...item, completed: true, actualValueCents, earnedValueCents,

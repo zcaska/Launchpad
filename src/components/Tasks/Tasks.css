@@ -93,7 +93,7 @@
 .task-line .task-card-check, .task-line .task-card-actions button {
   display:grid; place-items:center; width:34px; height:34px; margin:0; padding:0; color:var(--sub);
 }
-.task-line .task-card-check { border-radius:10px; background:var(--lp-control); transition:transform 140ms ease,color 140ms ease,background-color 140ms ease; }
+.task-line .task-card-check { border-radius:10px; background:transparent; transition:transform 140ms ease,color 140ms ease; }
 .task-line .task-card-check svg { width:21px; height:21px; }
 .task-card-actions svg { width:17px; height:17px; }
 .task-line .task-card-metadata { font-size:0.8125rem; color:var(--sub); }

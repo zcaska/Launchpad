@@ -76,7 +76,6 @@ export const WeeklyFocusChart: React.FC<WeeklyFocusChartProps> = ({
   const avgHoursFormatted = formatMinutesToHours(avgMinutes);
 
   const formatDuration = formatMinutesToHours;
-  const pointLabel = (mins: number) => mins >= 1440 ? formatDuration(mins) : `${Math.round(mins / 60 * 100) / 100}h`;
 
   // Work time sets the scale. Task counts remain secondary context.
   const peakMinutes = Math.max(60, ...days.map(day => day.focusMinutes));
@@ -172,11 +171,16 @@ export const WeeklyFocusChart: React.FC<WeeklyFocusChartProps> = ({
           <div className="relative grid grid-cols-7">
             {points.map(({ day, y }) => {
               const active = day === activeDay;
+              const markerColor = day.xpEarned >= 250
+                ? 'bg-emerald-800 dark:bg-emerald-300'
+                : day.xpEarned > 0
+                  ? 'bg-teal-600 dark:bg-teal-500'
+                  : 'bg-slate-500 dark:bg-slate-400';
               return (
                 <button
                   key={day.dateKey}
                   type="button"
-                  aria-label={`${day.isToday ? 'Today' : day.dayName}, ${day.dateLabel}, ${formatDuration(day.focusMinutes)} work, ${day.tasksCompleted} ${day.tasksCompleted === 1 ? 'task' : 'tasks'} completed`}
+                  aria-label={`${day.isToday ? 'Today' : day.dayName}, ${day.dateLabel}, ${formatDuration(day.focusMinutes)} work, ${day.tasksCompleted} ${day.tasksCompleted === 1 ? 'task' : 'tasks'} completed, ${day.xpEarned} XP`}
                   aria-pressed={active}
                   className="min-w-0 rounded-lg pt-4 focus-visible:outline-serene-primary dark:focus-visible:outline-serene-primary-dark"
                   onMouseEnter={() => setHoveredDate(day.dateKey)}
@@ -185,13 +189,12 @@ export const WeeklyFocusChart: React.FC<WeeklyFocusChartProps> = ({
                 >
                   <span className="relative block h-28 @xl/week:h-40">
                     <span
+                      aria-hidden="true"
                       style={{ top: `${y}%` }}
-                      className={`absolute left-1/2 flex h-6 min-w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-serene-primary px-0.5 text-xs font-semibold dark:border-serene-primary-dark ${active
-                        ? 'bg-serene-primary text-white dark:bg-serene-primary-dark dark:text-serene-surface-dark'
-                        : 'bg-white text-serene-primary dark:bg-serene-surface-dark dark:text-serene-primary-dark'}`}
-                    >
-                      {pointLabel(day.focusMinutes)}
-                    </span>
+                      className={`absolute left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${markerColor} ${active
+                        ? 'ring-2 ring-serene-primary ring-offset-2 ring-offset-white dark:ring-serene-primary-dark dark:ring-offset-serene-surface-dark'
+                        : ''}`}
+                    />
                   </span>
                   <span className={`mt-6 block text-[0.6875rem] @xl/week:text-sm ${active ? 'font-semibold text-serene-primary dark:text-serene-primary-dark' : 'text-serene-text-secondary dark:text-serene-text-darkSecondary'}`}>
                     {day.dayName}

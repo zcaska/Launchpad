@@ -38,8 +38,8 @@ const renderEstimatedCash = (castleActive: boolean, durationMinutes: number) => 
 );
 const activeEstimate = renderEstimatedCash(true, 15);
 assert.match(activeEstimate, /Estimated cash value/);
-assert.match(activeEstimate, /\$4\.69/);
-assert.match(activeEstimate, /Earnings use the actual time you report/);
+assert.match(activeEstimate, /\$4\.00/);
+assert.match(activeEstimate, /Estimated reward if completed now/);
 assert.doesNotMatch(renderEstimatedCash(false, 15), /Estimated cash value/);
 assert.doesNotMatch(renderEstimatedCash(true, 0), /Estimated cash value/);
 

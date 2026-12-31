@@ -87,7 +87,7 @@ export function resetReflectionTasks(notes: QuickNote[], now: Date, economy?: Ca
     if (!ids.has(task.id) || !task.isDone || !task.pendingReflection) return task;
     changed = true;
     return {
-      ...task, isDone: false, pendingReflection: false, completedOn: undefined, actualMinutes: undefined,
+      ...task, isDone: false, pendingReflection: false, completedOn: undefined, completedAt: undefined, actualMinutes: undefined,
       subtasks: task.subtasks?.map(subtask => ({ ...subtask, isDone: false })),
     };
   });
@@ -151,7 +151,7 @@ export function registerCompletedTasks(data: AppData, startedAt: Date, submitted
       // it is still open and falling back to submission day after settlement.
       const commitment = findReflectionCommitment(economy, task, startedDay);
       const day = reflectionCreditDay(economy, commitment?.date ?? startedDay, formatDateKey(submittedAt));
-      return registerReflectedTasks(economy, [task], day, commitment?.date ?? null);
+      return registerReflectedTasks(economy, [task], day, commitment?.date ?? null, commitment?.date ?? startedDay);
     }, progressData.castleEconomy)
     : undefined;
   let gamification = data.gamification;

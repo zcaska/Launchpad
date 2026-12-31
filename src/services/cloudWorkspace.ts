@@ -104,6 +104,15 @@ export const DEFAULT_CLOUD_PROJECT: CloudProject = {
 
 export const CLOUD_PROJECTS_KEY = 'launchpad_cloud_projects_v1';
 export const ACTIVE_CLOUD_KEY = 'launchpad_active_cloud_v1';
+// A session can outlive an interrupted sign-in before the account pin is written.
+// This hint only selects the service. openCloudWorkspace verifies the identity.
+export function savedAccountUrl(storage: Pick<Storage, 'getItem'>): string | null {
+  const pinned = storage.getItem(ACTIVE_CLOUD_KEY);
+  if (pinned) return pinned;
+  const ref = new URL(DEFAULT_CLOUD_PROJECT.url).hostname.split('.')[0];
+  return storage.getItem(`sb-${ref}-auth-token`) ? DEFAULT_CLOUD_PROJECT.url : null;
+}
+
 const TABLE = 'launchpad_workspaces';
 export const PLANNING_CLOUD_HOLD = 'Planning is available in the local workspace only. Shared planning is paused until older cloud clients can preserve plans safely. Export this copy before switching workspaces.';
 

@@ -112,17 +112,34 @@
   .launchpad-header-inner .levier-brand-mark svg { width:26px; height:26px; }
   .launchpad-header-inner .levier-shortcuts button > svg { width:19px; height:19px; }
 }
-/* Rotate the full radar formation so each marker keeps its spacing and heading. */
-.radar-orbit {
-  transform-box: view-box;
-  transform-origin: 50% 50%;
+.commitment-radar--plot {
+  background: radial-gradient(ellipse at 24% 0, var(--lp-tint), transparent 62%), var(--lp-surface, var(--lp-paper));
+  border-color: var(--lp-rule);
 }
-.radar-orbit-marker:is(:hover, :focus-visible) > path {
+.radar-instrument { pointer-events: none; }
+.radar-band {
+  fill: color-mix(in srgb, var(--lp-paper) 8%, transparent);
+  stroke: color-mix(in srgb, var(--radar-tone) 32%, var(--lp-rule));
+  stroke-width: 1.15;
+}
+.radar-band[data-tier="overdue"] { stroke: #d4485f; stroke-dasharray: none; }
+.radar-band[data-tier="due_soon"] { stroke: #b95760; }
+.radar-danger-core { stop-color: #e2435e; stop-opacity: .52; }
+.radar-danger-body { stop-color: #cf334e; stop-opacity: .32; }
+.radar-danger-edge { stop-color: #b72745; stop-opacity: 0; }
+.radar-marker-alert {
+  fill: none;
+  stroke: #281318;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+.radar-marker-body {
+  stroke: color-mix(in srgb, currentColor 32%, transparent);
+  stroke-width: .9;
+  filter: drop-shadow(0 2px 2px #07191e60);
+}
+.radar-task-marker:is(:hover, :focus-visible) .radar-marker-body {
   stroke: var(--lp-ink);
   stroke-width: 1.5;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .radar-orbit { animation: radar-revolution 72s linear infinite; }
-  .radar-orbit:is(:hover, :focus-within) { animation-play-state: paused; }
-}
-@keyframes radar-revolution { to { transform: rotate(1turn); } }

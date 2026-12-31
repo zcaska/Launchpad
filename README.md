@@ -48,7 +48,7 @@ Originally created as a calm redirect destination when a site blocker intercepts
 
 ### Privacy-First Architecture
 - **100% Local-First by Default:** Runs entirely in your browser (`localStorage`) with conflict-safe multi-tab handling and 1-click JSON export/import backups.
-- **Optional Cloud Workspace:** Connect your own Supabase project (or sign in to a configured shared workspace) for cross-device sync — see [supabase/README.md](supabase/README.md).
+- **Optional Cloud Workspace:** Sign in to your Levier account for cross-device sync — see [supabase/README.md](supabase/README.md).
 - **Offline-Ready PWA:** Installable as a standalone desktop/mobile app and works without an internet connection.
 
 ---

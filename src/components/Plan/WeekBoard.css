@@ -499,3 +499,47 @@
 }
 
 .wb-phase {color:var(--lp-sub);font-size:.8125rem;} .wb-date-dial {background:var(--lp-control);border:1px solid var(--lp-rule);border-radius:50%;}
+
+
+.wb-nav[data-view="week"] .wb-total {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:start;
+}
+.wb-nav[data-view="week"] .wb-total > span { min-width:0; }
+
+@container planner (min-width:761px) {
+  .wb-nav:is([data-view="day"], [data-view="week"]):has(.wb-total) {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    column-gap:clamp(18px,4cqw,64px);
+  }
+  .wb-nav:is([data-view="day"], [data-view="week"]) .wb-total {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    align-items:start;
+    gap:clamp(10px,2cqw,24px);
+  }
+  .wb-nav:is([data-view="day"], [data-view="week"]) .wb-total > span {
+    padding-inline-start:clamp(10px,1.8cqw,24px);
+    min-width:0;
+  }
+}
+
+@container planner (max-width:760px) {
+  .wb-nav:is([data-view="day"], [data-view="week"]) .wb-total {
+    width:100%;
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:clamp(6px,2cqw,14px);
+    margin-block-start:4px;
+    align-items:stretch;
+  }
+  .wb-nav:is([data-view="day"], [data-view="week"]) .wb-total > span {
+    min-width:0;
+    grid-template-rows:1fr auto;
+    gap:4px;
+    padding-inline-start:clamp(5px,1.6cqw,12px);
+    overflow-wrap:anywhere;
+  }
+}

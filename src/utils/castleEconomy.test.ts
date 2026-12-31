@@ -100,10 +100,11 @@ assert.throws(() => commitTask(closedExempt, { id: 'late', title: 'Late', date: 
 assert.equal(balanceCents(closedExempt), 0, 'closing an exempt day does not deduct cash');
 
 // Time and priority affect the dollar value; a task due today gets an urgency premium.
-assert.equal(taskValueCents(60, 'low', '2026-11-10', '2026-11-10'), 1250);
-assert.equal(taskValueCents(120, 'high', '2026-11-10', '2026-11-10'), 5000);
-assert.equal(taskValueCents(60, 'low', '2026-11-11', '2026-11-10'), 1000);
-assert.throws(() => taskValueCents(0, 'low', undefined, '2026-11-10'));
+const at = (date: string, time = '12:00:00') => new Date(`${date}T${time}`);
+assert.equal(taskValueCents(60, 'low', '2026-11-10T12:00', at('2026-11-10')), 1000);
+assert.equal(taskValueCents(120, 'high', '2026-11-10T12:00', at('2026-11-10')), 4000);
+assert.equal(taskValueCents(60, 'low', '2026-11-11T12:00', at('2026-11-10')), 1067);
+assert.throws(() => taskValueCents(0, 'low', undefined, at('2026-11-10')));
 
 
 // Partial progress earns once but the unfinished commitment still has its penalty.
@@ -204,15 +205,32 @@ multiDay = settlePastDays(multiDay, '2026-11-11');
 multiDay = commitTask(multiDay, { id: 'multi', title: 'Long task', date: '2026-11-11', estimatedValueCents: 1000 });
 multiDay = registerReflectedTasks(multiDay, [{ id: 'multi', text: 'Long task', isDone: true, createdAt: 0, priority: 'low', durationMinutes: 60, actualMinutes: 120, partialMinutes: 60 }], '2026-11-11');
 assert.equal(balanceCents(multiDay), 0, '$10 earlier earning, $20 task penalty, then only $10 for new work');
-assert.equal(taskValueCents(60, 'low', '15:00', '2026-11-10'), 1250, 'time-only deadline is due today');
-assert.equal(taskValueCents(1800, 'low', undefined, '2026-11-10'), 30000, 'a task spanning days can report more than 24 hours total');
-assert.ok(taskValueCents(60, 'low', '2026-11-09', '2026-11-10') < taskValueCents(60, 'low', '2026-11-09', '2026-11-09'), 'late completion earns less than on-time completion');
-assert.ok(taskValueCents(60, 'low', '2026-11-09', '2026-11-11') < taskValueCents(60, 'low', '2026-11-09', '2026-11-10'), 'later completion earns progressively less');
+assert.equal(taskValueCents(60, 'low', '15:00', at('2026-11-10')), 1008, 'time-only deadline is due today');
+assert.equal(taskValueCents(1800, 'low', undefined, at('2026-11-10')), 30000, 'a task spanning days can report more than 24 hours total');
+assert.equal(taskValueCents(60, 'low', undefined, at('2026-11-10'), 'light'), 1000);
+assert.equal(taskValueCents(60, 'low', undefined, at('2026-11-10'), 'moderate'), 1100);
+assert.equal(taskValueCents(60, 'low', undefined, at('2026-11-10'), 'demanding'), 1250);
+const deadline = '2026-11-10T12:00';
+assert.deepEqual(['06', '07', '09', '10', '11', '13', '15'].map(day =>
+  taskValueCents(60, 'medium', deadline, at(`2026-11-${day}`), 'demanding')),
+  [2250, 2250, 2000, 1875, 1719, 1406, 1406]);
+assert.ok(taskValueCents(60, 'medium', '2026-11-10', at('2026-11-10')) > 1500, 'a date-only deadline ends at local midnight');
 let sameDayPartial = activateEconomy(1000, '2026-11-10');
 sameDayPartial = commitTask(sameDayPartial, { id: 'same', title: 'Long task', date: '2026-11-10', estimatedValueCents: 2000 });
 sameDayPartial = recordPartialProgress(sameDayPartial, 'same', '2026-11-10', 'part', 1000);
 sameDayPartial = registerReflectedTasks(sameDayPartial, [{ id: 'same', text: 'Long task', isDone: true, createdAt: 0, priority: 'low', durationMinutes: 60, actualMinutes: 120, partialMinutes: 60 }], '2026-11-10');
 assert.equal(balanceCents(sameDayPartial), 2000, 'same-day partial and completion together pay only for the total actual time');
+let decliningReward = commitTask(activateEconomy(1000, '2026-11-10'), {
+  id: 'declining', title: 'Reward changes after a partial payout', date: '2026-11-10', estimatedValueCents: 2000,
+});
+decliningReward = recordPartialProgress(decliningReward, 'declining', '2026-11-10', 'part', 600);
+decliningReward = registerReflectedTasks(decliningReward, [{
+  id: 'declining', text: 'Reward changes after a partial payout', isDone: true, createdAt: 0,
+  actualMinutes: 60, partialMinutes: 30, priority: 'low', deadline: '2026-11-10T09:00',
+  completedAt: at('2026-11-10', '21:00:00').getTime(),
+}], '2026-11-10');
+assert.equal(decliningReward.ledger.at(-1)?.amountCents, 479, 'only the remaining half hour earns at the later rate');
+assert.equal(decliningReward.commitments[0].earnedValueCents, 1079, 'the earlier payment keeps its original rate');
 let retired = activateEconomy(1000, '2026-11-10');
 retired = commitTask(retired, { id: 'old', title: 'Old', date: '2026-11-10', estimatedValueCents: 1000 });
 retired = substituteCommitment(retired, 'old', '2026-11-10', [{ id: 'new', title: 'New', date: '2026-11-10', estimatedValueCents: 1000 }]);
@@ -267,7 +285,7 @@ test('replacement choices use live task eligibility and preserve their quoted pe
   const original = { ...reflectedTask, id: 'original', isDone: false, durationMinutes: 60 };
   const replacements = ['a', 'b'].map(id => ({ ...original, id, durationMinutes: 30 }));
   const active = commitOpenTask(activateEconomy(1000, day), original, day);
-  const selections = replacements.map(task => ({ id: task.id, estimatedValueCents: taskValueCents(30, task.priority, undefined, day) }));
+  const selections = replacements.map(task => ({ id: task.id, estimatedValueCents: taskValueCents(30, task.priority, undefined, at(day)) }));
   const liveTasks = [original, ...replacements];
   assert.throws(() => substituteWithOpenTasks(active, original.id, day, liveTasks, selections.slice(0, 1)), /original value/i);
   assert.throws(() => substituteWithOpenTasks(active, original.id, day, [original, replacements[0]], selections), /no longer available/i);

@@ -51,6 +51,7 @@ export function transitionTask(notes: QuickNote[], timer: FocusTimerState | null
   if (becameDone || (previous.isDone && !next.isDone)) {
     next.pendingReflection = next.isDone;
     next.completedOn = becameDone ? formatDateKey(new Date(now)) : undefined;
+    next.completedAt = becameDone ? now : undefined;
     if (!next.isDone) next.actualMinutes = undefined;
   }
   if (becameDone && timer?.taskId === id) {

@@ -183,10 +183,10 @@ const sortable = projectTaskList([
 ], now);
 assert.deepEqual(rowIds(sortable, 'All', '', 'reward'), [
   'long-urgent', 'today-medium', 'no-deadline-high', 'estimated-steps', 'overdue', 'partial-steps',
-  'clock-deadline', 'short-low', 'unknown-estimate', 'completed-long', 'completed-short',
+  'short-low', 'clock-deadline', 'unknown-estimate', 'completed-long', 'completed-short',
 ], 'Reward sorts high to low using the displayed effective duration');
 assert.deepEqual(rowIds(sortable, 'All', '', 'reward', 'asc'), [
-  'short-low', 'clock-deadline', 'partial-steps', 'overdue', 'estimated-steps', 'no-deadline-high',
+  'clock-deadline', 'short-low', 'partial-steps', 'overdue', 'estimated-steps', 'no-deadline-high',
   'today-medium', 'long-urgent', 'unknown-estimate', 'completed-short', 'completed-long',
 ], 'Reward can sort low to high while unestimated tasks stay last');
 assert.deepEqual(rowIds(sortable, 'All', '', 'deadline'), [

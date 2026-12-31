@@ -10,7 +10,7 @@ import { dateKey, type EnergyEntry, type Phase, type Planning } from '../../util
 import { remaining as workLeft } from '../../utils/planning/rules';
 import { parseDeadline } from '../../utils/taskDeadline';
 import { orderFocusTasks } from '../../utils/taskUrgency';
-import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
+import { CASH_ESTIMATE_LABEL, formatTaskCashEstimate } from '../../utils/taskCashEstimate';
 import type { TaskPeriod } from '../../utils/taskPeriod';
 import type { collectLooseEnds } from './focusPlan';
 import { TaskLinkCatalogue } from '../Tasks/TaskLinkCatalogue';
@@ -373,7 +373,7 @@ export function Today(p: TodayProps) {
                   </span>
                 </span>}
                 {task.priority && <span><Flag aria-hidden="true"/><span className="sr-only">Priority </span>{task.priority[0].toUpperCase()+task.priority.slice(1)}</span>}
-                {cash && <span className="lp-reward" title="Estimated reward"><Money weight="duotone" aria-hidden="true"/><span className="sr-only">Estimated reward </span>{cash}</span>}
+                {cash && <span className="lp-reward" title={CASH_ESTIMATE_LABEL}><Money weight="duotone" aria-hidden="true"/><span className="sr-only">{CASH_ESTIMATE_LABEL} </span>{cash}</span>}
               </div>
             </div>}
             {current && !quiet && !!current.tasks.length &&

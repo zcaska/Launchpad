@@ -1,16 +1,14 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useId } from 'react';
 import {
-  Plus,
   Target,
   CaretRight,
-  Info,
   ArrowRight,
   Plant as Leaf,
   Compass,
   List,
   Clock,
 } from '@phosphor-icons/react';
-import { QuickNote, TaskPriority } from '../../types';
+import { QuickNote } from '../../types';
 import { defaultPeriodRange, getTaskPeriod, tasksInPeriod } from '../../utils/taskPeriod';
 import { rangeBudget } from '../../utils/planning/rules';
 import type { Context } from '../../utils/planning/types';
@@ -99,17 +97,6 @@ export const TIER_PRESENTATION_MAP: Record<UrgencyTier, TierPresentation> = {
   },
 };
 
-export const PRIORITY_RING_COLOR_MAP: Record<TaskPriority, string> = {
-  urgent: '#dc2626',
-  high: '#f97316',
-  medium: '#fbbf24',
-  low: '#38bdf8',
-};
-
-function getPriorityRingColor(priority?: TaskPriority) {
-  return PRIORITY_RING_COLOR_MAP[priority ?? 'medium'];
-}
-
 const orbitScale = 0.9;
 const markerPath = 'M -2.6 -9 Q 0 -13 2.6 -9 L 9 3 Q 13 10 6.5 10 H -6.5 Q -13 10 -9 3 Z';
 
@@ -141,11 +128,10 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
   onOpenTasks,
   className = '',
 }) => {
+  const dangerGradient = useId();
   const [viewMode, setViewMode] = useState<RadarViewMode>('radar');
   const [period, setPeriod] = useState<RadarPeriod>(initialPeriod);
   const [selectedLegendTier, setSelectedLegendTier] = useState<UrgencyTier | null>(null);
-  const [showHeaderTooltip, setShowHeaderTooltip] = useState(false);
-  const [showCenterCaptionTooltip, setShowCenterCaptionTooltip] = useState(false);
   // Legend starts collapsed so it never covers the radar; opened on demand.
   const [isLegendOpen, setIsLegendOpen] = useState(false);
   const [now, setNow] = useState<Date>(() => new Date());
@@ -236,20 +222,18 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
     return availableMinutes - pendingMinutes;
   }, [period, todayBufferMinutes, schedule, now, pendingTasks, planned]);
 
-  // 4. Derive Overall Status headline & narrative
+  // Status and deadline counts
   const overallStatus = useMemo(() => {
     if (tierCounts.total === 0) {
       return {
         title: 'No deadlines',
-        subtitle: 'No pending deadlines in this view.',
         isOptimal: true,
       };
     }
 
     if (tierCounts.overdue > 0) {
       return {
-        title: 'Needs attention',
-        subtitle: `${tierCounts.overdue} overdue ${tierCounts.overdue === 1 ? 'task needs' : 'tasks need'} attention — let’s knock it out!`,
+        title: `${tierCounts.overdue} overdue`,
         isOptimal: false,
       };
     }
@@ -257,34 +241,29 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
     if (periodBufferMinutes !== undefined && periodBufferMinutes < 0) {
       return {
         title: `${formatMinutesToHours(-periodBufferMinutes)} over budget`,
-        subtitle: 'Move a task or adjust your work schedule.',
         isOptimal: false,
       };
     }
 
     if (conflicts) {
       return {
-        title: 'No open slot',
-        subtitle: conflicts === 1 ? 'One task needs a new time.' : `${conflicts} tasks need a new time.`,
+        title: `${conflicts} with no open slot`,
         isOptimal: false,
       };
     }
 
-    if (tierCounts.critical > 3) {
+    if (tierCounts.dueSoon > 0) {
       return {
-        title: 'High workload',
-        subtitle: `${tierCounts.critical} tasks due within 24 hours. Start with your top priority.`,
+        title: `${tierCounts.dueSoon} due within 24 hours`,
         isOptimal: false,
       };
     }
 
-    // Default matching Image 1: "On track"
     return {
       title: 'On track',
-      subtitle: `${tierCounts.total} pending ${tierCounts.total === 1 ? 'task' : 'tasks'} ${period === 'Today' ? 'due today' : period === 'Weekly' ? 'due this week' : period === 'Monthly' ? 'due this month' : 'across all dates'}.`,
       isOptimal: true,
     };
-  }, [tierCounts, period, periodBufferMinutes, conflicts]);
+  }, [tierCounts, periodBufferMinutes, conflicts]);
 
   // Filtered nodes if a deadline tier is selected for interactive focus
   const visibleNodes = useMemo(() => {
@@ -302,60 +281,26 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
   return (
     <>
       <div
-        className={`commitment-radar ${viewMode === 'radar' ? 'commitment-radar--scenic' : ''} @container w-full h-full bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl p-4 sm:p-5 shadow-subtle hover:shadow-card transition-all flex flex-col ${pendingTasks.length > 0 ? 'justify-between' : ''} select-none ${className}`}
+        className={`commitment-radar ${viewMode === 'radar' ? 'commitment-radar--plot' : ''} @container w-full h-full bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl p-4 sm:p-5 shadow-subtle hover:shadow-card transition-all flex flex-col ${pendingTasks.length > 0 ? 'justify-between' : ''} select-none ${className}`}
         data-testid="commitment-radar-widget"
       >
-      {viewMode === 'radar' && (
-        <div className="radar-landscape" aria-hidden="true">
-          <svg viewBox="0 0 1000 300" preserveAspectRatio="none">
-            <circle cx="820" cy="175" r="65" fill="#fed7aa" opacity=".12" />
-            <path d="M0 190 Q120 120 240 160 T460 165 Q570 110 680 145 T890 90 Q950 120 1000 135 V300 H0Z" fill="#87b09d" opacity=".25" />
-            <path d="M0 220 Q100 155 220 180 T430 150 Q550 180 650 200 T830 145 Q920 150 1000 180 V300 H0Z" fill="#4f7b6b" opacity=".45" />
-            <path d="M0 190 Q80 110 170 160 T350 225 Q470 245 570 205 T750 215 Q850 145 930 180 T1000 200 V300 H0Z" fill="#264d44" opacity=".75" />
-          </svg>
-        </div>
-      )}
       {/* ===================================================================== */}
       {/* 1. TOP HEADER ROW                                                     */}
       {/* ===================================================================== */}
       <div className="radar-heading flex flex-wrap items-center justify-between gap-3 mb-2">
-        {/* Left: Circle Plus, Title, Info Tooltip */}
+        {/* Title and radar information */}
         <div className="flex items-center gap-2 min-w-0">
           <span
             className="w-6 h-6 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/60 text-[#1b6b55] dark:text-[#a5cfc3] flex items-center justify-center shrink-0 shadow-xs"
             aria-hidden="true"
           >
-            <Plus className="hidden h-3.5 w-3.5 stroke-[2.5] md:block" />
-            <Target className="h-4 w-4 md:hidden" />
+            <Target className="h-4 w-4" />
           </span>
 
-          <h2 className="text-xs font-bold uppercase tracking-wider text-serene-text-primary dark:text-serene-text-darkPrimary truncate">
+          <h2 className="text-base font-semibold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary">
             Deadline radar
           </h2>
 
-          {/* Info Tooltip */}
-          <div className="relative inline-block">
-            <button
-              type="button"
-              onClick={() => setShowHeaderTooltip((prev) => !prev)}
-              onMouseEnter={() => setShowHeaderTooltip(true)}
-              onMouseLeave={() => setShowHeaderTooltip(false)}
-              className="text-serene-text-muted hover:text-serene-primary dark:hover:text-serene-primary-dark transition-colors p-0.5 rounded focus:outline-none focus:ring-1 focus:ring-serene-primary"
-              aria-label="Deadline radar information"
-            >
-              <Info className="w-3.5 h-3.5" />
-            </button>
-
-            {showHeaderTooltip && (
-              <div
-                role="tooltip"
-                className="radar-heading-tooltip absolute z-30 left-0 top-full mt-1.5 w-64 p-2.5 bg-slate-900/95 dark:bg-slate-800/95 text-white text-[0.6875rem] leading-relaxed rounded-xl shadow-modal backdrop-blur-sm border border-slate-700/60 pointer-events-none animate-fadeIn"
-              >
-                Dot fill shows deadline urgency; the outer ring shows task priority. Closer to the
-                center means the deadline needs attention sooner.
-              </div>
-            )}
-          </div>
         </div>
 
         {/* Right: Accessible List/Radar Toggle & "View all tasks ->" */}
@@ -394,7 +339,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
             <button
               type="button"
               onClick={onOpenTasks}
-              className="text-xs font-semibold text-serene-primary dark:text-serene-primary-dark hover:underline flex items-center gap-1 transition-colors group cursor-pointer radar-all-tasks"
+              className={`text-xs font-semibold text-serene-primary dark:text-serene-primary-dark hover:underline items-center gap-1 transition-colors group cursor-pointer ${viewMode === 'radar' ? 'hidden md:flex' : 'flex'}`}
               title="Open task management"
             >
               <span className="hidden sm:inline">View all tasks</span>
@@ -423,7 +368,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
             >
               <span
                 className="size-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: PRIORITY_RING_COLOR_MAP.urgent }}
+                style={{ backgroundColor: TIER_PRESENTATION_MAP.overdue.deadlineColor }}
                 aria-hidden="true"
               />
               <span>Legend</span>
@@ -435,9 +380,6 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
             role="region"
             aria-label="Task legend"
           >
-            <span className="text-[0.6875rem] font-bold text-serene-text-primary dark:text-serene-text-darkPrimary block mb-1.5 tracking-tight">
-              Fill · deadline
-            </span>
             <ul className="space-y-1 text-[0.6875rem]">
               {/* Critical (< 1 day) */}
               <li>
@@ -584,167 +526,43 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 </button>
               </li>
             </ul>
-            <div className="mt-2 border-t border-serene-border-light/70 pt-2 dark:border-serene-border-dark/70">
-              <span className="mb-1 block text-[0.625rem] font-bold tracking-tight text-serene-text-primary dark:text-serene-text-darkPrimary">Dot · priority</span>
-              <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[0.625rem] text-serene-text-secondary dark:text-serene-text-darkSecondary">
-                {(['urgent', 'high', 'medium', 'low'] as TaskPriority[]).map((priority) => (
-                  <span key={priority} className="flex items-center gap-1.5 capitalize">
-                    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: PRIORITY_RING_COLOR_MAP[priority] }} aria-hidden="true" />
-                    {priority}
-                  </span>
-                ))}
-              </div>
-            </div>
           </div>
             )}
           </div>
 
           {/* Radar graphic container with aspect ratio locked to SVG viewBox (5:4) */}
           <div className="radar-plot relative w-full aspect-[5/4] max-h-[360px] max-w-[450px] mx-auto md:mx-0 flex items-center justify-center">
-            {/* SVG Concentric Radar graphic with mountain silhouettes */}
             <svg
               viewBox="0 0 500 400"
-              className="w-full h-full overflow-visible select-none"
-              role="img"
-              aria-label="Deadline radar concentric visualization"
+              className="w-full h-full select-none"
+              role="group"
+              aria-label="Deadline radar"
             >
             <defs>
-              {/* Radial glow for coral center */}
-              <radialGradient id="coralCenterGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.28" />
-                <stop offset="45%" stopColor="#f43f5e" stopOpacity="0.12" />
-                <stop offset="100%" stopColor="#f43f5e" stopOpacity="0" />
+              <radialGradient id={dangerGradient}>
+                <stop offset="0" className="radar-danger-core" />
+                <stop offset=".55" className="radar-danger-body" />
+                <stop offset="1" className="radar-danger-edge" />
               </radialGradient>
-
-              {/* Warm peach sunlight glow for right mountain horizon */}
-              <radialGradient id="mountainSunGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#fde68a" stopOpacity="0.45" />
-                <stop offset="40%" stopColor="#fed7aa" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#fed7aa" stopOpacity="0" />
-              </radialGradient>
-
-              {/* Serene Mountain Silhouettes Gradients */}
-              <linearGradient id="mountainsBackGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#b6d0c2" stopOpacity="0.55" className="dark:stop-color-[#1a3830]" />
-                <stop offset="100%" stopColor="#87b09d" stopOpacity="0.4" className="dark:stop-color-[#112620]" />
-              </linearGradient>
-
-              <linearGradient id="mountainsMidGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#699684" stopOpacity="0.75" className="dark:stop-color-[#194539]" />
-                <stop offset="100%" stopColor="#4f7b6b" stopOpacity="0.65" className="dark:stop-color-[#102e26]" />
-              </linearGradient>
-
-              <linearGradient id="mountainsFrontGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#264d44" stopOpacity="0.92" className="dark:stop-color-[#163a31]" />
-                <stop offset="100%" stopColor="#1a3b33" stopOpacity="0.98" className="dark:stop-color-[#0b1f1a]" />
-              </linearGradient>
-
             </defs>
 
-            {/* =============================================================== */}
-            {/* 2A. SERENE MOUNTAIN SILHOUETTES IN LOWER BACKGROUND             */}
-            {/* =============================================================== */}
-            <g className="mountain-silhouettes pointer-events-none">
-              {/* Warm sunrise dome peaking behind mountains on the right */}
-              <circle cx="425" cy="305" r="50" fill="url(#mountainSunGlow)" />
-              <path
-                d="M 375 340 A 50 50 0 0 1 475 340 Z"
-                fill="#fed7aa"
-                fillOpacity="0.25"
-                className="dark:fill-[#fde047] dark:fill-opacity-10"
-              />
-
-              {/* Layer 1: Distant Misty Rolling Peaks (Background) */}
-              <path
-                d="M 0 345 Q 60 320, 110 325 T 215 330 Q 285 305, 340 315 T 445 285 Q 475 295, 500 310 L 500 400 L 0 400 Z"
-                fill="url(#mountainsBackGrad)"
-              />
-
-              {/* Layer 2: Mid-range Green Ridges */}
-              <path
-                d="M 0 360 Q 45 335, 95 340 T 190 320 Q 250 330, 295 348 T 395 310 Q 440 315, 500 330 L 500 400 L 0 400 Z"
-                fill="url(#mountainsMidGrad)"
-              />
-
-              {/* Layer 3: Foreground Serene Hearth Deep Teal Mountain Peaks */}
-              <path
-                d="M 0 335 Q 40 280, 75 300 T 165 350 Q 225 365, 270 340 T 365 345 Q 415 285, 460 315 T 500 335 L 500 400 L 0 400 Z"
-                fill="url(#mountainsFrontGrad)"
-              />
-
-              {/* Soft atmospheric valley fog at base */}
-              <rect
-                x="0"
-                y="365"
-                width="500"
-                height="35"
-                fill="#ffffff"
-                fillOpacity="0.12"
-                className="dark:fill-[#13171d] dark:fill-opacity-20"
-              />
+            <g aria-hidden="true" className="radar-instrument">
+              {[...RADAR_RINGS].reverse().map((ring) => (
+                <circle
+                  key={ring.tier}
+                  className="radar-band"
+                  data-tier={ring.tier}
+                  cx={RADAR_VIEWBOX.centerX}
+                  cy={RADAR_VIEWBOX.centerY}
+                  r={ring.baseRadius * orbitScale}
+                  style={{ '--radar-tone': ring.strokeColor } as React.CSSProperties}
+                  strokeDasharray={ring.strokeDasharray}
+                />
+              ))}
+              <circle cx="250" cy="200" r="78" fill={`url(#${dangerGradient})`} className="radar-danger-zone" />
             </g>
 
-            {/* =============================================================== */}
-            {/* 2B. CONCENTRIC RADAR RINGS (Using RADAR_RINGS & URGENCY_COLOR_MAP) */}
-            {/* =============================================================== */}
-            <g className="radar-concentric-rings pointer-events-none">
-              {RADAR_RINGS.map((ring) => {
-                const urgencyToken = URGENCY_COLOR_MAP[ring.tier];
-                return (
-                  <circle
-                    key={ring.tier}
-                    cx={RADAR_VIEWBOX.centerX}
-                    cy={RADAR_VIEWBOX.centerY}
-                    r={ring.baseRadius * orbitScale}
-                    fill={ring.fillColor || 'none'}
-                    stroke={ring.strokeColor || urgencyToken.radarRing}
-                    strokeWidth={ring.strokeWidth}
-                    strokeDasharray={ring.strokeDasharray}
-                    opacity={ring.tier === 'overdue' ? 0.85 : ring.tier === 'due_soon' ? 0.75 : 0.6}
-                  />
-                );
-              })}
-
-              {tierCounts.overdue > 0 ? <>
-              {/* Coral Center Aura Glow */}
-              <circle
-                cx={RADAR_VIEWBOX.centerX}
-                cy={RADAR_VIEWBOX.centerY}
-                r={70}
-                fill="url(#coralCenterGlow)"
-              />
-              <circle
-                cx={RADAR_VIEWBOX.centerX}
-                cy={RADAR_VIEWBOX.centerY}
-                r={30}
-                fill="rgba(244, 63, 94, 0.15)"
-              />
-
-              {/* Coral Center Badge with '!' matching Image 1 */}
-              <circle
-                cx={RADAR_VIEWBOX.centerX}
-                cy={RADAR_VIEWBOX.centerY}
-                r={16}
-                fill="#f43f5e"
-                className="drop-shadow-sm"
-              />
-              <text
-                x={RADAR_VIEWBOX.centerX}
-                y={RADAR_VIEWBOX.centerY + 5}
-                textAnchor="middle"
-                fill="#ffffff"
-                fontSize="16"
-                fontWeight="bold"
-                fontFamily="sans-serif"
-              >
-                !
-              </text>
-              </> : <circle cx={RADAR_VIEWBOX.centerX} cy={RADAR_VIEWBOX.centerY} r={3} fill="currentColor" opacity=".45" />}
-            </g>
-
-            {/* =============================================================== */}
-            {/* One rotating group preserves the distance between every pair of markers. */}
-            <g className="radar-orbit">
+            <g className="radar-markers">
               {orbitMarkers.map(({ node, x, y, scale, clearance }) => {
                 const tier = TIER_PRESENTATION_MAP[node.tier];
                 const priority = node.task.priority ?? 'medium';
@@ -753,8 +571,8 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 return (
                   <g
                     key={node.task.id}
-                    className="radar-orbit-marker cursor-pointer"
-                    transform={`translate(${x} ${y}) rotate(${node.angleDegrees - 90})`}
+                    className="radar-task-marker cursor-pointer"
+                    transform={`translate(${x} ${y})`}
                     onClick={(event) => openTask(node.task.id, event.currentTarget)}
                     tabIndex={0}
                     role="button"
@@ -768,7 +586,12 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                   >
                     <title>{label}</title>
                     <circle r={Math.min(18, clearance * 0.48)} fill="transparent" />
-                    <path d={markerPath} transform={`scale(${scale})`} fill={getPriorityRingColor(priority)} />
+                    <g transform={`scale(${scale})`}>
+                      <path className="radar-marker-body" d={markerPath} fill={tier.deadlineColor} />
+                      {(node.tier === 'overdue' || node.tier === 'due_soon') && (
+                        <path className="radar-marker-alert" d="M0 -3V2 M0 6h.1" />
+                      )}
+                    </g>
                   </g>
                 );
               })}
@@ -804,7 +627,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                   <span className="flex items-center gap-2.5 min-w-0">
                     <span
                       className="size-3 shrink-0 rounded-full"
-                      style={{ backgroundColor: getPriorityRingColor(node.task.priority) }}
+                      style={{ backgroundColor: TIER_PRESENTATION_MAP[node.tier].deadlineColor }}
                       aria-hidden="true"
                     />
                     <span className="min-w-0">
@@ -861,11 +684,9 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     onClick={(event) => openTask(node.task.id, event.currentTarget)}
                     aria-label={`${node.task.text}: ${formatUrgencyCountdown(node.urgency)}, ${node.task.priority ?? 'medium'} priority`}
                   >
-                    <span
-                      className="radar-task-dot"
-                      style={{ backgroundColor: getPriorityRingColor(node.task.priority) }}
-                      aria-hidden="true"
-                    />
+                    <svg viewBox="-14 -14 28 28" className="h-4 w-4 shrink-0" aria-hidden="true">
+                      <path d={markerPath} fill={TIER_PRESENTATION_MAP[node.tier].deadlineColor} />
+                    </svg>
                     <span className="radar-task-title">{node.task.text}</span>
                     <span className={"mobile-metadata " + (node.tier === "overdue" ? "text-rose-600 dark:text-rose-400" : "")}>
                       {formatUrgencyCountdown(node.urgency)}
@@ -883,36 +704,6 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       {/* 3 & 4. CAPTION & OVERALL STATUS (right column on desktop radar view) */}
       {/* ===================================================================== */}
       <div className={viewMode === 'radar' ? 'radar-scene-summary flex flex-col gap-2 min-w-0 md:justify-center md:max-w-[300px] md:w-full' : 'flex flex-col min-w-0'}>
-      {/* ===================================================================== */}
-      {/* 3. BOTTOM CAPTION: "Closer to the center = more urgent (i)" (mobile)  */}
-      {/* ===================================================================== */}
-      <div className="radar-caption flex md:hidden items-center justify-center gap-1.5 text-[0.6875rem] text-serene-text-muted dark:text-serene-text-darkMuted select-none mt-1 mb-2">
-        <span className="text-slate-400 dark:text-slate-500 font-mono text-[0.625rem]" aria-hidden="true">←</span>
-        <span>Closer to the center = more urgent</span>
-        <div className="relative inline-block">
-          <button
-            type="button"
-            onClick={() => setShowCenterCaptionTooltip((prev) => !prev)}
-            onMouseEnter={() => setShowCenterCaptionTooltip(true)}
-            onMouseLeave={() => setShowCenterCaptionTooltip(false)}
-            className="inline-flex items-center text-serene-text-muted hover:text-serene-primary dark:hover:text-serene-primary-dark transition-colors focus:outline-none p-0.5 rounded"
-            aria-label="Urgency radius explanation"
-          >
-            <Info className="w-3 h-3" />
-          </button>
-
-          {showCenterCaptionTooltip && (
-            <div
-              role="tooltip"
-              className="radar-caption-tooltip absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-60 p-2.5 bg-slate-900/95 dark:bg-slate-800/95 text-white text-[0.6875rem] leading-relaxed rounded-xl shadow-modal backdrop-blur-sm border border-slate-700/60 pointer-events-none animate-fadeIn text-center"
-            >
-              Innermost rings represent overdue and critical commitments (&lt;24h). Expanding outward
-              indicates further horizon and flexible tasks.
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* ===================================================================== */}
       {/* 4. BOTTOM OVERALL STATUS CARD / STRIP MATCHING IMAGE 1                */}
       {/* ===================================================================== */}
@@ -939,9 +730,6 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
             </div>
             <div className="text-sm font-bold text-serene-text-primary dark:text-serene-text-darkPrimary leading-tight">
               {overallStatus.title}
-            </div>
-            <div className="text-[0.6875rem] text-serene-text-muted dark:text-serene-text-darkMuted radar-status-description leading-tight mt-0.5 truncate">
-              {overallStatus.subtitle}
             </div>
           </div>
         </div>

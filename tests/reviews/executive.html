@@ -1,0 +1,48 @@
+<!doctype html><title>Isolated executive fixture</title>
+<script type="module">
+  import { DEFAULT_SEED_DATA as seed } from '/src/data/seedData.ts';
+  import { emptyPlan, dateKey } from '/src/utils/planning/types.ts';
+  import { advance } from '/src/utils/planning/period.ts';
+  if (location.origin !== 'http://127.0.0.1:5489' || localStorage.length)
+    throw Error('Use a fresh QA origin');
+  const date = dateKey(new Date());
+  const quickNotes = Array.from({ length: 48 }, (_, i) => ({
+    id: 'exec' + i,
+    createdAt: Date.now() - i * 1000,
+    isDone: false,
+    text:
+      [
+        'Atlas - Sign bridge funding',
+        'Beacon - Review acquisition terms',
+        'Cedar - Approve hiring freeze',
+        'Atlas - Prepare board memo',
+      ][i] ??
+      ['Atlas', 'Beacon', 'Cedar'][i % 3] +
+        ' - ' +
+        ['Forecast', 'Compliance', 'Strategy', 'Pipeline', 'Headcount'][i % 5] +
+        ' review ' +
+        i,
+    priority: i < 2 ? 'urgent' : i % 4 ? 'medium' : 'high',
+    durationMinutes: [15, 120, 30, 90][i % 4],
+    deadline: i === 0 ? date + 'T14:00' : i === 2 ? date + 'T16:00' : undefined,
+  }));
+  const blocks = Array.from({ length: 8 }, (_, i) =>
+    [
+      [810, 870, 'London board'],
+      [885, 930, 'Investor call'],
+      [960, 1020, 'Cedar operations'],
+      [1080, 1140, 'New York CFO'],
+    ].map(([start, end, title], j) => ({ id: 'b' + i + j, start, end, title, date: advance(date, i) })),
+  ).flat();
+  const allocations = [0, 1, 2, 3].map((i) => ({ taskId: 'exec' + i, date, order: i, locked: false }));
+  localStorage.setItem(
+    'launchpad_app_data_v3',
+    JSON.stringify({
+      ...seed,
+      settings: { ...seed.settings, daySchedule: { ...seed.settings.daySchedule, endHour: 19 } },
+      quickNotes,
+      planning: { ...emptyPlan(), blocks, allocations },
+    }),
+  );
+  location.replace('/');
+</script>

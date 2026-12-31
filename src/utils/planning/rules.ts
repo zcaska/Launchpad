@@ -256,15 +256,22 @@ export function suggest(ctx: Context, date: string, limit = 8) {
   if (!localDate(date) || date < planningDate(ctx.now, ctx.data.settings.daySchedule)) return [];
   const baseline = ctx.plan.allocations;
   const omit = new Set([...baseline.map((a) => a.taskId), ...ctx.excluded, ...ctx.protectedIds]);
-  const { open, feasible } = evaluator(ctx);
+  const { open, feasible, evaluate } = evaluator(ctx);
   const candidates = [...open.values()].filter((t) => !omit.has(t.id)).sort((a, b) => rank(a, b, ctx));
+  if (!candidates.length || limit <= 0) return [];
+  const current = evaluate(date, baseline);
+  // Adding an unallocated task can only maintain (already reserved) or increase demand.
+  if (current.required > current.target)
+    return candidates.slice(0, limit).map(task => ({ task, reason: reason(task, ctx), fits: false }));
+  const reserved = new Set(current.dueIds);
   const order = nextOrder(baseline, date);
   const fits: QuickNote[] = [];
   const rest: QuickNote[] = [];
   // Evaluate each task at most once, stopping as soon as the visible list is full.
   for (const task of candidates) {
     const allocation = { taskId: task.id, date, order, locked: false };
-    if (feasible(task, date, [...baseline, allocation])) fits.push(task);
+    const added = reserved.has(task.id) ? 0 : remaining(task);
+    if (added <= current.target - current.required && feasible(task, date, [...baseline, allocation])) fits.push(task);
     else rest.push(task);
     if (fits.length >= limit) break;
   }

@@ -232,6 +232,8 @@ export function sanitizeAppData(parsed: any, saveRollingBackup: boolean = true):
     ? parsed.quickNotes.map((n: any, idx: number) => ({
         pendingReflection: n.pendingReflection === true,
         completedOn: n.isDone && n.pendingReflection === true ? savedCompletionDay(n.completedOn) : undefined,
+        completedAt: n.isDone && n.pendingReflection === true && Number.isSafeInteger(n.completedAt)
+          && n.completedAt >= 0 && n.completedAt <= 8.64e15 ? n.completedAt : undefined,
         rewardAlreadyGranted: n.rewardAlreadyGranted === true,
         id: typeof n.id === 'string' && n.id ? n.id : `task-migrated-${idx}-${Date.now()}`,
         text: typeof n.text === 'string' ? n.text : 'Untitled Task',

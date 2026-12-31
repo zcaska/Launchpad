@@ -4,7 +4,7 @@ import type { QuickNote } from '../../types';
 import { formatElapsed } from '../../utils/focusTimer';
 import { loggedMinutes, remaining } from '../../utils/planning/rules';
 import { sumSubtaskMinutes } from '../../utils/estimatedDuration';
-import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
+import { CASH_ESTIMATE_LABEL, formatTaskCashEstimate } from '../../utils/taskCashEstimate';
 import { formatTaskCountdown, parseTaskDeadline } from '../../utils/taskUrgency';
 import { formatEventDuration, formatEventTime, isSafeUrl } from '../../utils/textFormatting';
 import { SafeDescription } from '../Common/SafeDescription';
@@ -82,7 +82,7 @@ export function TaskPreviewPopUp({
             {cashEstimate && (
               <div>
                 <dt className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">Estimated cash value</dt>
-                <dd className="font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">{cashEstimate}</dd>
+                <dd title={CASH_ESTIMATE_LABEL} className="font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">{cashEstimate}</dd>
                 <dd className="text-xs text-serene-text-secondary dark:text-serene-text-darkSecondary">Earnings use the actual time you report.</dd>
               </div>
             )}

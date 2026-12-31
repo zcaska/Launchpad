@@ -5,7 +5,7 @@ import type { AppData } from '../types';
 import { DEFAULT_SEED_DATA } from '../data/seedData';
 import { activateEconomy, balanceCents, commitTask, settlePastDays } from '../utils/castleEconomy';
 import {
-  acceptCloudVersion, applyRemoteTasks, initialCloudRecord, cloudData, DEFAULT_CLOUD_PROJECT, readCloudRecord, validateCloudProject, writeCloudRecord,
+  ACTIVE_CLOUD_KEY, savedAccountUrl, acceptCloudVersion, applyRemoteTasks, initialCloudRecord, cloudData, DEFAULT_CLOUD_PROJECT, readCloudRecord, validateCloudProject, writeCloudRecord,
   clearCloudWorkspaceData, editCloudRecord, prepareCloudWrite, reconcileCloudRevision,
   readCloudCache, saveCloudCache, type CloudWorkspace,
   createCloudCacheWriter, readCloudConflictDrafts, removeCloudConflictDraft,
@@ -13,6 +13,16 @@ import {
 } from './cloudWorkspace';
 
 const project = DEFAULT_CLOUD_PROJECT;
+const saved = new Map<string, string>();
+const storageHint = { getItem: (key: string) => saved.get(key) ?? null };
+assert.equal(savedAccountUrl(storageHint), null, 'Guest or signed-out device opens locally');
+const sessionKey = `sb-${new URL(project.url).hostname.split('.')[0]}-auth-token`;
+saved.set(sessionKey, 'opaque');
+assert.equal(savedAccountUrl(storageHint), project.url, 'An interrupted sign-in reopens its verified session');
+saved.set(ACTIVE_CLOUD_KEY, 'https://legacy.supabase.co');
+assert.equal(savedAccountUrl(storageHint), 'https://legacy.supabase.co', 'Pinned legacy service takes precedence over unrelated credentials');
+saved.clear();
+assert.equal(savedAccountUrl(storageHint), null);
 assert.deepEqual(validateCloudProject(project.name, project.url, project.key), project);
 assert.throws(() => validateCloudProject('Project', 'https://supabase.co.attacker.test', project.key));
 assert.throws(() => validateCloudProject('Project', project.url, 'sb_secret_test'));
@@ -472,6 +482,7 @@ await assert.rejects(readCloudRecord(client, userId), /unreadable ledger archive
   let duringVerification = () => {};
   let duringRead = () => {};
   const startupClient = {
+    rpc: () => ({ abortSignal: async () => ({ data: false, error: null, status: 200 }) }),
     auth: {
       getSession: async () => ({ data: { session: signedOut ? null : { user: { id: userId }, access_token: 'fixture-token' } }, error: null }),
       getUser: async (token: string) => {

@@ -36,7 +36,7 @@ import type { CastleEconomy } from '../../utils/castleEconomy';
 import { formatLocalYMD, newTaskDate, projectDeadlineEditor } from './taskDeadlineEditor';
 import type { TaskDialogTrigger } from './TaskDialog';
 import type { TaskAction } from '../../utils/taskCompletion';
-import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
+import { CASH_ESTIMATE_LABEL, formatTaskCashEstimate } from '../../utils/taskCashEstimate';
 import { DifficultyPicker } from './DifficultyPicker';
 import type { QuickTaskDraft } from '../Modals/QuickAddTaskModal';
 import { collectLooseEnds } from '../Dashboard/focusPlan';
@@ -551,7 +551,7 @@ export const TaskManagementScreen: React.FC<TaskManagementScreenProps> = ({
                 )}
 
                 {castleActive && (
-                  <span title={cashEstimate ? 'Estimated cash value. Earnings use the actual time you report.' : 'Add an estimated duration to see the cash value.'}
+                  <span title={cashEstimate ? CASH_ESTIMATE_LABEL : 'Add an estimated duration to see the cash value.'}
                     className="task-earnings text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-300">
                     {cashEstimate ? (
                       <>

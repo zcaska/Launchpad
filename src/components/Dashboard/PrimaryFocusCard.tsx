@@ -29,7 +29,7 @@ import {
 import { SafeDescription } from '../Common/SafeDescription';
 import { TaskLinks } from '../Tasks/TaskLinks';
 import { formatEventTime, formatEventDuration, isSafeUrl } from '../../utils/textFormatting';
-import { formatTaskCashEstimate } from '../../utils/taskCashEstimate';
+import { CASH_ESTIMATE_LABEL, formatTaskCashEstimate } from '../../utils/taskCashEstimate';
 import { SmartSuggestionCard } from './SmartSuggestionCard';
 
 export interface PrimaryFocusCardProps {
@@ -372,7 +372,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
   const durationEstimate = formatEventDuration(activeTask?.durationMinutes || 30);
   const cashEstimate = castleActive ? formatTaskCashEstimate(activeTask ?? undefined, now ?? new Date()) : undefined;
   const cashEstimateBadge = castleActive && activeTask && (
-    <span title={cashEstimate ? 'Estimated cash value. Earnings use the actual time you report.' : 'Add an estimated duration to see the cash value.'}
+    <span title={cashEstimate ? CASH_ESTIMATE_LABEL : 'Add an estimated duration to see the cash value.'}
       className="inline-flex items-center gap-1 text-xs md:text-sm font-medium tabular-nums text-emerald-700 dark:text-emerald-300">
       {cashEstimate ? (
         <>
@@ -606,7 +606,7 @@ export const PrimaryFocusCard: React.FC<PrimaryFocusCardProps> = React.memo(({
                     <>
                       <span className="text-stone-400 dark:text-stone-500" aria-hidden="true">·</span>
                       <span
-                        title={cashEstimate ? 'Estimated cash value. Earnings use the actual time you report.' : 'Add an estimated duration to see the cash value.'}
+                        title={cashEstimate ? CASH_ESTIMATE_LABEL : 'Add an estimated duration to see the cash value.'}
                         className="inline-flex items-center gap-1.5 tabular-nums text-black dark:text-white"
                       >
                         <Money size={16} aria-hidden="true" />

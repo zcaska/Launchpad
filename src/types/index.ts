@@ -57,6 +57,7 @@ export interface Subtask {
 export interface QuickNote {
   pendingReflection?: boolean;
   completedOn?: string; // Local calendar date of the completion transition.
+  completedAt?: number; // Time of the completion transition, before daily review.
   rewardAlreadyGranted?: boolean;
   id: string;
   text: string;

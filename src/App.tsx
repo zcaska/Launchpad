@@ -23,7 +23,8 @@ import {
 } from './types';
 import { loadAppData, saveAppDataWithLock, saveAppDataDebounced, flushAppDataSaveWithLock, preserveAppDataOnLeave, exportDataAsJson, importDataFromJson, clearAllLocalData, clearAllLocalDataWithLock, removeRetiredIntegrationCredentials, StorageRecoveryError, getBackupStatus, subscribeBackupStatus, getPrimarySaveStatus, subscribePrimarySaveStatus } from './utils/storage';
 import { WorkspaceRecoveryNotice } from './components/Modals/WorkspaceRecoveryNotice';
-import { ACTIVE_CLOUD_KEY, stripSyncedSnapshot, openCloudWorkspace, readCloudProjects, type CloudWorkspace } from './services/cloudWorkspace';
+import { ACTIVE_CLOUD_KEY, savedAccountUrl, stripSyncedSnapshot, openCloudWorkspace, readCloudProjects, type CloudWorkspace } from './services/cloudWorkspace';
+import { cloudPollDelay } from './services/cloudSyncSchedule';
 import { accountMessage, syncAttentionMessage } from './services/accountMessages';
 import { useCloudSync } from './services/useCloudSync';
 import { formatDateKey } from './utils/gamification';
@@ -1608,7 +1609,7 @@ export default function WorkspaceApp() {
   const [workspace, setWorkspace] = useState<CloudWorkspace | null>(null);
   const [recoveryAttempt, setRecoveryAttempt] = useState(0);
   const [pinnedCloudUrl, setPinnedCloudUrl] = useState<string | null>(() => {
-    try { return localStorage.getItem(ACTIVE_CLOUD_KEY); } catch { return null; }
+    try { return savedAccountUrl(localStorage); } catch { return null; }
   });
   const [restoring, setRestoring] = useState(() => !!pinnedCloudUrl);
   const [restoreError, setRestoreError] = useState('');
@@ -1641,6 +1642,7 @@ export default function WorkspaceApp() {
     const controller = new AbortController();
     const { signal } = controller;
     let restoringProject = false;
+    let retryCount = 0;
     let retryTimer: number | undefined;
     async function restore() {
       if (signal.aborted || restoringProject) return;
@@ -1649,16 +1651,24 @@ export default function WorkspaceApp() {
       try {
         if (!pinnedCloudUrl) return;
         const project = readCloudProjects().find((item) => item.url === pinnedCloudUrl);
-        if (!project) throw new Error('The saved cloud project is unavailable. Select or add the project below.');
+        if (!project) throw new Error('This device is missing its saved account connection. Your local data has been preserved.');
         const next = await openCloudWorkspace(project, { signal });
         if (signal.aborted) return;
-        if (next) setWorkspace(next);
+        if (next) {
+          try { localStorage.setItem(ACTIVE_CLOUD_KEY, next.project.url); } catch { /* The current session is still usable. */ }
+          setWorkspace(next);
+        } else if (!localStorage.getItem(ACTIVE_CLOUD_KEY)) {
+          setPinnedCloudUrl(null);
+        }
         setRestoreError('');
       } catch (error) {
         if (!signal.aborted) {
           const transient = !navigator.onLine || /failed to fetch|network request failed|timeout|timed out/i.test(String(error));
           setRestoreError(transient ? 'Check your internet connection. Levier will try again.' : accountMessage(error, true));
-          if (transient && navigator.onLine) retryTimer = window.setTimeout(restore, 12000);
+          if (transient && navigator.onLine) {
+            retryTimer = window.setTimeout(restore, cloudPollDelay(false, retryCount));
+            retryCount++;
+          }
         }
       } finally {
         restoringProject = false;
@@ -1691,6 +1701,7 @@ export default function WorkspaceApp() {
     try { return { data: loadAppData() }; } catch (error) { return { error }; }
   }, [restoring, workspace, pinnedCloudUrl, recoveryAttempt]);
 
+  // Keep the initial HTML shell visible until React has a screen to show.
   if (restoring) return null;
   if (pinnedCloudUrl && !workspace) return <main className="grid min-h-dvh place-items-center overflow-y-auto bg-serene-bg-light p-4 text-serene-text-primary dark:bg-serene-bg-dark dark:text-serene-text-darkPrimary sm:p-8">
     <div className="w-full max-w-md rounded-2xl border border-serene-border-light bg-white p-6 shadow-sm dark:border-serene-border-dark dark:bg-serene-surface-dark sm:p-8">

@@ -13,5 +13,8 @@ assert.equal(await cloudPlanningCapability(makeClient(() => Response.json(false)
 assert.equal(await cloudPlanningCapability(makeClient(() => Response.json('true'))), false);
 assert.equal(await cloudPlanningCapability(makeClient(() => Response.json(null))), false);
 assert.equal(await cloudPlanningCapability(makeClient(() => Response.json({ message: 'missing' }, { status: 404 }))), false);
-assert.equal(await cloudPlanningCapability(makeClient(() => { throw Error('offline'); })), false);
+await assert.rejects(cloudPlanningCapability(makeClient(() => { throw Error('offline'); })), /network request failed/i);
+for (const status of [429, 503]) {
+  await assert.rejects(cloudPlanningCapability(makeClient(() => Response.json({}, { status }))), /network request failed/i);
+}
 console.log('Cloud capability detection fails closed.');

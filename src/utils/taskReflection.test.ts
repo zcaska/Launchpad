@@ -200,6 +200,17 @@ assert.equal(partialWork.quickNotes[0].partialMinutes, 251, 'all reported time i
 const partialClosed = settlePastDays(partialWork.castleEconomy!, '2026-11-11');
 const partialFinished = { ...partialWork.quickNotes[0], isDone: true, pendingReflection: true, actualMinutes: 270 };
 const tomorrow = new Date(2026, 10, 11, 9);
+const timedTask: QuickNote = { ...task('timed-reward', '2026-11-13T12:00'), priority: 'low', difficulty: 'demanding', durationMinutes: 60 };
+const timedCompletion = transitionTask([timedTask], null, timedTask.id, { kind: 'toggleTask' }, now.getTime(), 60);
+const timedEconomy = settlePastDays(activateEconomy(5000, earningDay), '2026-11-11');
+const restoredCompletion = sanitizeAppData(JSON.parse(JSON.stringify({
+  ...DEFAULT_SEED_DATA, castleEconomy: timedEconomy, quickNotes: timedCompletion.notes,
+})), false);
+assert.equal(restoredCompletion.quickNotes[0].completedAt, now.getTime(), 'completion time survives saving and loading');
+const delayedReward = taskReflection.applyCompletedTaskReflection(restoredCompletion, now, tomorrow, questions, answers);
+assert.equal(delayedReward.castleEconomy?.ledger.at(-1)?.date, '2026-11-11', 'review posts on the open day');
+assert.equal(delayedReward.castleEconomy?.ledger.at(-1)?.amountCents, 1500, 'review keeps the rate from the actual completion time');
+assert.equal(taskReflection.applyCompletedTaskReflection(delayedReward, now, tomorrow, questions, answers), delayedReward);
 const lateCompletion = taskReflection.applyCompletedTaskReflection({ ...partialWork, castleEconomy: partialClosed, quickNotes: [partialFinished] }, now, tomorrow, questions, answers, [{ ...partialFinished, actualMinutes: 251 }]);
 assert.equal(lateCompletion.castleEconomy?.commitments[0].actualValueCents, 6750, 'registration reads the latest actual minutes, which remain available to replacement coverage');
 assert.equal(lateCompletion.castleEconomy?.ledger.at(-1)?.amountCents, 475, 'late completion pays only newly reported work');
@@ -248,7 +259,8 @@ assert.deepEqual(recovered.quickNotes, [future], 'a synced settlement does not d
 assert.deepEqual(recovered.castleEconomy?.ledger.filter(item => item.kind === 'earning').map(item => item.date), ['2026-11-11', '2026-11-11']);
 assert.deepEqual(recovered.castleEconomy?.ledger.slice(0, alreadySettled.castleEconomy.ledger.length), alreadySettled.castleEconomy.ledger);
 assert.deepEqual(recovered.castleEconomy?.commitments.map(item => [item.date, item.completed]), [['2026-11-10', true], ['2026-11-10', true]]);
-assert.equal(recovered.castleEconomy?.ledger.at(-1)?.amountCents, 750);
+assert.equal(recovered.castleEconomy?.ledger.at(-1)?.amountCents, 850, 'older saved work uses the original workday for the deadline bonus');
+assert.equal(recovered.castleEconomy?.ledger.at(-1)?.amountCents, reflected.castleEconomy?.ledger.at(-1)?.amountCents);
 
 const friday = new Date(2026, 10, 13, 9);
 const originalCommitment = commitTask(activateEconomy(5000, earningDay), {

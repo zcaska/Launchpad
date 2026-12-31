@@ -3,6 +3,7 @@ import {
   ArrowUp,
   ArrowDown,
   ArrowRight,
+  CalendarDots,
   CalendarPlus,
   CaretLeft,
   CaretRight,
@@ -12,7 +13,6 @@ import {
   LockOpen,
   Plus,
   SlidersHorizontal,
-  Sparkle,
   X,
   WarningCircle,
   MagnifyingGlass,
@@ -198,9 +198,15 @@ export default function PlanScreen({
     .sort((a, b) => a.order - b.order);
   const days = useMemo(() => periodCapacity(ctx, visible), [ctx, visible]);
   const budget = days.find((d) => d.day === date)!.c;
-  const needed = days.reduce((sum, {day, c}) => day < today ? sum : sum + c.required, 0);
+  const weekStats = view === 'week' ? days.reduce((sum, { day, c }) => {
+    if (day < today) return sum;
+    return {
+      planned: sum.planned + c.planned,
+      dueOutsidePlan: sum.dueOutsidePlan + c.reserved,
+      available: sum.available + c.available,
+    };
+  }, { planned: 0, dueOutsidePlan: 0, available: 0 }) : undefined;
   const month = view === 'month' ? monthSummary(ctx, days) : undefined;
-  const target = days.reduce((sum, {c}) => sum + c.target, 0);
   const needsAttention =
     budget.reserved > 0 ||
     budget.warnings.length > 0 ||
@@ -428,17 +434,16 @@ export default function PlanScreen({
             </button>
             {!!tasks.length && (
               <button
-                className={dirty ? 'plan-soft' : 'plan-primary'}
                 disabled={!future.length}
                 onClick={() => setPanel('auto')}
               >
-                <Sparkle weight="fill" />
-                Auto-plan
+                <CalendarDots aria-hidden="true" />
+                <span>Auto-plan</span>
               </button>
             )}
           </div>
         </header>
-        <nav className="plan-between wb-nav" aria-label={view + ' navigation'}>
+        <nav className="plan-between wb-nav" data-view={view} aria-label={view + ' navigation'}>
           <div className="plan-flex wb-period">
             <button aria-label={'Previous ' + view} onClick={() => navigate(-1)}>
               <CaretLeft />
@@ -455,10 +460,14 @@ export default function PlanScreen({
             <span>Pending <b>{minutes(month.pending)}</b></span>
             <span title="Remaining working hours after fixed commitments and availability limits">Available <b>{minutes(month.available)}</b></span>
           </div> : future.length > 0 && (
-            <div className="wb-total" data-over={needed > target}>
-              <span>Needed <b>{minutes(needed)}</b></span>
-              <span>Target <b>{minutes(target)}</b></span>
-              {view === 'day' && <span>Available <b>{minutes(budget.available)}</b></span>}
+            weekStats ? <div className="wb-total" aria-label="Remaining week">
+              <span>Planned <b>{minutes(weekStats.planned)}</b></span>
+              <span>Due outside plan <b>{minutes(weekStats.dueOutsidePlan)}</b></span>
+              <span>Available <b>{minutes(weekStats.available)}</b></span>
+            </div> : <div className="wb-total" aria-label="Day workload" data-over={budget.required > budget.target}>
+              <span>Needed <b>{minutes(budget.required)}</b></span>
+              <span>Target <b>{minutes(budget.target)}</b></span>
+              <span>Available <b>{minutes(budget.available)}</b></span>
             </div>
           )}
         </nav>

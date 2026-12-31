@@ -52,6 +52,16 @@ assert.deepEqual(
   [240, 120, 120, 96],
 );
 assert.equal(suggest(context(four), '2026-12-30')[0].task.id, 'proposal');
+
+// An unplaced deadline already counts towards demand. Suggesting it at capacity
+// must not count its estimate twice; increasing that estimate blocks all fits.
+for (const duration of [120, 121]) {
+  const day = '2026-12-30';
+  const ctx = context([task('reserved', { deadline: day, durationMinutes: duration }), task('extra')]);
+  ctx.plan.buffer = 0;
+  assert.deepEqual(suggest(ctx, day).map(({ task, fits }) => [task.id, fits]),
+    [['reserved', duration === 120], ['extra', false]]);
+}
 assert.equal(
   distribute(
     context(four),
