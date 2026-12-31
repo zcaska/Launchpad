@@ -24,6 +24,7 @@ import {
 import { loadAppData, saveAppDataWithLock, saveAppDataDebounced, flushAppDataSaveWithLock, preserveAppDataOnLeave, exportDataAsJson, importDataFromJson, clearAllLocalData, clearAllLocalDataWithLock, removeRetiredIntegrationCredentials, StorageRecoveryError, getBackupStatus, subscribeBackupStatus, getPrimarySaveStatus, subscribePrimarySaveStatus } from './utils/storage';
 import { WorkspaceRecoveryNotice } from './components/Modals/WorkspaceRecoveryNotice';
 import { ACTIVE_CLOUD_KEY, stripSyncedSnapshot, openCloudWorkspace, readCloudProjects, type CloudWorkspace } from './services/cloudWorkspace';
+import { accountMessage, syncAttentionMessage } from './services/accountMessages';
 import { useCloudSync } from './services/useCloudSync';
 import { formatDateKey } from './utils/gamification';
 import { balanceCents, commitOpenTask, hasLedgerEntry, offerMission, partialProgressLedgerId, previewOpenCommitment, pruneLedger, settlePastDays } from './utils/castleEconomy';
@@ -1081,7 +1082,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       )}
       {workspace && !startupReconciled && !cloudSync.attention && <p role="status" className="text-center text-xs py-1">Showing saved tasks. Checking for changes…</p>}
       {workspace && cloudSync.attention && (
-        <p role="status" className="shrink-0 border-b border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm">{cloudSync.attention}</p>
+        <p role="status" className="shrink-0 border-b border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm">{syncAttentionMessage(cloudSync.attention)}</p>
       )}
       {!workspace && primarySaveStatus === 'failed' && (
         <p role="alert" className="shrink-0 border-b border-rose-300 bg-rose-50 px-4 py-2 text-sm text-rose-950">
@@ -1652,13 +1653,11 @@ export default function WorkspaceApp() {
         const next = await openCloudWorkspace(project, { signal });
         if (signal.aborted) return;
         if (next) setWorkspace(next);
-        setRestoreError(next ? '' : 'Sign in to reopen your cloud workspace.');
+        setRestoreError('');
       } catch (error) {
         if (!signal.aborted) {
           const transient = !navigator.onLine || /failed to fetch|network request failed|timeout|timed out/i.test(String(error));
-          setRestoreError(transient
-            ? 'Cloud connection unavailable. Levier will retry when this device reconnects.'
-            : error instanceof Error ? error.message : 'Could not open the cloud workspace. Try resuming your session.');
+          setRestoreError(transient ? 'Check your internet connection. Levier will try again.' : accountMessage(error, true));
           if (transient && navigator.onLine) retryTimer = window.setTimeout(restore, 12000);
         }
       } finally {
@@ -1693,11 +1692,12 @@ export default function WorkspaceApp() {
   }, [restoring, workspace, pinnedCloudUrl, recoveryAttempt]);
 
   if (restoring) return null;
-  if (pinnedCloudUrl && !workspace) return <main className="min-h-screen overflow-y-auto bg-stone-50 p-4 text-stone-900 dark:bg-stone-950 dark:text-stone-100 sm:p-8">
-    <div className="mx-auto max-w-3xl rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-800 dark:bg-stone-900">
-      <h1 className="mb-4 text-xl font-semibold">Reconnect your cloud workspace</h1>
+  if (pinnedCloudUrl && !workspace) return <main className="grid min-h-dvh place-items-center overflow-y-auto bg-serene-bg-light p-4 text-serene-text-primary dark:bg-serene-bg-dark dark:text-serene-text-darkPrimary sm:p-8">
+    <div className="w-full max-w-md rounded-2xl border border-serene-border-light bg-white p-6 shadow-sm dark:border-serene-border-dark dark:bg-serene-surface-dark sm:p-8">
+      <h1 id="levier-sign-in-title" className="mb-2 text-2xl font-semibold">Sign in to Levier</h1>
+      <p className="mb-5 text-sm">Reconnect to see your tasks and plans.</p>
       {restoreError && <p role="status" className="mb-4 text-sm">{restoreError}</p>}
-      <Suspense fallback={<ViewPlaceholder label="connection settings" layout="stack" />}><CloudWorkspaceSettings key={pinnedCloudUrl} workspace={null} onSwitch={switchWorkspace} initialProjectUrl={pinnedCloudUrl} onCloudPending={markCloudPending} /></Suspense>
+      <Suspense fallback={<ViewPlaceholder label="sign-in form" layout="stack" />}><CloudWorkspaceSettings key={pinnedCloudUrl} workspace={null} onSwitch={switchWorkspace} initialProjectUrl={pinnedCloudUrl} onCloudPending={markCloudPending} /></Suspense>
     </div>
   </main>;
   if (localLoad && 'error' in localLoad) return <Suspense fallback={<ViewPlaceholder label="recovery" layout="stack" />}><StorageRecovery hasRollingBackup={localLoad.error instanceof StorageRecoveryError && !!localLoad.error.backup} onRecovered={() => setRecoveryAttempt(value => value + 1)} /></Suspense>;

@@ -1,10 +1,11 @@
 /// <reference types="vite/client" />
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import {
-  CLOUD_PROJECTS_KEY, DEFAULT_CLOUD_PROJECT, getCloudClient, openCloudWorkspace, readCloudProjects,
-  validateCloudProject, type CloudWorkspace,
+  DEFAULT_CLOUD_PROJECT, getCloudClient, openCloudWorkspace, readCloudProjects,
+  type CloudWorkspace,
 } from '../../services/cloudWorkspace';
 import type { useCloudSync } from '../../services/useCloudSync';
+import { accountMessage, syncAttentionMessage } from '../../services/accountMessages';
 import { flushAppDataSaveWithLock } from '../../utils/storage';
 
 const field = 'w-full rounded-lg border border-stone-300 bg-transparent px-3 py-2 text-sm dark:border-stone-700';
@@ -19,41 +20,18 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, beforeAction, sync
   initialProjectUrl?: string;
   onCloudPending?: (projectUrl: string) => void;
 }) {
-  const [projects, setProjects] = useState(readCloudProjects);
-  const [selected, setSelected] = useState(workspace?.project.url ?? initialProjectUrl ?? DEFAULT_CLOUD_PROJECT.url);
-  const [projectForm, setProjectForm] = useState<'add' | 'edit' | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const project = projects.find((item) => item.url === selected) ?? DEFAULT_CLOUD_PROJECT;
-  const canCreateAccount = project.url !== DEFAULT_CLOUD_PROJECT.url
-    || import.meta.env?.VITE_LAUNCHPAD_CLOUD_SIGNUP === 'true';
+  const project = workspace?.project ?? (initialProjectUrl
+    ? readCloudProjects().find(item => item.url === initialProjectUrl)
+    : DEFAULT_CLOUD_PROJECT);
+  const canCreateAccount = !initialProjectUrl && project?.url === DEFAULT_CLOUD_PROJECT.url
+    && import.meta.env?.VITE_LAUNCHPAD_CLOUD_SIGNUP === 'true';
 
-  const addProject = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    try {
-      const next = validateCloudProject(String(values.get('name')), String(values.get('url')), String(values.get('key')));
-      const editing = projectForm === 'edit';
-      if (projects.some((item) => item.url === next.url && (!editing || item.url !== project.url))) {
-        throw new Error('This project is already configured.');
-      }
-      const updated = editing
-        ? projects.map((item) => item.url === project.url ? next : item)
-        : [...projects, next];
-      localStorage.setItem(CLOUD_PROJECTS_KEY, JSON.stringify(updated.slice(1)));
-      setProjects(updated);
-      setSelected(next.url);
-      setProjectForm(null);
-      setMessage(editing ? 'Project connection updated.' : 'Project added. Install the LaunchPAD migration there before opening its workspace.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not save this project.');
-    }
-  };
-
-  const connect = async (action: 'resume' | 'sign-in' | 'sign-up') => {
-    if (action === 'sign-up' && !canCreateAccount) return;
+  const connect = async (action: 'sign-in' | 'sign-up') => {
+    if (!project || (action === 'sign-up' && !canCreateAccount)) return;
     const importGuest = !workspace && !initialProjectUrl;
     setBusy(true);
     setMessage('');
@@ -72,34 +50,39 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, beforeAction, sync
           return;
         }
         authenticated = true;
-      } else if (action === 'sign-in') {
+      } else {
         const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
         authenticated = true;
-      } else {
-        const { data, error } = await client.auth.getSession();
-        if (error) throw error;
-        authenticated = Boolean(data.session);
       }
       const next = await openCloudWorkspace(project, { importGuest });
       if (!next) {
         if (authenticated) onCloudPending?.(project.url);
         setMessage(authenticated
           ? 'Signed in, but this browser could not restore the session. Check that site storage is enabled and try again.'
-          : 'Sign in to this Supabase project first.');
+          : 'Sign in to your account.');
         return;
       }
       setPassword('');
       onSwitch(next);
     } catch (error) {
-      const detail = error instanceof Error ? error.message : 'Please try again.';
-      const stage = authenticated ? 'Signed in, but the workspace could not be opened'
-        : action === 'resume' ? 'Could not resume the workspace'
-        : action === 'sign-up' ? 'Account creation failed' : 'Sign-in failed';
-      setMessage(/failed to fetch|network request failed/i.test(detail)
-        ? `${stage}: this device could not reach the cloud service. Check its internet connection and try again.`
-        : `${stage}: ${detail}`);
+      setMessage(accountMessage(error, authenticated));
       if (authenticated && !workspace) onCloudPending?.(project.url);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resume = async () => {
+    if (!project) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const next = await openCloudWorkspace(project);
+      if (next) onSwitch(next);
+      else setMessage('Sign in to continue.');
+    } catch (error) {
+      setMessage(accountMessage(error, true));
     } finally {
       setBusy(false);
     }
@@ -113,7 +96,7 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, beforeAction, sync
       if (error) throw error;
       onSwitch(null);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to sign out.');
+      setMessage('Levier couldn’t sign you out. Try again.');
     } finally {
       setBusy(false);
     }
@@ -125,47 +108,21 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, beforeAction, sync
   };
 
   return (
-    <section aria-labelledby="cloud-sync-title" className="space-y-3 rounded-xl border border-stone-300 p-4 dark:border-stone-700">
-      <h3 id="cloud-sync-title" className="font-bold">Supabase cloud workspaces</h3>
-      <p className="text-sm">Open the same project with the same account on each device to sync tasks, settings, castle state, purchases, ledger, and growth progress. {workspace && (workspace.planningReady ? 'Finalized plans and energy check-ins also sync. ' : 'Plan sync is unavailable. Energy check-ins stay on this device. ')}Plan drafts, OpenRouter credentials and scratchpad stay on this device.</p>
-      {message && (projectForm || workspace?.project.url === project.url) && <p role="alert" className="break-words rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm">{message}</p>}
+    <section aria-labelledby={initialProjectUrl ? 'levier-sign-in-title' : 'cloud-sync-title'} className={initialProjectUrl ? 'space-y-3' : 'space-y-3 rounded-xl border border-stone-300 p-4 dark:border-stone-700'}>
+      {!initialProjectUrl && <h3 id="cloud-sync-title" className="font-bold">Account</h3>}
+      {!project && <p role="status" className="text-sm">This device can’t reconnect to your saved account. Try opening Levier on a device where you’re already signed in.</p>}
+      {workspace && message && <p role="alert">{message}</p>}
       {workspace && sync && (
         <div className="space-y-2 rounded-lg bg-teal-500/10 p-3 text-sm">
-          <p className="break-words font-semibold">{workspace.project.name} · {workspace.email}</p>
-          <p role="status">{sync.attention ?? sync.status}</p>
+          <p className="break-words font-semibold">{workspace.email}</p>
+          <p role="status">{sync.attention ? syncAttentionMessage(sync.attention) : sync.status}</p>
           <div className="flex flex-wrap gap-2">
             <button className={button} type="button" onClick={() => void sync.sync()}>Sync now</button>
             <button className={button} type="button" onClick={() => runBeforeAction(() => { void signOut(); })} disabled={busy}>Sign out of this device</button>
           </div>
         </div>
       )}
-      <label className="block space-y-1 text-sm">
-        <span>Supabase project</span>
-        <select className={field} disabled={busy || Boolean(projectForm)} value={selected} onChange={(event) => {
-          setSelected(event.target.value);
-          setPassword('');
-          setMessage('');
-        }}>
-          {projects.map((item) => <option key={item.url} value={item.url}>{item.name}</option>)}
-        </select>
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <button className={button} type="button" disabled={busy} onClick={() => setProjectForm(projectForm ? null : 'add')} aria-expanded={Boolean(projectForm)}>
-          {projectForm ? 'Cancel project setup' : 'Add another project'}
-        </button>
-        {!projectForm && project.url !== DEFAULT_CLOUD_PROJECT.url && project.url !== workspace?.project.url && (
-          <button className={button} type="button" disabled={busy} onClick={() => setProjectForm('edit')}>Edit project connection</button>
-        )}
-      </div>
-      {projectForm && (
-        <form className="grid gap-2" onSubmit={addProject}>
-          <label>Project name<input className={field} name="name" defaultValue={projectForm === 'edit' ? project.name : ''} required /></label>
-          <label>Project URL<input className={field} name="url" type="url" defaultValue={projectForm === 'edit' ? project.url : ''} placeholder="https://project-ref.supabase.co" required /></label>
-          <label>Publishable API key<input className={field} name="key" defaultValue={projectForm === 'edit' ? project.key : ''} placeholder="sb_publishable_…" required /></label>
-          <button className={primary} type="submit">Save project</button>
-        </form>
-      )}
-      {!projectForm && workspace?.project.url !== project.url && (
+      {!workspace && project && (
         <form className="grid gap-2" onSubmit={(event) => {
           event.preventDefault();
           runBeforeAction(() => { void connect('sign-in'); });
@@ -176,13 +133,12 @@ export function CloudWorkspaceSettings({ workspace, onSwitch, beforeAction, sync
           {message && <p role="alert" className="break-words rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm">{message}</p>}
           <div className="flex flex-wrap gap-2">
             <button className={primary} type="submit" disabled={busy}>{busy ? 'Connecting…' : 'Sign in'}</button>
+            {initialProjectUrl && <button className={button} type="button" onClick={() => void resume()} disabled={busy}>Try reconnecting</button>}
             {canCreateAccount && <button className={button} type="button" disabled={busy} onClick={(event) => {
               if (!event.currentTarget.form?.reportValidity()) return;
               runBeforeAction(() => { void connect('sign-up'); });
             }}>Create account</button>}
-            <button className={button} type="button" disabled={busy} onClick={() => runBeforeAction(() => { void connect('resume'); })}>Resume saved session</button>
           </div>
-          {!canCreateAccount && <p className="text-sm">New accounts are currently closed for the shared project. Use Levier on this device or connect your own project.</p>}
         </form>
       )}
     </section>
