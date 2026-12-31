@@ -105,3 +105,24 @@
 .launchpad-header-inner button > svg { width:24px; height:24px; flex-shrink:0; }
 .launchpad-header-inner .launchpad-new-task { font-size:1rem; }
 @media (max-width:359px) { .launchpad-shell .launchpad-wordmark { font-size:1.125rem; } }
+
+@media (max-width:767px) {
+  .launchpad-shell .launchpad-wordmark { font-size:1rem; }
+  .launchpad-header-inner .levier-brand-mark,
+  .launchpad-header-inner .levier-brand-mark svg { width:26px; height:26px; }
+  .launchpad-header-inner .levier-shortcuts button > svg { width:19px; height:19px; }
+}
+/* Rotate the full radar formation so each marker keeps its spacing and heading. */
+.radar-orbit {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+.radar-orbit-marker:is(:hover, :focus-visible) > path {
+  stroke: var(--lp-ink);
+  stroke-width: 1.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .radar-orbit { animation: radar-revolution 72s linear infinite; }
+  .radar-orbit:is(:hover, :focus-within) { animation-play-state: paused; }
+}
+@keyframes radar-revolution { to { transform: rotate(1turn); } }

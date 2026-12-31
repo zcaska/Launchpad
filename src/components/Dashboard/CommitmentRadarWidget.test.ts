@@ -5,6 +5,7 @@ import {
   CommitmentRadarWidgetProps,
   formatTaskCountdown,
   PRIORITY_RING_COLOR_MAP,
+  radarOrbitMarkers,
   TIER_PRESENTATION_MAP,
 } from './CommitmentRadarWidget';
 import { QuickNote } from '../../types';
@@ -231,6 +232,13 @@ const renderTasks: QuickNote[] = Array.from({ length: 12 }, (_, index) => ({
   deadline: '12:30',
 }));
 const RealDate = Date;
+const denseTasks = Array.from({ length: 128 }, (_, index) => ({
+  ...renderTasks[0], id: `dense-${index}`, deadline: index % 2 ? '11:45' : '12:30',
+}));
+const markers = radarOrbitMarkers(projectTasksToRadarCoordinates(denseTasks, { referenceDate: renderDate }));
+assert(markers.every((marker, index) => markers.slice(index + 1).every((other) =>
+  Math.hypot(marker.x - other.x, marker.y - other.y) > 14 * (marker.scale + other.scale),
+)), 'Dense markers have space between their outlines throughout the shared rotation');
 const setHours = RealDate.prototype.setHours;
 let deadlineParses = 0;
 let markup: string;
@@ -247,11 +255,14 @@ try {
   };
   markup = renderToStaticMarkup(createElement(CommitmentRadarWidget, { ...validProps, tasks: renderTasks }));
   RealDate.prototype.setHours = setHours;
+  const empty = renderToStaticMarkup(createElement(CommitmentRadarWidget, { ...validProps, tasks: [] }));
+  assert(empty.includes('class="radar-orbit"') && !empty.includes('radar-orbit-marker'), 'Empty periods keep the radar without fabricated markers');
   for (const [todayBufferMinutes, expected] of [[-30, '30m over budget'], [0, 'On track']] as const) {
     const status = renderToStaticMarkup(createElement(CommitmentRadarWidget, {
       ...validProps, tasks: renderTasks.slice(0, 1), todayBufferMinutes,
     }));
     assert(status.includes(expected), `Single task with ${todayBufferMinutes}m left shows ${expected}`);
+    assert(status.includes('radar-orbit-marker') && !status.includes('radar-node-label'), 'Single tasks render a marker without a callout box');
   }
 
   // 10. Longer Radar periods compare against the matching period budget.
@@ -320,7 +331,7 @@ for (const task of renderTasks) {
   assert(markup.includes(`aria-label="${task.text}: 30m left; Due within 24 hours deadline; medium priority"`), `Radar announces deadline and priority for ${task.text}`);
 }
 assert(markup.includes('>30m left</span>'), 'Mobile summary shows the countdown');
-assert(!markup.includes('radar-node-label'), 'Mobile hides callout boxes when more than 2 tasks are plotted');
+assert(!markup.includes('radar-node-label'), 'The radar renders without callout boxes when many tasks are plotted');
 assert(markup.includes('12 tasks due within 24 hours.'), 'Status reports all 12 due-soon tasks');
 assert(/>Critical<\/div><div[^>]*>12<span[^>]*>[^]*?tasks<\/span>/.test(markup), 'Timeline shows the critical tier total');
 assert(deadlineParses <= 24, `Radar parses 12 deadlines at most 24 times (observed ${deadlineParses})`);

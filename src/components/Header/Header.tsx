@@ -67,7 +67,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
           {/* Logo and brand */}
           <GuideTarget id="header.brand" hoverLabel="Focus Hub" className="min-w-0">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 cursor-default">
-              <div className="hidden min-[360px]:flex w-8 h-8 sm:w-9 sm:h-9 items-center justify-center shrink-0 transition-transform hover:scale-105">
+              <div className="levier-brand-mark hidden min-[360px]:flex w-8 h-8 sm:w-9 sm:h-9 items-center justify-center shrink-0 transition-transform hover:scale-105">
                 <LevierMark className="w-8 h-8 sm:w-9 sm:h-9" />
               </div>
               <div className="min-w-0 flex items-center gap-2">

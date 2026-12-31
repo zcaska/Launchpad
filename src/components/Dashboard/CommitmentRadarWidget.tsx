@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Plus,
   Target,
@@ -9,14 +9,9 @@ import {
   Compass,
   List,
   Clock,
-  ArrowSquareOut as ExternalLink,
-  LinkSimple as Link2,
-  Check,
-  X
 } from '@phosphor-icons/react';
 import { QuickNote, TaskPriority } from '../../types';
 import { defaultPeriodRange, getTaskPeriod, tasksInPeriod } from '../../utils/taskPeriod';
-import { parseDeadline } from '../../utils/taskDeadline';
 import { rangeBudget } from '../../utils/planning/rules';
 import type { Context } from '../../utils/planning/types';
 import { calculateTaskLoad, formatMinutesToHours } from '../../utils/timeBudget';
@@ -115,12 +110,23 @@ function getPriorityRingColor(priority?: TaskPriority) {
   return PRIORITY_RING_COLOR_MAP[priority ?? 'medium'];
 }
 
-/**
- * Truncates task titles gracefully for SVG node callout labels.
- */
-function truncateText(str: string, maxLength: number = 16): string {
-  if (!str) return '';
-  return str.length > maxLength ? `${str.slice(0, maxLength - 1)}…` : str;
+const orbitScale = 0.9;
+const markerPath = 'M -2.6 -9 Q 0 -13 2.6 -9 L 9 3 Q 13 10 6.5 10 H -6.5 Q -13 10 -9 3 Z';
+
+export function radarOrbitMarkers(nodes: RadarProjectedNode[]) {
+  const markers = nodes.map((node) => ({
+    node,
+    x: RADAR_VIEWBOX.centerX + orbitScale * node.radius * Math.cos(node.angleRadians),
+    y: RADAR_VIEWBOX.centerY + orbitScale * node.radius * Math.sin(node.angleRadians),
+  }));
+  return markers.map((marker) => {
+    let clearance = 32;
+    for (const other of markers) {
+      if (other !== marker) clearance = Math.min(clearance, Math.hypot(marker.x - other.x, marker.y - other.y));
+    }
+    // Both shapes fit inside disjoint circles even when focus adds an outline.
+    return { ...marker, clearance, scale: clearance / 32 };
+  });
 }
 
 export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React.memo(({
@@ -137,55 +143,11 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
 }) => {
   const [viewMode, setViewMode] = useState<RadarViewMode>('radar');
   const [period, setPeriod] = useState<RadarPeriod>(initialPeriod);
-  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [selectedLegendTier, setSelectedLegendTier] = useState<UrgencyTier | null>(null);
   const [showHeaderTooltip, setShowHeaderTooltip] = useState(false);
   const [showCenterCaptionTooltip, setShowCenterCaptionTooltip] = useState(false);
   // Legend starts collapsed so it never covers the radar; opened on demand.
   const [isLegendOpen, setIsLegendOpen] = useState(false);
-  const [hoveredTaskId, setHoveredTaskId] = useState<string | null>(null);
-  const [focusedTaskId, setFocusedTaskId] = useState<string | null>(null);
-  const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearHoverTimeout = () => {
-    if (hoverTimeoutRef.current) {
-      clearTimeout(hoverTimeoutRef.current);
-      hoverTimeoutRef.current = null;
-    }
-  };
-
-  const handleTaskMouseEnter = (taskId: string) => {
-    clearHoverTimeout();
-    setHoveredTaskId(taskId);
-    setActiveTaskId(taskId);
-  };
-
-  const handleTaskMouseLeave = () => {
-    clearHoverTimeout();
-    hoverTimeoutRef.current = setTimeout(() => {
-      setHoveredTaskId(null);
-      setActiveTaskId(null);
-    }, 250);
-  };
-
-  const handleCardMouseEnter = () => {
-    clearHoverTimeout();
-  };
-
-  const handleCardMouseLeave = () => {
-    clearHoverTimeout();
-    hoverTimeoutRef.current = setTimeout(() => {
-      setHoveredTaskId(null);
-      setActiveTaskId(null);
-    }, 200);
-  };
-
-  useEffect(() => {
-    return () => {
-      clearHoverTimeout();
-    };
-  }, []);
-
   const [now, setNow] = useState<Date>(() => new Date());
 
   // 60-second heartbeat ticker to keep countdown labels live
@@ -201,18 +163,6 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
     const range = defaultPeriodRange(period, now, schedule?.endHour);
     return tasksInPeriod(tasks, period, now, range, schedule?.endHour).filter((t) => !t.isDone);
   }, [tasks, period, now, schedule?.endHour]);
-
-  const nextTask = useMemo(() => {
-    // The next deadline is only displayed in the empty radar.
-    if (pendingTasks.length) return null;
-    let nearest: { task: QuickNote; due: Date } | null = null;
-    for (const task of tasks) {
-      if (task.isDone) continue;
-      const due = parseDeadline(task.deadline, now);
-      if (due && due > now && (!nearest || due < nearest.due)) nearest = { task, due };
-    }
-    return nearest;
-  }, [tasks, now, pendingTasks.length]);
 
   // 2. Project tasks onto Concentric Radar coordinates
   const projectedNodes = useMemo<RadarProjectedNode[]>(() => {
@@ -342,63 +292,20 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
     return projectedNodes.filter((n) => n.tier === selectedLegendTier);
   }, [projectedNodes, selectedLegendTier]);
 
-  // Stable nodes list: keep deterministic order so hover does not cause DOM reordering or jitter
-  const sortedNodes = visibleNodes;
-  const isDenseRadar = sortedNodes.length > 6;
-
-  function getCalloutBox(node: RadarProjectedNode, width: number, height: number, gap = 12) {
-    const isRightHalf = node.x >= RADAR_VIEWBOX.centerX;
-    const x = isRightHalf
-      ? Math.min(node.x + gap, RADAR_VIEWBOX.width - width - 8)
-      : Math.max(node.x - width - gap, 8);
-    const y = Math.max(16, Math.min(node.y - height / 2, RADAR_VIEWBOX.height - height - 20));
-    return { x, y, width, height, isRightHalf };
-  }
-
-  // Sparse callouts leave room for the markers. Every title is also in the mobile summary.
-  // When > 2 tasks are on the radar, show all tasks as dots on mobile for visual symmetry.
-  const callouts = useMemo(() => {
-    const showMobileCallouts = sortedNodes.length <= 2;
-    const placed: { x: number; y: number; width: number; height: number }[] = [];
-    return sortedNodes.map((node) => {
-      if (!showMobileCallouts) {
-        return { desktop: getCalloutBox(node, 108, 32), mobile: null };
-      }
-      const mobile = getCalloutBox(node, 152, 48, node.nodeSize + 6);
-      const { x, y, width, height } = mobile;
-      const overlapsMarker = sortedNodes.some((other) => {
-        const radius = other.nodeSize + 4;
-        return x < other.x + radius && x + width > other.x - radius &&
-          y < other.y + radius && y + height > other.y - radius;
-      });
-      const overlapsLabel = placed.some((other) =>
-        x < other.x + other.width + 4 && x + width + 4 > other.x &&
-        y < other.y + other.height + 4 && y + height + 4 > other.y,
-      );
-      const fitsMobile = !overlapsMarker && !overlapsLabel;
-      if (fitsMobile) placed.push({ x, y, width, height });
-      return { desktop: getCalloutBox(node, 108, 32), mobile: fitsMobile ? mobile : null };
-    });
-  }, [sortedNodes]);
+  const orbitMarkers = useMemo(() => radarOrbitMarkers(visibleNodes), [visibleNodes]);
 
   function openTask(id: string, trigger: HTMLButtonElement | SVGGElement) {
-    setActiveTaskId(id);
     onPreviewTask?.(id, trigger);
     onSelectTask?.(id);
   }
 
-  const activeNode = useMemo(() => {
-    if (!hoveredTaskId) return null;
-    return sortedNodes.find((n) => n.task.id === hoveredTaskId) || null;
-  }, [sortedNodes, hoveredTaskId]);
-
   return (
     <>
       <div
-        className={`commitment-radar ${viewMode === 'radar' && pendingTasks.length > 0 ? 'commitment-radar--scenic' : ''} @container w-full h-full bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl p-4 sm:p-5 shadow-subtle hover:shadow-card transition-all flex flex-col ${pendingTasks.length > 0 ? 'justify-between' : ''} select-none ${className}`}
+        className={`commitment-radar ${viewMode === 'radar' ? 'commitment-radar--scenic' : ''} @container w-full h-full bg-white dark:bg-serene-surface-dark border border-serene-border-light dark:border-serene-border-dark rounded-2xl p-4 sm:p-5 shadow-subtle hover:shadow-card transition-all flex flex-col ${pendingTasks.length > 0 ? 'justify-between' : ''} select-none ${className}`}
         data-testid="commitment-radar-widget"
       >
-      {viewMode === 'radar' && pendingTasks.length > 0 && (
+      {viewMode === 'radar' && (
         <div className="radar-landscape" aria-hidden="true">
           <svg viewBox="0 0 1000 300" preserveAspectRatio="none">
             <circle cx="820" cy="175" r="65" fill="#fed7aa" opacity=".12" />
@@ -457,8 +364,6 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
             onChange={(event) => {
               setPeriod(event.target.value as RadarPeriod);
               setSelectedLegendTier(null);
-              setActiveTaskId(null);
-              setHoveredTaskId(null);
             }}
             className="min-h-[44px] sm:min-h-[32px] rounded-lg border border-serene-border-light bg-serene-surfaceAlt-light px-2 text-xs text-serene-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-serene-primary dark:border-serene-border-dark dark:bg-serene-surfaceAlt-dark dark:text-serene-text-darkPrimary">
             {(['Today', 'Weekly', 'Monthly', 'All time'] as RadarPeriod[]).map((value) => <option key={value}>{value}</option>)}
@@ -503,27 +408,6 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       {/* ===================================================================== */}
       {/* 2. MAIN BODY + FOOTER (side-by-side on desktop radar view)            */}
       {/* ===================================================================== */}
-      {pendingTasks.length === 0 ? (
-        <section aria-label="Empty commitment radar" className="flex flex-col gap-3 py-3 sm:py-4">
-          <div className="flex items-start gap-2.5">
-            <Leaf size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-serene-text-primary dark:text-serene-text-darkPrimary">No deadlines</p>
-              <p className="text-xs text-serene-text-muted dark:text-serene-text-darkMuted">No pending tasks in this period.</p>
-            </div>
-          </div>
-          {nextTask && (
-            <div className="min-w-0 rounded-xl border border-serene-border-light dark:border-serene-border-dark px-3 py-2">
-              <p className="text-[0.625rem] font-semibold uppercase tracking-wider text-serene-text-muted dark:text-serene-text-darkMuted">Next deadline</p>
-              <button type="button" onClick={(event) => openTask(nextTask.task.id, event.currentTarget)}
-                className="mt-1 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left text-xs text-serene-text-primary dark:text-serene-text-darkPrimary hover:text-serene-primary dark:hover:text-serene-primary-dark">
-                <span className="min-w-0 break-words font-semibold">{nextTask.task.text}</span>
-                <time dateTime={nextTask.due.toISOString()} className="text-serene-text-muted dark:text-serene-text-darkMuted">{nextTask.due.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time>
-              </button>
-            </div>
-          )}
-        </section>
-      ) : (<>
       <div className={viewMode === 'radar' ? 'radar-scene-body flex-1 flex flex-col md:grid md:grid-cols-[minmax(0,440px)_minmax(0,1fr)] md:items-center md:gap-6 min-w-0' : 'flex-1 flex flex-col min-w-0'}>
       {viewMode === 'radar' ? (
           <div className="radar-chart relative w-full flex-1 flex flex-col justify-center items-center md:items-start my-0 min-h-[290px] overflow-visible">
@@ -811,7 +695,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                     key={ring.tier}
                     cx={RADAR_VIEWBOX.centerX}
                     cy={RADAR_VIEWBOX.centerY}
-                    r={ring.baseRadius}
+                    r={ring.baseRadius * orbitScale}
                     fill={ring.fillColor || 'none'}
                     stroke={ring.strokeColor || urgencyToken.radarRing}
                     strokeWidth={ring.strokeWidth}
@@ -821,6 +705,7 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
                 );
               })}
 
+              {tierCounts.overdue > 0 ? <>
               {/* Coral Center Aura Glow */}
               <circle
                 cx={RADAR_VIEWBOX.centerX}
@@ -854,299 +739,41 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
               >
                 !
               </text>
+              </> : <circle cx={RADAR_VIEWBOX.centerX} cy={RADAR_VIEWBOX.centerY} r={3} fill="currentColor" opacity=".45" />}
             </g>
 
             {/* =============================================================== */}
-            {/* 2C. DYNAMIC TASK MARKER DOTS & CALLOUT LABELS                   */}
-            {/* =============================================================== */}
-            <g className="radar-nodes">
-              {sortedNodes.map((node, index) => {
-                const tierMeta = TIER_PRESENTATION_MAP[node.tier] || TIER_PRESENTATION_MAP.no_deadline;
-                const countdown = formatUrgencyCountdown(node.urgency);
-                const isFocused = focusedTaskId === node.task.id;
-                const isActive = activeTaskId === node.task.id || isFocused;
-                const showCallout = !isDenseRadar;
+            {/* One rotating group preserves the distance between every pair of markers. */}
+            <g className="radar-orbit">
+              {orbitMarkers.map(({ node, x, y, scale, clearance }) => {
+                const tier = TIER_PRESENTATION_MAP[node.tier];
                 const priority = node.task.priority ?? 'medium';
-                const priorityRingColor = getPriorityRingColor(priority);
-
-                const { desktop, mobile } = callouts[index];
-                const { x: labelX, y: labelY, width: boxWidth, height: boxHeight, isRightHalf } = desktop;
-
+                const countdown = formatUrgencyCountdown(node.urgency);
+                const label = `${node.task.text}: ${countdown}; ${tier.legendLabel} deadline; ${priority} priority`;
                 return (
                   <g
                     key={node.task.id}
-                    className="cursor-pointer group"
+                    className="radar-orbit-marker cursor-pointer"
+                    transform={`translate(${x} ${y}) rotate(${node.angleDegrees - 90})`}
                     onClick={(event) => openTask(node.task.id, event.currentTarget)}
-                    onMouseEnter={() => handleTaskMouseEnter(node.task.id)}
-                    onMouseLeave={handleTaskMouseLeave}
-                    onFocus={() => {
-                      clearHoverTimeout();
-                      setFocusedTaskId(node.task.id);
-                    }}
-                    onBlur={() => {
-                      setFocusedTaskId((current) => current === node.task.id ? null : current);
-                    }}
                     tabIndex={0}
                     role="button"
-                    aria-label={`${node.task.text}: ${countdown}; ${tierMeta.legendLabel} deadline; ${priority} priority`}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openTask(node.task.id, e.currentTarget);
+                    aria-label={label}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        openTask(node.task.id, event.currentTarget);
                       }
                     }}
                   >
-                    {/* Seamless hover hit area bridging dot and pill to prevent dead-zones */}
-                    {showCallout && (
-                      <path
-                        d={`M ${node.x} ${node.y} L ${labelX + (isRightHalf ? 0 : boxWidth)} ${labelY + boxHeight / 2}`}
-                        stroke="transparent"
-                        strokeWidth="28"
-                        strokeLinecap="round"
-                        className="hidden cursor-pointer md:block"
-                      />
-                    )}
-
-                    {/* Generous invisible hit target circle ensuring stable hover boundary */}
-                    <circle
-                      cx={node.x}
-                      cy={node.y}
-                      r={node.nodeSize + 8}
-                      fill="transparent"
-                      className="cursor-pointer"
-                    />
-
-                    {/* Center Marker Dot (color = priority, orbit position = deadline) */}
-                    <circle
-                      cx={node.x}
-                      cy={node.y}
-                      r={isActive ? node.nodeSize + 2 : node.nodeSize}
-                      fill={priorityRingColor}
-                      className="drop-shadow-sm transition-transform duration-200 pointer-events-none"
-                    />
-
-                    {!isDenseRadar && mobile && (
-                      <foreignObject x={mobile.x} y={mobile.y} width={mobile.width} height={mobile.height} className="md:hidden">
-                        <div className="radar-node-label" aria-hidden="true">
-                          <strong>{node.task.text}</strong>
-                          <span className="mobile-metadata" style={{ color: tierMeta.deadlineColor }}>
-                            {countdown.replace(/^Overdue by (.+)$/, '$1 overdue')}
-                          </span>
-                        </div>
-                      </foreignObject>
-                    )}
-
-                    {/* Desktop callout */}
-                    {showCallout && (
-                      <g
-                        className={`hidden transition-all duration-200 md:block ${
-                          isActive ? 'opacity-100 drop-shadow-lg' : 'opacity-90 group-hover:opacity-100'
-                        }`}
-                      >
-                        {/* Pill Card Background */}
-                        <rect
-                          x={labelX}
-                          y={labelY}
-                          width={boxWidth}
-                          height={boxHeight}
-                          rx="7"
-                          ry="7"
-                          fill="#ffffff"
-                          className="dark:fill-slate-800 drop-shadow-md"
-                          stroke={isActive ? tierMeta.deadlineColor : '#e2e8f0'}
-                          strokeWidth={isActive ? '1.5' : '1'}
-                        />
-
-                        {/* Task Title */}
-                        <text
-                          x={labelX + 8}
-                          y={labelY + 13}
-                          fontSize="11"
-                          fontWeight="600"
-                          className="fill-slate-800 dark:fill-slate-100 font-sans select-none"
-                        >
-                          {truncateText(node.task.text, 11)}
-                        </text>
-
-                        {/* Countdown Subtext */}
-                        <text
-                          x={labelX + 8}
-                          y={labelY + 25}
-                          fontSize="10"
-                          fontWeight="500"
-                          fill={tierMeta.deadlineColor}
-                          className="font-sans select-none"
-                        >
-                          {truncateText(countdown.replace(/^Overdue by (.+)$/, '$1 overdue'), 15)}
-                        </text>
-                      </g>
-                    )}
+                    <title>{label}</title>
+                    <circle r={Math.min(18, clearance * 0.48)} fill="transparent" />
+                    <path d={markerPath} transform={`scale(${scale})`} fill={getPriorityRingColor(priority)} />
                   </g>
                 );
               })}
             </g>
           </svg>
-
-          {/* Interactive Task Detail Hover Popover */}
-          {activeNode && (() => {
-            const tierMeta = TIER_PRESENTATION_MAP[activeNode.tier] || TIER_PRESENTATION_MAP.no_deadline;
-            const countdown = formatUrgencyCountdown(activeNode.urgency);
-            const isRight = activeNode.x >= RADAR_VIEWBOX.centerX;
-            const isTop = activeNode.y < 110;
-            const isBottom = activeNode.y > 270;
-
-            const style: React.CSSProperties = {
-              position: 'absolute',
-              zIndex: 30,
-            };
-
-            if (isRight) {
-              style.right = `${Math.max(2, 100 - (activeNode.x / RADAR_VIEWBOX.width) * 100)}%`;
-              style.marginRight = '14px';
-            } else {
-              style.left = `${Math.max(2, (activeNode.x / RADAR_VIEWBOX.width) * 100)}%`;
-              style.marginLeft = '14px';
-            }
-
-            if (isTop) {
-              style.top = `${Math.max(2, (activeNode.y / RADAR_VIEWBOX.height) * 100)}%`;
-            } else if (isBottom) {
-              style.bottom = `${Math.max(2, 100 - (activeNode.y / RADAR_VIEWBOX.height) * 100)}%`;
-            } else {
-              style.top = `${(activeNode.y / RADAR_VIEWBOX.height) * 100}%`;
-              style.transform = 'translateY(-50%)';
-            }
-
-            return (
-              <div
-                role="tooltip"
-                aria-label={`Task details: ${activeNode.task.text}`}
-                onMouseEnter={handleCardMouseEnter}
-                onMouseLeave={handleCardMouseLeave}
-                style={style}
-                className="radar-popover w-[280px] sm:w-[310px] max-w-[calc(100vw-32px)] bg-white/95 dark:bg-serene-surface-dark/95 backdrop-blur-md border border-serene-border-light dark:border-serene-border-dark rounded-xl sm:rounded-2xl p-3 sm:p-3.5 shadow-modal text-left animate-fadeIn pointer-events-auto"
-              >
-                {/* Header: Tier, Countdown, Priority, Close */}
-                <div className="flex items-center justify-between gap-1.5 mb-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[0.625rem] font-semibold"
-                      style={{
-                        backgroundColor: `${tierMeta.deadlineColor}18`,
-                        color: tierMeta.deadlineColor,
-                      }}
-                    >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: tierMeta.deadlineColor }}
-                      />
-                      {tierMeta.legendLabel}
-                    </span>
-
-                    <span className="inline-flex items-center gap-1 text-[0.625rem] font-mono font-medium text-serene-text-secondary dark:text-serene-text-darkSecondary">
-                      <Clock className="w-3 h-3 shrink-0" />
-                      {countdown}
-                    </span>
-                  </div>
-
-                  {activeNode.task.priority && (
-                    <span
-                      className={`text-[0.5625rem] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                        activeNode.task.priority === 'urgent'
-                          ? 'bg-red-500 text-white'
-                          : activeNode.task.priority === 'high'
-                          ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
-                          : activeNode.task.priority === 'medium'
-                          ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      {activeNode.task.priority}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setHoveredTaskId(null);
-                      setActiveTaskId(null);
-                    }}
-                    className="p-0.5 rounded text-serene-text-muted hover:text-serene-text-primary hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                    aria-label="Close task details"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {/* Full Title (untruncated) */}
-                <h4 className="text-xs sm:text-sm font-bold text-serene-text-primary dark:text-serene-text-darkPrimary leading-snug break-words mb-2">
-                  {activeNode.task.text}
-                </h4>
-
-                {/* Description (if present) */}
-                {activeNode.task.description && (
-                  <div className="mb-2.5">
-                    <div className="text-[0.625rem] font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1">
-                      Description
-                    </div>
-                    <div className="text-xs leading-relaxed text-serene-text-muted dark:text-serene-text-darkMuted bg-serene-surfaceAlt-light/70 dark:bg-serene-surfaceAlt-dark/50 p-2 rounded-lg border border-serene-border-light/60 dark:border-serene-border-dark/60 max-h-24 overflow-y-auto">
-                      {activeNode.task.description}
-                    </div>
-                  </div>
-                )}
-
-                {/* Attached Links (if present) */}
-                {activeNode.task.attachedUrls && activeNode.task.attachedUrls.length > 0 && (
-                  <div className="mb-2.5">
-                    <div className="text-[0.625rem] font-bold uppercase tracking-wider text-serene-text-secondary dark:text-serene-text-darkSecondary mb-1 flex items-center gap-1">
-                      <Link2 className="w-3 h-3" />
-                      <span>Attached Links ({activeNode.task.attachedUrls.length})</span>
-                    </div>
-                    <div className="space-y-1">
-                      {activeNode.task.attachedUrls.map((link) => (
-                        <a
-                          key={link.id}
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="flex items-center gap-1.5 px-2 py-1 rounded-md text-[0.6875rem] font-medium bg-serene-surfaceAlt-light dark:bg-serene-surfaceAlt-dark border border-serene-border-light/70 dark:border-serene-border-dark/70 text-serene-primary dark:text-serene-primary-dark hover:bg-serene-primary-soft dark:hover:bg-serene-primary/20 transition-colors group"
-                        >
-                          <ExternalLink className="w-3 h-3 shrink-0 group-hover:text-serene-primary dark:group-hover:text-serene-primary-dark transition-colors" />
-                          <span className="truncate flex-1">
-                            {link.title || link.url.replace(/^https?:\/\//, '')}
-                          </span>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Subtasks Progress (if present) */}
-                {activeNode.task.subtasks && activeNode.task.subtasks.length > 0 && (
-                  <div className="flex items-center justify-between text-[0.6875rem] font-medium text-serene-text-muted dark:text-serene-text-darkMuted mb-2 px-0.5">
-                    <span className="flex items-center gap-1">
-                      <Check className="w-3 h-3 text-emerald-500" />
-                      <span>Subtasks</span>
-                    </span>
-                    <span className="font-mono text-[0.625rem]">
-                      {activeNode.task.subtasks.filter((s) => s.isDone).length} / {activeNode.task.subtasks.length} done
-                    </span>
-                  </div>
-                )}
-
-                {/* Footer Action: Click to Open in Tasks */}
-                <button
-                  type="button"
-                  onClick={(event) => openTask(activeNode.task.id, event.currentTarget)}
-                  className="w-full mt-1 py-1.5 px-2.5 rounded-lg text-[0.6875rem] font-semibold bg-serene-primary hover:bg-serene-primary-hover text-white shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>View task details</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              </div>
-            );
-          })()}
         </div>
         </div>
       ) : (
@@ -1216,18 +843,18 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       {viewMode === "radar" && (
         <section aria-label="Radar task summary" className="radar-summary md:hidden">
           <div className="radar-summary-heading">
-            <h3>Tasks ({sortedNodes.length})</h3>
+            <h3>Tasks ({visibleNodes.length})</h3>
             {onOpenTasks && (
               <button type="button" onClick={onOpenTasks} className="inline-flex min-h-10 items-center gap-1 text-sm text-serene-primary dark:text-serene-primary-dark">
                 All tasks <ArrowRight size={15} aria-hidden="true" />
               </button>
             )}
           </div>
-          {sortedNodes.length === 0 ? (
+          {visibleNodes.length === 0 ? (
             <p className="pb-2 text-xs text-serene-text-muted dark:text-serene-text-darkMuted">No tasks in this view.</p>
           ) : (
             <ul className="radar-summary-list">
-              {sortedNodes.map((node) => (
+              {visibleNodes.map((node) => (
                 <li key={node.task.id}>
                   <button
                     type="button"
@@ -1383,7 +1010,6 @@ export const CommitmentRadarWidget: React.FC<CommitmentRadarWidgetProps> = React
       </div>
       </div>
       </div>
-      </>)}
     </div>
 
     </>

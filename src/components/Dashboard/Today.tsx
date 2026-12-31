@@ -346,7 +346,7 @@ export function Today(p: TodayProps) {
           onPreviewTask={onOpen} onSelectTask={onSelect} onOpenTasks={() => onTasks('All time')}/>
         </Suspense>
       </> : <>
-        <section className="lp-hero" aria-label="Current focus">
+        <section className="lp-hero" data-task={!!active} aria-label="Current focus">
           <div className="lp-sky" aria-hidden="true"/>
           <div className="lp-hero-toolbar">
             {active && <div className="lp-card-controls">
@@ -361,11 +361,20 @@ export function Today(p: TodayProps) {
                 : task ? 'Past due' : awaitingReview ? 'Tasks finished' : done.length ? 'Plan complete' : phaseLabel ?? 'A clear day'}
             </div>
             <h2 ref={heading} tabIndex={-1} aria-live="polite">{title}</h2>
-            {task && <div className="lp-meta">
-              <span title="Estimated duration"><b aria-hidden="true">≈</b><span className="sr-only">Estimated duration </span>{formatMinutesToHours(duration)}</span>
-              {due && <span data-late={remaining <= duration*60000}><CalendarBlank/>{remaining < 0 ? 'Past due' : 'Due'} {task.deadline === dateKey(now) ? 'today' : active ? dueLabel(due) : due.toLocaleDateString(undefined,{day:'numeric',month:'short'})}</span>}
-              {task.priority && <span><Flag aria-hidden="true"/><span className="sr-only">Priority </span>{task.priority[0].toUpperCase()+task.priority.slice(1)}</span>}
-              {cash && <span className="lp-reward" title="Estimated reward"><Money weight="duotone" aria-hidden="true"/><span className="sr-only">Estimated reward </span>{cash}</span>}
+            {task && <div className="lp-task-timing">
+              <div className="lp-meta">
+                <span title="Estimated duration"><b aria-hidden="true">≈</b><span className="sr-only">Estimated duration </span>{formatMinutesToHours(duration)}</span>
+                {due && <span data-late={remaining <= duration*60000}>
+                  <CalendarBlank aria-hidden="true"/>
+                  <span>
+                    {remaining < 0 ? 'Past due' : 'Due'} {task.deadline === dateKey(now) ? 'today' : active ? dueLabel(due) : due.toLocaleDateString(undefined,{day:'numeric',month:'short'})}
+                    {!desktop && active && <FocusClock key={active.id} minutes={duration} running={quiet}
+                      clockFormat={p.clock} deadline={+due} compact />}
+                  </span>
+                </span>}
+                {task.priority && <span><Flag aria-hidden="true"/><span className="sr-only">Priority </span>{task.priority[0].toUpperCase()+task.priority.slice(1)}</span>}
+                {cash && <span className="lp-reward" title="Estimated reward"><Money weight="duotone" aria-hidden="true"/><span className="sr-only">Estimated reward </span>{cash}</span>}
+              </div>
             </div>}
             {current && !quiet && !!current.tasks.length &&
               (current.tasks.length > 1 || current.tasks[0].id !== active?.id || current.planned > current.available) &&
@@ -381,11 +390,11 @@ export function Today(p: TodayProps) {
               <div className="lp-next-line">
                 {step && (quiet || !cue) && <span>{step.text}</span>}
                 <button type="button" aria-label={`Manage subtasks, ${rest} remaining`} title="Manage subtasks" onClick={() => setChecklist(true)}><List aria-hidden="true" />{rest}</button>
-                {desktop && links}
+                {links}
               </div>
             </div>}
-            {(!desktop || !showSteps) && links}
-            {p.horizon && (!desktop || !active || quiet) && <TimeHorizon {...p.horizon} task={active} focusing={quiet} featuredMeetingId={featuredMeeting?.id} part="work" />}
+            {!showSteps && links}
+            {p.horizon && (!active || quiet) && <TimeHorizon {...p.horizon} task={active} focusing={quiet} featuredMeetingId={featuredMeeting?.id} part="work" />}
             {active ? <>
               <div className="lp-actions">
                 {quiet ? <button className="lp-primary" onClick={() => step ? p.onStep(active.id,step.id) : p.onComplete(active)}>
@@ -409,7 +418,7 @@ export function Today(p: TodayProps) {
               <button className="lp-text" onClick={p.onAdd}><Plus/>New task</button>
             </div> : <Capture onToday={checkToday} onAdd={() => draft.trim() && p.onAdjustToday ? p.onAdjustToday(draft.trim()) : p.onAdd()} text={draft} setText={setDraft}/>}
           </div>
-          {desktop && active && <FocusClock key={active.id} minutes={duration} running={quiet} schedule={p.schedule}
+          {desktop && active && <FocusClock key={active.id} minutes={duration} running={quiet} clockFormat={p.clock}
             deadline={due ? +due : undefined} />}
         </section>
         {p.horizon && <TimeHorizon key={JSON.stringify([active?.id, quiet])}
