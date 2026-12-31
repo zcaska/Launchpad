@@ -409,7 +409,7 @@ export function Today(p: TodayProps) {
               <button className="lp-text" onClick={p.onAdd}><Plus/>New task</button>
             </div> : <Capture onToday={checkToday} onAdd={() => draft.trim() && p.onAdjustToday ? p.onAdjustToday(draft.trim()) : p.onAdd()} text={draft} setText={setDraft}/>}
           </div>
-          {desktop && active && <FocusClock key={active.id} minutes={duration} running={quiet} clockFormat={p.clock}
+          {desktop && active && <FocusClock key={active.id} minutes={duration} running={quiet} schedule={p.schedule}
             deadline={due ? +due : undefined} />}
         </section>
         {p.horizon && <TimeHorizon key={JSON.stringify([active?.id, quiet])}

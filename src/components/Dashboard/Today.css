@@ -362,23 +362,29 @@ button.lp-meter-seg:hover, button.lp-meter-seg:focus-visible {opacity:1; transfo
 .lp-story > .lp-link { margin-top:8px; }
 
 @container today (min-width:701px) {
-  .lp-hero:has(.lp-clock) { display:grid; grid-template-columns:minmax(0, 1fr) 32%; align-items:center; }
-  .lp-hero:has(.lp-clock) .lp-story { width:100%; padding-inline-end:10px; }
+  .lp-hero:has(.lp-clock) {
+    display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 34%); align-items:center; min-height:0;
+  }
+  .lp-hero:has(.lp-clock) .lp-story { width:100%; padding-block:22px; padding-inline-end:12px; }
   .lp-hero:has(.lp-clock) .lp-sky::before,
   .lp-hero:has(.lp-clock) .lp-sky::after { display:none; }
   .lp-hero .lp-next-line { display:grid; grid-template-columns:minmax(0,max-content) max-content max-content; justify-content:start; column-gap:14px; }
   .lp-next-line .task-links-trigger { border-inline-start:1px solid #b6d6d63d; padding-inline-start:16px; border-radius:0; white-space:nowrap; }
-  .lp-clock { display:grid; justify-items:center; align-content:center; padding:58px 12px 18px; gap:4px; min-width:0; }
-  .lp-clock > svg { width:clamp(148px,17cqw,220px); max-width:100%; filter:drop-shadow(0 8px 12px #030f194d); }
-  .lp-clock-caption { display:flex; align-items:center; justify-content:center; gap:6px; font-size:.875rem; font-variant-numeric:tabular-nums; }
-  .lp-clock-key { display:grid; gap:5px; margin:0; }
-  .lp-clock-key > div { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:9px; }
-  .lp-clock-key dt::before { content:""; display:inline-block; width:9px; height:3px; margin:0 6px 3px 0; background:currentColor; }
-  .lp-clock-key dd { margin:0; }
-  .lp-clock-key [data-time="finish"] dt { color:#a1e7d1; }
-  .lp-clock-key [data-time="deadline"] dt { color:#ffbd90; }
-  .lp-clock-key [data-time="deadline"] dt::before { background:none; border-top:2px dashed currentColor; }
-  .lp-clock-key small { display:block; color:#beced0; font-size:.8125rem; }
+  .lp-clock {
+    --clock-shade:transparent; --clock-rim:#547078;
+    display:grid; justify-items:center; align-content:center; min-width:0;
+    margin-inline:0 36px; padding:16px 0 8px; gap:0;
+  }
+  .lp-clock[data-deadline="short"] { --clock-shade:#ad494b; --clock-rim:#c66e70; }
+  .lp-clock[data-deadline="tight"] { --clock-shade:#ab8627; --clock-rim:#c5a253; }
+  .lp-clock[data-deadline="ample"] { --clock-shade:#267f62; --clock-rim:#5f9c87; }
+  .lp-clock > svg { width:clamp(184px,22cqw,270px); max-width:100%; filter:drop-shadow(0 6px 10px #030f194d); }
+  .lp-clock-shade { fill:var(--clock-shade); opacity:.7; }
+  .lp-clock-rim { stroke:var(--clock-rim); }
+  .lp-clock-caption {
+    display:flex; align-items:center; justify-content:center; gap:5px;
+    font-size:.94rem; font-weight:600; font-variant-numeric:tabular-nums;
+  }
   .lp-clock-sound { display:grid; place-items:center; width:44px; height:44px; color:#b2c6c6; border-radius:50%; }
   .lp-clock-sound:hover { background:#ffffff12; }
   .lp-clock-sound[aria-pressed=true] { color:#99e2cb; }
