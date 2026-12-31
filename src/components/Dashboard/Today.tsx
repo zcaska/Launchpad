@@ -390,7 +390,7 @@ export function Today(p: TodayProps) {
               <div className="lp-actions">
                 {quiet ? <button className="lp-primary" onClick={() => step ? p.onStep(active.id,step.id) : p.onComplete(active)}>
                   <Check weight="bold"/>{rest > 1 ? 'Finish step' : 'Complete task'}</button> :
-                  <button className="lp-primary" onClick={() => { onSelect(active.id); onFocus(true); returnToTop(); }}>
+                  <button className="lp-primary" data-focus-start onClick={() => { onSelect(active.id); onFocus(true); returnToTop(); }}>
                     <Play size={17} weight="fill"/>{cue ? 'Resume focus' : 'Start focus'}</button>}
                 {!quiet && <button className="lp-text" onClick={() => p.onComplete(active)}><CheckCircle/>Mark done</button>}
                 {quiet && <ReturnNote key={active.id} task={active} resume={resume} onResume={p.onResume} onFocus={onFocus}/>}
@@ -409,8 +409,8 @@ export function Today(p: TodayProps) {
               <button className="lp-text" onClick={p.onAdd}><Plus/>New task</button>
             </div> : <Capture onToday={checkToday} onAdd={() => draft.trim() && p.onAdjustToday ? p.onAdjustToday(draft.trim()) : p.onAdd()} text={draft} setText={setDraft}/>}
           </div>
-          {desktop && active && <FocusClock key={active.id} minutes={duration} running={quiet}
-            deadline={active.deadline?.includes(':') && due ? +due : undefined} />}
+          {desktop && active && <FocusClock key={active.id} minutes={duration} running={quiet} clockFormat={p.clock}
+            deadline={due ? +due : undefined} />}
         </section>
         {p.horizon && <TimeHorizon key={JSON.stringify([active?.id, quiet])}
           {...p.horizon} task={active} focusing={quiet} agenda={quiet ? undefined : agenda}

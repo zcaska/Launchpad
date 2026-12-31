@@ -371,7 +371,14 @@ button.lp-meter-seg:hover, button.lp-meter-seg:focus-visible {opacity:1; transfo
   .lp-clock { display:grid; justify-items:center; align-content:center; padding:58px 12px 18px; gap:4px; min-width:0; }
   .lp-clock > svg { width:clamp(148px,17cqw,220px); max-width:100%; filter:drop-shadow(0 8px 12px #030f194d); }
   .lp-clock-caption { display:flex; align-items:center; justify-content:center; gap:6px; font-size:.875rem; font-variant-numeric:tabular-nums; }
-  .lp-clock-caption small { display:block; color:#ffbd90; font-size:.8125rem; }
+  .lp-clock-key { display:grid; gap:5px; margin:0; }
+  .lp-clock-key > div { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:9px; }
+  .lp-clock-key dt::before { content:""; display:inline-block; width:9px; height:3px; margin:0 6px 3px 0; background:currentColor; }
+  .lp-clock-key dd { margin:0; }
+  .lp-clock-key [data-time="finish"] dt { color:#a1e7d1; }
+  .lp-clock-key [data-time="deadline"] dt { color:#ffbd90; }
+  .lp-clock-key [data-time="deadline"] dt::before { background:none; border-top:2px dashed currentColor; }
+  .lp-clock-key small { display:block; color:#beced0; font-size:.8125rem; }
   .lp-clock-sound { display:grid; place-items:center; width:44px; height:44px; color:#b2c6c6; border-radius:50%; }
   .lp-clock-sound:hover { background:#ffffff12; }
   .lp-clock-sound[aria-pressed=true] { color:#99e2cb; }
