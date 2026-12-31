@@ -1,3 +1,4 @@
+import { FocusClock } from './FocusClock';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookmarkSimple, CalendarBlank, Check, CheckCircle, Info, Clock, Compass, Flag, List, Money, NotePencil, PencilSimple, Play, Plus, Scan, Target, X } from '@phosphor-icons/react';
 import type { DaySchedule, QuickNote } from '../../types';
@@ -259,6 +260,14 @@ export function Today(p: TodayProps) {
   const [expanded, setExpanded] = useState(false);
   const [checklist, setChecklist] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const node = scroll.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setDesktop(entry.contentRect.width >= 701));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const heading = useRef<HTMLHeadingElement>(null);
   const ranked = useMemo(() => p.accepted ? today.filter(t => !t.isDone) : orderFocusTasks(today, now), [today, now, p.accepted]);
   const {active, queue, earlier, current, date: planDate, phaseOf, move} = todayFlow(ranked, now, selected, resume?.id, p.horizon);
@@ -291,6 +300,8 @@ export function Today(p: TodayProps) {
   const due = task && parseDeadline(task.deadline, now);
   const remaining = due ? due.getTime() - now.getTime() : Infinity;
   const duration = task ? workLeft(task) : 30;
+  const showSteps = active && ((step && (quiet || !cue)) || !!active.subtasks?.length);
+  const links = active && !quiet && <TaskLinkCatalogue key={active.id} links={active.attachedUrls} />;
   const cash = task && p.castle && formatTaskCashEstimate(task, now);
   const done = today.filter(t => t.isDone);
   const upcoming = useMemo(() => {
@@ -365,15 +376,16 @@ export function Today(p: TodayProps) {
               <ArrowRight size={16}/>
             </button>}
             {cue && <div className="lp-cue"><span>{cue}</span><button aria-label="Clear return note" onClick={() => p.onResume(null)}><X size={17}/></button></div>}
-            {active && ((step && (quiet || !cue)) || !!active.subtasks?.length) && <div className="lp-next">
+            {active && showSteps && <div className="lp-next">
               <strong>{step ? 'Next step' : 'Subtasks'}</strong>
               <div className="lp-next-line">
                 {step && (quiet || !cue) && <span>{step.text}</span>}
                 <button type="button" aria-label={`Manage subtasks, ${rest} remaining`} title="Manage subtasks" onClick={() => setChecklist(true)}><List aria-hidden="true" />{rest}</button>
+                {desktop && links}
               </div>
             </div>}
-            {active && !quiet && <TaskLinkCatalogue key={active.id} links={active.attachedUrls} />}
-            {p.horizon && <TimeHorizon {...p.horizon} task={active} focusing={quiet} featuredMeetingId={featuredMeeting?.id} part="work" />}
+            {(!desktop || !showSteps) && links}
+            {p.horizon && (!desktop || !active || quiet) && <TimeHorizon {...p.horizon} task={active} focusing={quiet} featuredMeetingId={featuredMeeting?.id} part="work" />}
             {active ? <>
               <div className="lp-actions">
                 {quiet ? <button className="lp-primary" onClick={() => step ? p.onStep(active.id,step.id) : p.onComplete(active)}>
@@ -397,6 +409,8 @@ export function Today(p: TodayProps) {
               <button className="lp-text" onClick={p.onAdd}><Plus/>New task</button>
             </div> : <Capture onToday={checkToday} onAdd={() => draft.trim() && p.onAdjustToday ? p.onAdjustToday(draft.trim()) : p.onAdd()} text={draft} setText={setDraft}/>}
           </div>
+          {desktop && active && <FocusClock key={active.id} minutes={duration} running={quiet}
+            deadline={active.deadline?.includes(':') && due ? +due : undefined} />}
         </section>
         {p.horizon && <TimeHorizon key={JSON.stringify([active?.id, quiet])}
           {...p.horizon} task={active} focusing={quiet} agenda={quiet ? undefined : agenda}
