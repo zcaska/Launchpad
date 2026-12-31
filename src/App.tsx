@@ -1172,7 +1172,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         {/* Content Area */}
           {activeView === 'settings' ? (
             <main key="settings-view" className="min-w-0 flex-1 overflow-y-auto">
-              <Suspense fallback={<ViewPlaceholder label="settings" />}>
+              <Suspense fallback={<ViewPlaceholder label="Settings" layout="stack" />}>
                 <SettingsScreen
                   leaveGuardRef={leaveGuardRef}
                   onClose={closeSettings}
@@ -1190,7 +1190,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               </Suspense>
             </main>
           ) : activeView === 'plan' ? (
-            <Suspense fallback={<p role="status">Loading plan...</p>}>
+            <Suspense fallback={<ViewPlaceholder label="Plan" />}>
               <Planner key={workspace ? JSON.stringify([workspace.project.url, workspace.userId]) : 'local'} data={appData} now={now} cloud={!!workspace} cloudReady={workspace?.planningReady} cloudScope={workspace ? { projectUrl: workspace.project.url, userId: workspace.userId } : undefined} initialView='day'
                 active={[selectedFocusTaskId, resume?.id].filter((id): id is string => !!id)}
                 onEdit={handleOpenTaskEditFromFocus} onAdd={setQuickAddDate} save={savePlan}/>
@@ -1250,7 +1250,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               exit="exit"
               className="launchpad-print-view flex-1 h-full min-w-0 p-0 overflow-hidden @container"
             >
-              <Suspense fallback={<ViewPlaceholder label="Tasks" />}>
+              <Suspense fallback={<ViewPlaceholder label="Tasks" layout="list" />}>
                 <TaskManagementScreen
                   castleEconomy={appData.castleEconomy}
                   planningContext={horizon.ctx}
@@ -1332,7 +1332,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
                 exit="exit"
                 className="fixed top-0 bottom-0 right-0 z-50 w-full sm:w-96 shadow-2xl overflow-hidden flex flex-col"
               >
-                <Suspense fallback={<p role="status">Loading scratchpad…</p>}>
+                <Suspense fallback={<ViewPlaceholder label="scratchpad" layout="stack" />}>
                 <QuickNotesWidget
                   scratchpadText={appData.scratchpadText}
                   onUpdateScratchpad={handleUpdateScratchpad}
@@ -1372,7 +1372,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
         ))}
       </nav>}
 
-      {taskDetails && viewingTask && <Suspense fallback={<p role="status">Loading task…</p>}>
+      {taskDetails && viewingTask && <Suspense fallback={<ViewPlaceholder label="task" overlay />}>
         <TaskPreviewPopUp
           castleActive={!!appData.castleEconomy}
           key={viewingTask.id}
@@ -1393,7 +1393,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       </Suspense>}
 
       {/* On-Demand Spark Focus Idea Modal */}
-      {isSourcesOpen && <Suspense fallback={<p role="status">Loading sources…</p>}><PersonalSourcesModal
+      {isSourcesOpen && <Suspense fallback={<ViewPlaceholder label="sources" overlay />}><PersonalSourcesModal
         sources={appData.personalSources ?? []}
         onClose={handleCloseSources}
         onSave={handleSavePersonalSource}
@@ -1477,7 +1477,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
       </AnimatePresence>
 
       {/* Starred Sites Collection Modal (Desktop) */}
-      <Suspense fallback={null}>
+      <Suspense fallback={isStarredSitesOpen ? <ViewPlaceholder label="starred sites" overlay /> : null}>
         {starredVisited && <StarredSitesModal
           isOpen={isStarredSitesOpen}
           items={starredSuggestions}
@@ -1537,7 +1537,7 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
           setAppData(prev => { try { return registerPartialProgress(prev, entry, new Date()); } catch { return prev; } });
         }} />
       )}
-      <Suspense fallback={<p role="status">Loading review…</p>}>
+      <Suspense fallback={<ViewPlaceholder label="review" overlay />}>
       {showDailyReflection && (
         <TaskClearReflection
           planRows={reviewRows(appData, formatDateKey(reflectionStartedAt ?? now))}
@@ -1692,15 +1692,15 @@ export default function WorkspaceApp() {
     try { return { data: loadAppData() }; } catch (error) { return { error }; }
   }, [restoring, workspace, pinnedCloudUrl, recoveryAttempt]);
 
-  if (restoring) return <main className="p-6" role="status">Opening Levier…</main>;
+  if (restoring) return null;
   if (pinnedCloudUrl && !workspace) return <main className="min-h-screen overflow-y-auto bg-stone-50 p-4 text-stone-900 dark:bg-stone-950 dark:text-stone-100 sm:p-8">
     <div className="mx-auto max-w-3xl rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-800 dark:bg-stone-900">
       <h1 className="mb-4 text-xl font-semibold">Reconnect your cloud workspace</h1>
       {restoreError && <p role="status" className="mb-4 text-sm">{restoreError}</p>}
-      <Suspense fallback={<p role="status">Loading connection settings…</p>}><CloudWorkspaceSettings key={pinnedCloudUrl} workspace={null} onSwitch={switchWorkspace} initialProjectUrl={pinnedCloudUrl} onCloudPending={markCloudPending} /></Suspense>
+      <Suspense fallback={<ViewPlaceholder label="connection settings" layout="stack" />}><CloudWorkspaceSettings key={pinnedCloudUrl} workspace={null} onSwitch={switchWorkspace} initialProjectUrl={pinnedCloudUrl} onCloudPending={markCloudPending} /></Suspense>
     </div>
   </main>;
-  if (localLoad && 'error' in localLoad) return <Suspense fallback={<p role="status">Loading recovery…</p>}><StorageRecovery hasRollingBackup={localLoad.error instanceof StorageRecoveryError && !!localLoad.error.backup} onRecovered={() => setRecoveryAttempt(value => value + 1)} /></Suspense>;
+  if (localLoad && 'error' in localLoad) return <Suspense fallback={<ViewPlaceholder label="recovery" layout="stack" />}><StorageRecovery hasRollingBackup={localLoad.error instanceof StorageRecoveryError && !!localLoad.error.backup} onRecovered={() => setRecoveryAttempt(value => value + 1)} /></Suspense>;
   const key = workspace ? `${workspace.project.url}:${workspace.userId}` : 'local';
   return <App key={key} workspace={workspace} initialLocalData={localLoad?.data} onSwitchWorkspace={switchWorkspace} onCloudPending={markCloudPending} />;
 }

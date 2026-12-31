@@ -383,9 +383,7 @@ button.lp-meter-seg:hover, button.lp-meter-seg:focus-visible {opacity:1; transfo
   .lp-clock-rim { stroke:var(--clock-rim); }
   .lp-clock-caption {
     display:flex; align-items:center; justify-content:center; gap:5px;
+    width:100%; text-align:center;
     font-size:.94rem; font-weight:600; font-variant-numeric:tabular-nums;
   }
-  .lp-clock-sound { display:grid; place-items:center; width:44px; height:44px; color:#b2c6c6; border-radius:50%; }
-  .lp-clock-sound:hover { background:#ffffff12; }
-  .lp-clock-sound[aria-pressed=true] { color:#99e2cb; }
 }

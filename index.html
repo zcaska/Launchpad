@@ -8,10 +8,23 @@
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <meta name="theme-color" content="#0c151a" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Levier — Focus Dashboard</title>
+    <title>Levier</title>
+    <link rel="stylesheet" href="/src/components/OpeningShell.css" />
   </head>
   <body class="bg-serene-bg-light dark:bg-serene-bg-dark text-serene-text-primary dark:text-serene-text-darkPrimary transition-colors duration-200 antialiased min-h-screen">
     <div id="root"></div>
+    <div class="opening-shell" role="status" aria-label="Opening Levier">
+      <div class="opening-header" aria-hidden="true"><i></i><i></i></div>
+      <div class="opening-nav" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="opening-today" aria-hidden="true">
+        <div class="opening-date"><i></i><i></i></div>
+        <div class="opening-focus"><i></i><i></i><i></i></div>
+        <div class="opening-deck">
+          <div><i></i><i></i><i></i><i></i></div>
+          <div><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

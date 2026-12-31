@@ -46,13 +46,23 @@ export function DayPlan({ plan, done, onAdd, onOpen, onSchedule, onUndated }: Da
   );
 }
 
-export function ViewPlaceholder({ label }: { label: string }) {
-  return (
-    <div role="status" className="mx-auto w-full max-w-5xl space-y-5 p-5 sm:p-8">
+export function ViewPlaceholder({ label, layout = 'grid', overlay = false }: {
+  label: string;
+  layout?: 'grid' | 'list' | 'stack';
+  overlay?: boolean;
+}) {
+  const shell = (
+    <div role="status" className="screen-skeleton" data-layout={layout}>
       <span className="sr-only">Loading {label}</span>
-      <div className="h-7 w-36 rounded-lg bg-current opacity-10" />
-      <div className="h-32 rounded-2xl bg-current opacity-[.06]" />
-      <div className="h-14 rounded-xl bg-current opacity-[.06]" />
+      <div aria-hidden="true">
+        <i className="skeleton-title" />
+        <div className="skeleton-cards">
+          {Array.from({ length: overlay ? 1 : layout === 'list' ? 5 : 3 }, (_, index) => (
+            <div className="skeleton-card" key={index}><i /><i /><i /></div>
+          ))}
+        </div>
+      </div>
     </div>
   );
+  return overlay ? <div className="skeleton-overlay">{shell}</div> : shell;
 }

@@ -3,7 +3,6 @@ import { DEFAULT_SEED_DATA } from '../../data/seedData';
 import type { DaySchedule } from '../../types';
 import { phaseTitle, phaseWindows } from '../../utils/planning/phaseClock';
 import { formatMinutesToHours as duration } from '../../utils/timeBudget';
-import { FocusTick } from './FocusTick';
 
 const dayMinutes = 24 * 60;
 const center = 100;
@@ -86,7 +85,6 @@ export function FocusClock({ minutes, deadline, running, schedule }: {
     </svg>
     <div className="lp-clock-caption">
       {label && <span>{label}{left! > 0 && <span className="sr-only">. {accessibleStatus}</span>}</span>}
-      <FocusTick running={running}/>
     </div>
   </aside>;
 }
