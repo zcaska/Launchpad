@@ -109,7 +109,7 @@ export function EnergyCheckIn({ entries, date, phase, onChange }: {
             close();
           }}>Save energy</button>
         </div>
-      </section>, document.body)}
+      </section>, opener.current?.closest('dialog') ?? document.body)}
     <span className="sr-only" role="status">{saved}</span>
   </>;
 }

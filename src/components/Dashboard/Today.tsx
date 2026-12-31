@@ -3,7 +3,6 @@ import { ArrowLeft, ArrowRight, BookmarkSimple, CalendarBlank, Check, CheckCircl
 import type { DaySchedule, QuickNote } from '../../types';
 import { formatEventTime } from '../../utils/textFormatting';
 import { formatMinutesToHours, type DayTimeRemaining, type TaskLoadSummary } from '../../utils/timeBudget';
-import { EnergyCheckIn } from './EnergyCheckIn';
 import { phaseTitle, planningMinute } from '../../utils/planning/phaseClock';
 import { dayBlocks } from '../../utils/planning/phases';
 import { dateKey, type EnergyEntry, type Phase, type Planning } from '../../utils/planning/types';
@@ -373,6 +372,8 @@ export function Today(p: TodayProps) {
                 <button type="button" aria-label={`Manage subtasks, ${rest} remaining`} title="Manage subtasks" onClick={() => setChecklist(true)}><List aria-hidden="true" />{rest}</button>
               </div>
             </div>}
+            {active && !quiet && <TaskLinkCatalogue key={active.id} links={active.attachedUrls} />}
+            {p.horizon && <TimeHorizon {...p.horizon} task={active} focusing={quiet} featuredMeetingId={featuredMeeting?.id} part="work" />}
             {active ? <>
               <div className="lp-actions">
                 {quiet ? <button className="lp-primary" onClick={() => step ? p.onStep(active.id,step.id) : p.onComplete(active)}>
@@ -399,7 +400,7 @@ export function Today(p: TodayProps) {
         </section>
         {p.horizon && <TimeHorizon key={JSON.stringify([active?.id, quiet])}
           {...p.horizon} task={active} focusing={quiet} agenda={quiet ? undefined : agenda}
-          featuredMeetingId={featuredMeeting?.id} />}
+          featuredMeetingId={featuredMeeting?.id} part="agenda" />}
         {!quiet && (earlier.length > 0 || move || moveError) && <section className="lp-phase-changes" aria-label="Phase changes">
           {moveError && <p role="alert">Could not save this move. Check your plan and try again.</p>}
           {earlier.length > 0 && (active || later || inMeeting) && <h3>Still open</h3>}
@@ -417,13 +418,6 @@ export function Today(p: TodayProps) {
               onClick={() => moveTo(move.task.id,move.target)}>Move to {phaseTitle(move.target)}</button>
           </div>}
         </section>}
-        {(active || (!quiet && current && p.onEnergyChange)) && <div className="lp-tools">
-          {active && <>
-          <TaskLinkCatalogue key={active.id} links={active.attachedUrls} />
-          </>}
-        {!quiet && current && p.onEnergyChange && <EnergyCheckIn key={planDate + current.id}
-          phase={current.id} date={planDate} entries={p.horizon?.ctx.data.energy ?? []} onChange={p.onEnergyChange}/>}
-        </div>}
         {checklist && active && p.onSubtasksChange && <FocusSubtasksDialog key={active.id} task={active}
           onSave={subtasks => p.onSubtasksChange?.(active.id, subtasks)} onClose={() => setChecklist(false)} />}
 

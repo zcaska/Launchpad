@@ -23,7 +23,7 @@ import { MonthlyHeatmap } from './MonthlyHeatmap';
 import { YearlyGrowthView } from './YearlyGrowthView';
 import { CastlePanel, type CastleOperation } from './CastlePanel';
 import type { CastleEconomy } from '../../utils/castleEconomy';
-import type { EnergyEntry } from '../../utils/planning/types';
+import type { EnergyEntry, Phase } from '../../utils/planning/types';
 import { EnergyPatterns } from './EnergyPatterns';
 import { GuideTarget } from '../Common/GuideTarget';
 import './GrowthMasteryScreen.css';
@@ -54,6 +54,8 @@ export interface GrowthMasteryScreenProps {
   treasuryRequest?: number;
   onTreasuryOpened?: () => void;
   energy?: EnergyEntry[];
+  energyDate?: string;
+  currentPhase?: Phase;
   onEnergyChange?: (entries: EnergyEntry[]) => void;
 }
 
@@ -72,6 +74,8 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
   treasuryRequest = 0,
   onTreasuryOpened,
   energy = [],
+  energyDate,
+  currentPhase,
   onEnergyChange,
 }) => {
   const [showMilestoneDetails, setShowMilestoneDetails] = useState(false);
@@ -178,7 +182,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
         onEarlierGrowth={() => setShowEarlierGrowth(true)}
         onChange={onCastleChange}
         onDailyReview={onDailyReview}
-        energyContent={<EnergyPatterns entries={energy} today={today} onChange={onEnergyChange} />}
+        energyContent={<EnergyPatterns entries={energy} today={today} energyDate={energyDate} phase={currentPhase} onChange={onEnergyChange} />}
         treasuryRequest={treasuryRequest}
         onTreasuryOpened={onTreasuryOpened}
       />
@@ -252,7 +256,7 @@ export const GrowthMasteryScreen: React.FC<GrowthMasteryScreenProps> = ({
           </div>
         </header>
 
-        {!castleEconomy && <EnergyPatterns entries={energy} today={today} onChange={onEnergyChange} />}
+        {!castleEconomy && <EnergyPatterns entries={energy} today={today} energyDate={energyDate} phase={currentPhase} onChange={onEnergyChange} />}
 
         {/* ========================================================= */}
         {/* 2. Active Hero Showcase Banner                           */}

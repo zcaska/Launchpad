@@ -14,6 +14,7 @@ export type HorizonProps = {
   focusing?: boolean;
   agenda?: ReactNode;
   featuredMeetingId?: string;
+  part?: 'work' | 'agenda';
 };
 
 export function focusDuration(seconds: number) {
@@ -48,7 +49,7 @@ function useFocusSeconds(running: boolean) {
   return running ? seconds : 0;
 }
 
-export default function TimeHorizon({ ctx, budget, task, focusing, agenda, featuredMeetingId }: HorizonProps) {
+export default function TimeHorizon({ ctx, budget, task, focusing, agenda, featuredMeetingId, part }: HorizonProps) {
   const seconds = useFocusSeconds(!!focusing && !!task);
   const startedAt = focusing ? +ctx.now - Math.floor(seconds / 60) * 60000 : undefined;
   const [expanded, setExpanded] = useState(false);
@@ -62,7 +63,7 @@ export default function TimeHorizon({ ctx, budget, task, focusing, agenda, featu
   // The focus card already shows past-due status. Keep this area for useful
   // session timing, and hide it when it would only repeat that status.
   const showWork = work && (focusing || (deadlineSoon && !work.overdue));
-  if (!showWork && !next && !agenda) return null;
+  if (part === 'work' ? !showWork : part === 'agenda' ? !next && !agenda : !showWork && !next && !agenda) return null;
   const clock = (n: number) =>
     formatEventTime(
       (Math.floor(n / 60) % 24) + ':' + String(n % 60).padStart(2, '0'),
@@ -85,7 +86,7 @@ export default function TimeHorizon({ ctx, budget, task, focusing, agenda, featu
 
   return (
     <section className="time-horizon" aria-label="Focus window">
-      {showWork && work && (
+      {part !== 'agenda' && showWork && work && (
         <div className="time-horizon-work" data-caution={caution || undefined}>
           <div className="time-horizon-line" aria-live={focusing && (work.halfway || work.elapsed === work.estimate) ? 'polite' : undefined}>
             <strong>
@@ -96,7 +97,7 @@ export default function TimeHorizon({ ctx, budget, task, focusing, agenda, featu
           </div>
         </div>
       )}
-      {next && (
+      {part !== 'work' && next && (
         <div className="time-horizon-event" role="status" aria-atomic="true">
           <CalendarBlank size={17} />
           <span>{next.start <= current ? 'Now · until ' + clock(next.end) : clock(next.start)}</span>
@@ -104,7 +105,7 @@ export default function TimeHorizon({ ctx, budget, task, focusing, agenda, featu
           {next.start > current && next.start - current <= 10 && <strong>in {next.start - current}m</strong>}
         </div>
       )}
-      {agenda && <button className="lp-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {part !== 'work' && agenda && <button className="lp-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         Agenda <CaretDown aria-hidden="true" size={16} />
       </button>}
       {expanded && agenda}

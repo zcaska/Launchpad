@@ -53,7 +53,8 @@ assert.match(editablePatterns, /Reset energy history/);
 assert.doesNotMatch(editablePatterns, /Check-in history|2026-12-20|<select|<form|Clear history/,
   'summary exposes reset, with clearing deferred until the confirmation action');
 assert.doesNotMatch(renderToStaticMarkup(<EnergyPatterns entries={[]} today="2026-12-30" onChange={() => {}} />), /Reset energy history/);
-assert.match(renderToStaticMarkup(<EnergyPatterns entries={[]} today="2026-12-30" />), /Check in on Today/);
+assert.match(renderToStaticMarkup(<EnergyPatterns entries={[]} today="2026-12-30" />), /Check in to see your energy patterns/);
+assert.match(renderToStaticMarkup(<EnergyPatterns entries={[]} today="2026-12-30" phase="morning" onChange={() => {}} />), /Check in morning energy/);
 assert.doesNotMatch(renderToStaticMarkup(<EnergyPatterns entries={entries.slice(0, 1)} today="2026-12-30" />), /energy-phases/);
 const savedCheckin = renderToStaticMarkup(<EnergyCheckIn entries={[{ date: '2026-12-30', phase: 'morning', value: 2 }]} date="2026-12-30" phase="morning" onChange={() => { throw Error('render cannot write'); }} />);
 assert.match(savedCheckin, /Change morning energy, currently 2 out of 5/);

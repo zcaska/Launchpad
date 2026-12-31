@@ -123,7 +123,7 @@ import {
 import { applyPlan, sourceKey, todayQueue, discardDraft, reviewRows } from './utils/planning/session';
 import { cleanPlanning } from './utils/planning/storage';
 import { capacity, loggedMinutes, remaining as remainingWork } from './utils/planning/rules';
-import { planningDate } from './utils/planning/phaseClock';
+import { currentPhase, planningDate } from './utils/planning/phaseClock';
 import { emptyPlan } from './utils/planning/types';
 import { formatMinutesToHours } from './utils/timeBudget';
 const Planner = lazy(() => import('./components/Plan/Planner'));
@@ -1207,6 +1207,8 @@ export function App({ workspace = null, initialLocalData, onSwitchWorkspace, onC
               <Suspense fallback={<ViewPlaceholder label="Growth" />}>
                 <GrowthMasteryScreen
                   energy={appData.energy}
+                  energyDate={planningDay}
+                  currentPhase={currentPhase(now, appData.settings.daySchedule)}
                   onEnergyChange={energy => setAppData(prev => ({ ...prev, energy }))}
                   treasuryRequest={treasuryRequest}
                   onTreasuryOpened={() => setTreasuryRequest(0)}

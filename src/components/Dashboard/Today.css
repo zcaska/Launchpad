@@ -351,3 +351,12 @@ button.lp-meter-seg:hover, button.lp-meter-seg:focus-visible {opacity:1; transfo
 .lp-next-line button:hover { color:#fff; }
 .lp-next-line button svg { width:20px; height:20px; }
 @container today (max-width:700px) { .lp-hero .lp-story { padding-top:24px; } .lp-hero-toolbar { top:10px; right:12px; padding:0; } }
+
+/* Keep secondary focus actions close to the task on wider screens. */
+@container today (min-width:701px) {
+  .lp-next-line > span { flex:0 1 auto; }
+  .lp-next-line > button { margin-inline-start:0; }
+}
+.lp-hero .time-horizon { padding:8px 0 0; }
+.lp-hero .time-horizon-work { min-width:0; }
+.lp-story > .lp-link { margin-top:8px; }

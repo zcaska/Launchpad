@@ -1,15 +1,18 @@
 import { useId, useMemo, useState } from 'react';
 import { Moon, Sun, SunHorizon } from '@phosphor-icons/react';
-import type { EnergyEntry } from '../../utils/planning/types';
+import type { EnergyEntry, Phase } from '../../utils/planning/types';
+import { EnergyCheckIn } from '../Dashboard/EnergyCheckIn';
 import { energyPatterns, sanitizeEnergy } from '../../utils/planning/energy';
 import { phaseTitle } from '../../utils/planning/phaseClock';
 
 const phaseIcons = { morning: SunHorizon, noon: Sun, evening: SunHorizon, night: Moon };
 const patternLabel = (value?: number) => value === undefined ? 'No clear pattern' : value < 3 ? 'Lower energy' : value > 3 ? 'Higher energy' : 'Steady energy';
 
-export function EnergyPatterns({ entries, today, onChange }: {
+export function EnergyPatterns({ entries, today, energyDate = today, phase, onChange }: {
   entries: EnergyEntry[];
   today: string;
+  energyDate?: string;
+  phase?: Phase;
   onChange?: (entries: EnergyEntry[]) => void;
 }) {
   const title = useId();
@@ -24,8 +27,9 @@ export function EnergyPatterns({ entries, today, onChange }: {
     <section className="energy-patterns" aria-labelledby={title}>
       <header className="energy-patterns-header">
         <h2 id={title}>Energy patterns</h2>
-        <p>{clearPattern ? 'Your recent check-ins by part of the day.' : clean.length ? 'No consistent pattern yet.' : 'Check in on Today to see your energy patterns here.'}</p>
+        <p>{clearPattern ? 'Your recent check-ins by part of the day.' : clean.length ? 'No consistent pattern yet.' : 'Check in to see your energy patterns here.'}</p>
       </header>
+      {phase && onChange && <EnergyCheckIn key={energyDate + phase} entries={entries} date={energyDate} phase={phase} onChange={onChange} />}
       {clearPattern && <div className="energy-phases">
         {patterns.map(({ phase: id, value }) => {
           const Icon = phaseIcons[id];
